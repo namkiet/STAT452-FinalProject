@@ -1,0 +1,53 @@
+\chapter{Top-25\% Salary Classification}
+
+\section{Binary Outcome Definition}
+Define
+\begin{equation}
+  Y_i =
+  \begin{cases}
+    1, & \text{if salary}_i > Q_{3,\,\mathrm{training}},\\
+    0, & \text{otherwise.}
+  \end{cases}
+\end{equation}
+\textit{Report the training-set Q3 threshold in USD and explain why it is estimated
+without using test-set information.}
+
+\section{Logistic Regression Specification}
+\textit{State the included predictors, factor reference levels, sparse-level treatment,
+and checks for multicollinearity or separation.}
+
+\section{Coefficient and Odds-Ratio Results}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Predictor} & \textbf{Estimate} & \textbf{Odds ratio} & \textbf{95\% CI} & \textbf{$p$-value} \\
+    \midrule
+    Predictor 1 & TBD & TBD & TBD & TBD \\
+    Predictor 2 & TBD & TBD & TBD & TBD \\
+    \bottomrule
+  \end{tabular}
+  \caption{Selected logistic regression estimates}
+  \label{tab:a1-logistic-estimates}
+\end{table}
+
+\section{Classification Performance}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{rrrrr}
+    \toprule
+    \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-score} & \textbf{ROC--AUC} \\
+    \midrule
+    TBD & TBD & TBD & TBD & TBD \\
+    \bottomrule
+  \end{tabular}
+  \caption{Test-set performance of the logistic regression model}
+  \label{tab:a1-classification-performance}
+\end{table}
+
+\textit{Provide the confusion matrix, classification threshold, and ROC curve.}
+\figureplaceholder{ROC curve for top-tier salary classification}{fig:a1-roc}
+
+\section{Top-Tier Salary Predictors}
+\textit{Explain which attributes increase or decrease the estimated odds and distinguish
+statistical evidence from practical importance.}

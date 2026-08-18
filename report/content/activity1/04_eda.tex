@@ -1,0 +1,105 @@
+\chapter{Exploratory Data Analysis}
+
+\section{Distribution of Salary in USD}
+\begin{table}[H]
+  \centering
+  \small
+  \setlength{\tabcolsep}{10pt}
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{|l|r|l|r|}
+    \hline
+    \textbf{Statistic} & \textbf{Value} & \textbf{Statistic} & \textbf{Value} \\
+    \hline
+    Count & 565 & Mean & \$110,610.34 \\
+    \hline
+    Median & \$100,000.00 & Standard deviation & \$72,280.70 \\
+    \hline
+    Minimum & \$2,859.00 & Maximum & \$600,000.00 \\
+    \hline
+    First quartile & \$60,757.00 & Third quartile & \$150,000.00 \\
+    \hline
+    IQR & \$89,243.00 & Salary skewness & 1.72 \\
+    \hline
+    Log-salary skewness & $-1.19$ & IQR outliers & 10 \\
+    \hline
+  \end{tabular}
+  \caption{Descriptive statistics for salary in USD}
+  \label{tab:a1-salary-statistics}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.76\textwidth]{salary_boxplot.pdf}
+  \caption{Distribution and potential outliers of salary in USD}
+  \label{fig:a1-salary-boxplot}
+\end{figure}
+
+The median salary is \$100,000.00, while the mean is \$110,610.34. The higher
+mean indicates that large salaries pull the distribution to the right. The standard
+deviation is \$72,280.70, and the middle 50\% of salaries range from \$60,757.00 to
+\$150,000.00, with an IQR of \$89,243.00. These values indicate substantial salary
+variability.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.96\textwidth]{salary_distributions.pdf}
+  \caption{Raw and log-scale salary distributions}
+  \label{fig:a1-salary-distributions}
+\end{figure}
+
+\noindent Raw salary has a skewness coefficient of 1.72, confirming a strongly right-skewed
+distribution. The log transformation reduces the absolute skewness to 1.19 but does
+not make the distribution symmetric. Under the 1.5-IQR rule, 10 salaries exceed the
+upper fence of \$283,864.50. The maximum salary of \$600,000.00 produces the long
+upper tail; these observations may represent valid high salaries rather than data errors.
+
+\section{Salary by Professional Characteristics}
+\subsection{Job Category}
+The current EDA reports Data Scientist as the largest category (173; 30.6\%), followed
+by Data Engineer (150; 26.5\%). The observed median is highest for Management/Lead
+(\$144,500), followed by Data Engineer (\$104,851).
+\figureplaceholder{Salary by job category}{fig:a1-salary-job-category}
+
+\subsection{Experience Level}
+Senior (243; 43.0\%) and mid-level roles (208; 36.8\%) dominate. The observed medians
+increase from \$56,500 for entry-level roles to \$76,940 for mid-level, \$135,000 for
+senior, and approximately \$171,438 for executive roles.
+\figureplaceholder{Salary by experience level}{fig:a1-salary-experience}
+
+\subsection{Employment Type}
+Full-time employment accounts for 546 observations (96.6\%). Contract and full-time
+roles have observed medians of \$105,000 and \$100,000, but the contract group has only
+five records. Comparisons involving non-full-time groups are therefore unstable.
+
+\section{Salary by Workplace Characteristics}
+\begin{itemize}
+  \item Fully remote roles: 346 (61.2\%); on-site: 121 (21.4\%); hybrid: 98 (17.3\%).
+  Observed median salaries are approximately \$110,712, \$98,158, and \$68,010,
+  respectively.
+  \item Medium companies: 290 (51.3\%); large: 193 (34.2\%); small: 82 (14.5\%).
+  Their observed median salaries are \$109,640, \$100,000, and \$65,511, respectively.
+  \item The United States represents 318 company locations (56.3\%) and 295 employee
+  residences (52.2\%), showing substantial geographic concentration.
+  \item Among the ten most common company locations, the observed median is highest in
+  the United States (\$135,000) and lowest in India (approximately \$22,124). Role mix
+  and local labor markets may confound this descriptive comparison.
+\end{itemize}
+
+\section{Salary Trends by Work Year}
+The records are concentrated in 2022 (278; 49.2\%) and 2021 (215; 38.1\%), with only
+72 observations (12.7\%) from 2020. The current EDA describes yearly sample composition
+but does not yet report yearly salary statistics or a salary-by-year model.
+\figureplaceholder{Salary distribution by work year}{fig:a1-salary-year}
+
+\section{Multivariable Patterns}
+The current figures compare salary separately by job category, experience level,
+employment type, remote ratio, company size, and the ten most common company locations.
+
+\textit{TODO: add true joint displays for candidate interactions, such as experience
+level by company size and experience level by job category. The present side-by-side
+plots are multiple group comparisons, not interaction analyses.}
+
+\section{EDA Summary}
+\textit{TODO: write a short bridge from the observed patterns to the ANOVA and predictive
+models. Preserve the current warning that descriptive differences are not causal or
+automatically statistically significant.}

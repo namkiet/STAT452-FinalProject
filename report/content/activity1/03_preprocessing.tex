@@ -1,0 +1,79 @@
+\chapter{Data Preprocessing}
+
+\section{Data Quality Assessment}
+\paragraph{Implemented.} The current script loads the raw CSV, inspects its dimensions,
+column names, structure, and first records, and checks the total missing-value count.
+
+\textit{TODO: add explicit checks for invalid factor codes and report missing values by
+column rather than only as one dataset-wide total.}
+
+\section{Missing Values and Duplicate Records}
+\begin{itemize}
+  \item No missing values were found in either the raw or current cleaned data.
+  \item Removing \texttt{X} reveals 42 duplicate records among the 607 original rows.
+  \item Removing \texttt{salary} and \texttt{salary\_currency} before duplicate detection
+  does not introduce extra duplicates: the duplicate count remains 42.
+  \item Applying \texttt{distinct()} leaves 565 records.
+\end{itemize}
+
+\textit{TODO: explain why duplicates represent repeated records rather than valid repeated
+profiles. Reorder the code for clarity: remove \texttt{X}, count/remove exact duplicates,
+then exclude leakage variables for modeling.}
+
+\section{Potential Outliers}
+The EDA flags 10 salaries above the 1.5-IQR upper fence of \$283,864.50. The maximum
+is \$600,000. The observations are currently retained because the R Markdown does not
+establish that they are data errors.
+
+\textit{TODO: move the outlier rule and retention decision into the preprocessing workflow,
+identify influential cases, and document the rationale before modeling.}
+
+\section{Job-Title Grouping}
+The current keyword rules produce five populated groups:
+\begin{table}[H]
+  \centering
+  \begin{tabular}{lr}
+    \toprule
+    \textbf{Job category} & \textbf{Observations} \\
+    \midrule
+    Data Scientist & 173 \\
+    Data Engineer & 150 \\
+    Data Analyst & 110 \\
+    ML/AI Engineer & 74 \\
+    Management/Lead & 58 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Current job-category counts}
+  \label{tab:a1-job-category-counts}
+\end{table}
+
+\textit{TODO: review every original title against its assigned group, document keyword
+precedence, and export a reproducible title-to-category mapping table.}
+
+\section{Geographic Grouping}
+\textit{Not yet implemented. Define and justify a rule for rare country levels before
+ANOVA and regression modeling.}
+
+\section{Feature Engineering, Encoding, and Scaling}
+\textit{Not yet implemented. Encoding and scaling should be fitted on the training set
+only. Document ordinal orders, dummy-variable reference levels, transformations, and
+the handling of novel test-set levels.}
+
+\section{Final Analytical Dataset}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{p{0.22\textwidth}rrp{0.48\textwidth}}
+    \toprule
+    \textbf{Stage} & \textbf{Rows} & \textbf{Columns} & \textbf{Change} \\
+    \midrule
+    Original CSV & 607 & 12 & Includes exported index \texttt{X} \\
+    Substantive raw data & 607 & 11 & Index removed \\
+    Current cleaned data & 565 & 10 & 42 duplicates and 2 leakage columns removed; 1 category added \\
+    \bottomrule
+  \end{tabular}
+  \caption{Summary of the Activity 1 cleaning process}
+  \label{tab:a1-cleaning-summary}
+\end{table}
+
+The current script writes \texttt{dataset/salaries\_clean.csv}. Keep this name consistent
+across all later scripts and the final submission documentation.

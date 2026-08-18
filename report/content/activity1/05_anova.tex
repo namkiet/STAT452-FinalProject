@@ -1,0 +1,45 @@
+\chapter{Inferential Statistics and Factorial ANOVA}
+
+\section{Hypotheses and Model Specification}
+\textit{Define the main-effect and interaction hypotheses. State and justify the final model.}
+
+One candidate specification is
+\begin{equation}
+  \log(\text{salary\_in\_usd}) =
+  \text{experience level} * \text{company size}
+  + \text{job category} + \text{work year} + \varepsilon.
+\end{equation}
+
+\section{Assumption Checks}
+\subsection{Independence}
+\subsection{Normality of Residuals}
+\subsection{Homogeneity of Variance}
+\subsection{Influential Observations and Cell Sizes}
+\textit{Use diagnostic plots alongside appropriate formal tests.}
+
+\section{Remedial Measures and Sensitivity Analysis}
+\textit{If needed, explain transformations, robust inference, category consolidation,
+or sensitivity analyses.}
+
+\section{ANOVA Results}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Term} & \textbf{df} & \textbf{Test statistic} & \textbf{$p$-value} & \textbf{Effect size} \\
+    \midrule
+    Main effect 1 & TBD & TBD & TBD & TBD \\
+    Main effect 2 & TBD & TBD & TBD & TBD \\
+    Interaction & TBD & TBD & TBD & TBD \\
+    \bottomrule
+  \end{tabular}
+  \caption{Factorial ANOVA results}
+  \label{tab:a1-anova-results}
+\end{table}
+
+\section{Post-hoc Comparisons and Interactions}
+\textit{Present multiplicity-adjusted comparisons only when supported by the overall test.
+Interpret meaningful interactions using estimated marginal means and an interaction plot.}
+
+\section{Salary Trend Analysis}
+\textit{Analyze changes across work years without extrapolating beyond the observed period.}

@@ -1,0 +1,1005 @@
+---
+title: "Exploratory Data Analysis (EDA)"
+author: "Kiet Trinh"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+header-includes:
+  - \usepackage{float}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, fig.pos = "H")
+library(dplyr)
+library(ggplot2)
+```
+
+```{r load, include=FALSE}
+df <- read.csv("../dataset/salaries_clean.csv")
+```
+
+# Overview
+
+This supporting analysis summarizes 565 cleaned data-science salary records from 2020 through 2022. It provides the calculations and visuals used by the main report.
+
+The univariate section describes each variable, while the multivariate section compares salary across the main role, work, company, and location factors. Findings are descriptive, and sparse groups should be interpreted cautiously.
+
+\newpage
+
+# Univariate Analysis
+
+## Salary in USD
+
+```{r salary-statistics, include=FALSE}
+salary_statistics <- df %>%
+  summarise(
+    Count = sum(!is.na(salary_in_usd)),
+    Mean = mean(salary_in_usd, na.rm = TRUE),
+    Median = median(salary_in_usd, na.rm = TRUE),
+    `Standard Deviation` = sd(salary_in_usd, na.rm = TRUE),
+    Minimum = min(salary_in_usd, na.rm = TRUE),
+    Q1 = quantile(salary_in_usd, 0.25, na.rm = TRUE),
+    Q3 = quantile(salary_in_usd, 0.75, na.rm = TRUE),
+    Maximum = max(salary_in_usd, na.rm = TRUE),
+    IQR = IQR(salary_in_usd, na.rm = TRUE),
+    `Salary Skewness` = {
+      x <- salary_in_usd[!is.na(salary_in_usd)]
+      mean((x - mean(x))^3) / sd(x)^3
+    },
+    `Log-Salary Skewness` = {
+      x <- log(salary_in_usd[!is.na(salary_in_usd)])
+      mean((x - mean(x))^3) / sd(x)^3
+    }
+  )
+
+salary_statistics_table <- tibble(
+  Statistic = names(salary_statistics),
+  Value = unname(unlist(salary_statistics))
+) %>%
+  mutate(
+    Value = case_when(
+      grepl("Skewness", Statistic) ~ format(
+        round(Value, 2), nsmall = 2, scientific = FALSE
+      ),
+      TRUE ~ format(
+        round(Value), big.mark = ",", scientific = FALSE
+      )
+    ),
+    Value = trimws(Value)
+  )
+
+```
+
+```{r salary-table-boxplot, echo=FALSE, fig.width=8, fig.height=4.0, fig.cap="Salary descriptive statistics and box plot"}
+salary_boxplot <- ggplot(df, aes(x = "Salary", y = salary_in_usd)) +
+  geom_boxplot(
+    fill = "#0F766E",
+    color = "#134E4A",
+    width = 0.45,
+    alpha = 0.8,
+    outlier.color = "#DC2626",
+    outlier.alpha = 0.65
+  ) +
+  scale_y_continuous(
+    labels = scales::label_dollar(scale_cut = scales::cut_short_scale())
+  ) +
+  labs(title = "Salary Spread and Outliers", x = NULL, y = "Salary in USD") +
+  theme_minimal(base_size = 10) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, hjust = 0.5),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    plot.margin = margin(8, 8, 8, 8)
+  )
+
+grid::grid.newpage()
+grid::pushViewport(
+  grid::viewport(
+    layout = grid::grid.layout(
+      nrow = 1,
+      ncol = 2,
+      widths = grid::unit(c(1, 1.25), "null")
+    )
+  )
+)
+
+grid::pushViewport(grid::viewport(layout.pos.row = 1, layout.pos.col = 1))
+grid::grid.text(
+  "Descriptive Statistics",
+  x = 0.5,
+  y = 0.96,
+  gp = grid::gpar(fontsize = 13, fontface = "bold")
+)
+grid::grid.text(
+  "Statistic",
+  x = 0.05,
+  y = 0.87,
+  just = "left",
+  gp = grid::gpar(fontsize = 9, fontface = "bold")
+)
+grid::grid.text(
+  "Value",
+  x = 0.95,
+  y = 0.87,
+  just = "right",
+  gp = grid::gpar(fontsize = 9, fontface = "bold")
+)
+grid::grid.lines(x = c(0.05, 0.95), y = c(0.84, 0.84))
+
+table_y <- seq(0.79, 0.09, length.out = nrow(salary_statistics_table))
+for (i in seq_len(nrow(salary_statistics_table))) {
+  grid::grid.text(
+    salary_statistics_table$Statistic[i],
+    x = 0.05,
+    y = table_y[i],
+    just = "left",
+    gp = grid::gpar(fontsize = 8.5)
+  )
+  grid::grid.text(
+    salary_statistics_table$Value[i],
+    x = 0.95,
+    y = table_y[i],
+    just = "right",
+    gp = grid::gpar(fontsize = 8.5)
+  )
+}
+grid::grid.lines(x = c(0.05, 0.95), y = c(0.05, 0.05))
+grid::popViewport()
+
+print(
+  salary_boxplot,
+  vp = grid::viewport(layout.pos.row = 1, layout.pos.col = 2)
+)
+```
+
+Figure 1 shows a median salary of `r scales::dollar(salary_statistics$Median, accuracy = 0.01)` and a higher mean of `r scales::dollar(salary_statistics$Mean, accuracy = 0.01)`, indicating a right-skewed distribution with substantial spread.
+
+```{r salary-distribution-plots, echo=FALSE, fig.show="hold", out.width="49%", fig.width=5.2, fig.height=3.6, fig.cap="Raw and log-scale salary distributions"}
+salary_histogram <- ggplot(df, aes(x = salary_in_usd)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    bins = 30,
+    fill = "#2563EB",
+    color = "white",
+    alpha = 0.8
+  ) +
+  geom_density(
+    color = "#DC2626",
+    fill = "#DC2626",
+    linewidth = 1,
+    alpha = 0.15
+  ) +
+  scale_x_continuous(
+    labels = scales::label_dollar(scale_cut = scales::cut_short_scale())
+  ) +
+  labs(
+    title = "Distribution of Salary in USD",
+    x = "Salary in USD",
+    y = "Density"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, hjust = 0.5),
+    panel.grid.minor = element_blank(),
+    plot.margin = margin(10, 10, 10, 10)
+  )
+
+log_salary_histogram <- ggplot(df, aes(x = salary_in_usd)) +
+  geom_histogram(
+    aes(y = after_stat(density)),
+    bins = 30,
+    fill = "#7C3AED",
+    color = "white",
+    alpha = 0.8
+  ) +
+  geom_density(
+    color = "#0F766E",
+    fill = "#0F766E",
+    linewidth = 1,
+    alpha = 0.15
+  ) +
+  scale_x_log10(
+    labels = scales::label_dollar(scale_cut = scales::cut_short_scale())
+  ) +
+  annotation_logticks(sides = "b") +
+  labs(
+    title = "Log-Scale Salary Distribution",
+    x = "Salary in USD (log scale)",
+    y = "Density"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 13, hjust = 0.5),
+    panel.grid.minor = element_blank(),
+    plot.margin = margin(10, 10, 10, 10)
+  )
+
+salary_histogram
+log_salary_histogram
+```
+
+```{r salary-distribution-measures, include=FALSE}
+salary_values <- df$salary_in_usd[!is.na(df$salary_in_usd)]
+salary_skewness <- salary_statistics[["Salary Skewness"]]
+log_salary_skewness <- salary_statistics[["Log-Salary Skewness"]]
+salary_lower_fence <- quantile(salary_values, 0.25) - 1.5 * IQR(salary_values)
+salary_upper_fence <- quantile(salary_values, 0.75) + 1.5 * IQR(salary_values)
+salary_outliers <- sum(
+  salary_values < salary_lower_fence | salary_values > salary_upper_fence
+)
+```
+
+Figure 2 confirms strong right skew in salary (`r round(salary_skewness, 2)`). The log scale reduces its magnitude to `r round(abs(log_salary_skewness), 2)`, while the `r salary_outliers` upper outliers remain visible in the raw distribution. Later regression models should compare `salary_in_usd` with `log(salary_in_usd)` because the transformation may improve model assumptions and reduce the influence of extreme salaries.
+
+\newpage
+
+## Work Year
+
+```{r work-year-pie, echo=FALSE, fig.cap="Distribution of observations by work year", fig.width=7, fig.height=3.4}
+work_year_summary <- df %>%
+  count(work_year, name = "observations") %>%
+  mutate(
+    percentage = observations / sum(observations),
+    label = sprintf(
+      "%s\n%d (%.1f%%)",
+      work_year, observations, percentage * 100
+    )
+  )
+
+ggplot(
+  work_year_summary,
+  aes(x = "", y = observations, fill = factor(work_year))
+) +
+  geom_col(width = 1, color = "white", linewidth = 1) +
+  geom_text(
+    aes(label = label),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    fontface = "bold",
+    lineheight = 0.9,
+    size = 2.8
+  ) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(
+    values = c("2020" = "#2563EB", "2021" = "#0F766E", "2022" = "#7C3AED")
+  ) +
+  labs(
+    title = "Distribution of Work Year",
+    fill = "Work year"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    legend.position = "none",
+    plot.margin = margin(10, 20, 10, 20)
+  )
+```
+
+**Finding.** Most records are from 2022 (49.2%) and 2021 (38.1%); only 12.7% are from 2020.
+
+## Remote Ratio
+
+```{r remote-ratio-pie, echo=FALSE, fig.cap="Distribution of observations by remote-work ratio", fig.width=7, fig.height=3.4}
+remote_ratio_summary <- df %>%
+  count(remote_ratio, name = "observations") %>%
+  mutate(
+    percentage = observations / sum(observations),
+    label = sprintf(
+      "%s%% remote\n%d (%.1f%%)",
+      remote_ratio, observations, percentage * 100
+    )
+  )
+
+ggplot(
+  remote_ratio_summary,
+  aes(x = "", y = observations, fill = factor(remote_ratio))
+) +
+  geom_col(width = 1, color = "white", linewidth = 1) +
+  geom_text(
+    aes(label = label),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    fontface = "bold",
+    lineheight = 0.9,
+    size = 2.8
+  ) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(
+    values = c("0" = "#475569", "50" = "#D97706", "100" = "#059669")
+  ) +
+  labs(
+    title = "Distribution of Remote-Work Ratio",
+    fill = "Remote ratio"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    legend.position = "none",
+    plot.margin = margin(10, 20, 10, 20)
+  )
+```
+
+**Finding.** Fully remote roles dominate (61.2%), followed by on-site (21.4%) and hybrid roles (17.3%). This imbalance may make estimates for hybrid and on-site roles less precise.
+
+\newpage
+
+## Company Size
+
+```{r company-size-pie, echo=FALSE, fig.cap="Distribution of observations by company size", fig.width=7, fig.height=3.4}
+company_size_summary <- df %>%
+  count(company_size, name = "observations") %>%
+  mutate(
+    size_label = recode(company_size, S = "Small", M = "Medium", L = "Large"),
+    percentage = observations / sum(observations),
+    label = sprintf(
+      "%s\n%d (%.1f%%)",
+      size_label, observations, percentage * 100
+    )
+  )
+
+ggplot(
+  company_size_summary,
+  aes(x = "", y = observations, fill = company_size)
+) +
+  geom_col(width = 1, color = "white", linewidth = 1) +
+  geom_text(
+    aes(label = label),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    fontface = "bold",
+    lineheight = 0.9,
+    size = 2.8
+  ) +
+  coord_polar(theta = "y") +
+  scale_fill_manual(
+    values = c("S" = "#EA580C", "M" = "#0284C7", "L" = "#7C3AED")
+  ) +
+  labs(
+    title = "Distribution of Company Size",
+    fill = "Company size"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    legend.position = "none",
+    plot.margin = margin(10, 20, 10, 20)
+  )
+```
+
+**Finding.** Medium companies form the largest group (51.3%), followed by large (34.2%) and small companies (14.5%).
+
+## Company Location
+
+```{r company-location-map, include=FALSE}
+company_location_summary <- df %>%
+  count(company_location, name = "observations") %>%
+  mutate(
+    country_name = countrycode::countrycode(
+      company_location,
+      origin = "iso2c",
+      destination = "country.name"
+    ),
+    region = recode(
+      country_name,
+      "United States" = "USA",
+      "United Kingdom" = "UK",
+      "Czechia" = "Czech Republic"
+    )
+  )
+
+company_location_map <- map_data("world") %>%
+  left_join(company_location_summary, by = "region")
+
+company_location_plot <- ggplot(
+  company_location_map,
+  aes(x = long, y = lat, group = group, fill = observations)
+) +
+  geom_polygon(color = "white", linewidth = 0.15) +
+  coord_quickmap(xlim = c(-180, 180), ylim = c(-60, 85), expand = FALSE) +
+  scale_fill_gradient(
+    low = "#BFDBFE",
+    high = "#1E3A8A",
+    trans = "sqrt",
+    breaks = c(1, 10, 50, 100, 300),
+    na.value = "#E5E7EB"
+  ) +
+  labs(
+    title = "Global Distribution of Company Locations",
+    subtitle = "Darker countries contain more observations; gray indicates no observations",
+    fill = "Observations"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 12, hjust = 0.5),
+    plot.subtitle = element_text(color = "grey40", hjust = 0.5, size = 7.5),
+    legend.position = "bottom",
+    plot.margin = margin(10, 15, 10, 15)
+  ) +
+  guides(
+    fill = guide_colorbar(
+      title.position = "top",
+      title.hjust = 0.5,
+      barwidth = grid::unit(4, "cm"),
+      barheight = grid::unit(0.35, "cm")
+    )
+  )
+```
+
+```{r company-location-top5, echo=FALSE, fig.show="hold", out.width="49%", fig.width=5.2, fig.height=3.6, fig.cap="Company-location heat map and top 5 countries"}
+company_location_top5 <- company_location_summary %>%
+  slice_max(observations, n = 5, with_ties = FALSE) %>%
+  mutate(
+    percentage = observations / nrow(df),
+    label = sprintf("%d (%.1f%%)", observations, percentage * 100)
+  )
+
+company_location_top5_plot <- ggplot(
+  company_location_top5,
+  aes(x = observations, y = reorder(country_name, observations))
+) +
+  geom_col(fill = "#2563EB", width = 0.7) +
+  geom_text(
+    aes(label = label),
+    hjust = -0.1,
+    color = "#17202A",
+    fontface = "bold",
+    size = 3.3
+  ) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.25))) +
+  labs(
+    title = "Top 5 Company Locations",
+    x = "Number of observations",
+    y = NULL
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 12, hjust = 0.5),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    plot.margin = margin(10, 20, 10, 20)
+  )
+
+company_location_plot
+company_location_top5_plot
+```
+
+**Finding.** Company locations are concentrated in the United States (56.3%), followed by the United Kingdom (8.1%) and Canada (5.0%). Estimates for countries with few observations may be unstable and may require grouping later.
+
+## Employee Residence
+
+```{r employee-residence-map, include=FALSE}
+employee_residence_summary <- df %>%
+  count(employee_residence, name = "observations") %>%
+  mutate(
+    country_name = countrycode::countrycode(
+      employee_residence,
+      origin = "iso2c",
+      destination = "country.name"
+    ),
+    region = recode(
+      country_name,
+      "United States" = "USA",
+      "United Kingdom" = "UK",
+      "Czechia" = "Czech Republic",
+      "Hong Kong SAR China" = "Hong Kong"
+    )
+  )
+
+employee_residence_map <- map_data("world") %>%
+  left_join(employee_residence_summary, by = "region")
+
+employee_residence_plot <- ggplot(
+  employee_residence_map,
+  aes(x = long, y = lat, group = group, fill = observations)
+) +
+  geom_polygon(color = "white", linewidth = 0.15) +
+  coord_quickmap(xlim = c(-180, 180), ylim = c(-60, 85), expand = FALSE) +
+  scale_fill_gradient(
+    low = "#A7F3D0",
+    high = "#065F46",
+    trans = "sqrt",
+    breaks = c(1, 10, 50, 100, 300),
+    na.value = "#E5E7EB"
+  ) +
+  labs(
+    title = "Global Distribution of Employee Residences",
+    subtitle = "Darker countries contain more observations; gray indicates no observations",
+    fill = "Observations"
+  ) +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 12, hjust = 0.5),
+    plot.subtitle = element_text(color = "grey40", hjust = 0.5, size = 7.5),
+    legend.position = "bottom",
+    plot.margin = margin(10, 15, 10, 15)
+  ) +
+  guides(
+    fill = guide_colorbar(
+      title.position = "top",
+      title.hjust = 0.5,
+      barwidth = grid::unit(4, "cm"),
+      barheight = grid::unit(0.35, "cm")
+    )
+  )
+```
+
+```{r employee-residence-top5, echo=FALSE, fig.show="hold", out.width="49%", fig.width=5.2, fig.height=3.6, fig.cap="Employee-residence heat map and top 5 countries"}
+employee_residence_top5 <- employee_residence_summary %>%
+  slice_max(observations, n = 5, with_ties = FALSE) %>%
+  mutate(
+    percentage = observations / nrow(df),
+    label = sprintf("%d (%.1f%%)", observations, percentage * 100)
+  )
+
+employee_residence_top5_plot <- ggplot(
+  employee_residence_top5,
+  aes(x = observations, y = reorder(country_name, observations))
+) +
+  geom_col(fill = "#059669", width = 0.7) +
+  geom_text(
+    aes(label = label),
+    hjust = -0.1,
+    color = "#17202A",
+    fontface = "bold",
+    size = 3.3
+  ) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.25))) +
+  labs(
+    title = "Top 5 Employee Residence Countries",
+    x = "Number of observations",
+    y = NULL
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 12, hjust = 0.5),
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    plot.margin = margin(10, 20, 10, 20)
+  )
+
+employee_residence_plot
+employee_residence_top5_plot
+```
+
+**Finding.** Employee residence is similarly concentrated in the United States (52.2%), followed by the United Kingdom (7.6%) and India (5.3%).
+
+## Job Category
+
+```{r job-category-treemap, echo=FALSE, fig.cap="Job-category distribution with job-title composition", fig.width=8, fig.height=4.4}
+job_title_counts <- df %>%
+  count(job_category, job_title, name = "observations")
+
+job_category_layout <- job_title_counts %>%
+  group_by(job_category) %>%
+  summarise(category_total = sum(observations), .groups = "drop") %>%
+  arrange(desc(category_total)) %>%
+  mutate(
+    category_percentage = category_total / sum(category_total),
+    xmax = cumsum(category_percentage),
+    xmin = lag(xmax, default = 0),
+    xmid = (xmin + xmax) / 2,
+    category_short = recode(
+      job_category,
+      "ML/AI Engineer" = "ML/AI",
+      "Management/Lead" = "Mgmt/Lead"
+    ),
+    category_label = sprintf(
+      "%s\n%d (%.1f%%)",
+      category_short, category_total, category_percentage * 100
+    )
+  )
+
+job_title_layout <- job_title_counts %>%
+  left_join(
+    job_category_layout %>%
+      select(job_category, category_total, xmin, xmax),
+    by = "job_category"
+  ) %>%
+  group_by(job_category) %>%
+  arrange(desc(observations), .by_group = TRUE) %>%
+  mutate(
+    ymax = cumsum(observations) / category_total,
+    ymin = lag(ymax, default = 0),
+    xmid = (xmin + xmax) / 2,
+    ymid = (ymin + ymax) / 2,
+    tile_area = (xmax - xmin) * (ymax - ymin),
+    wrapped_title = vapply(
+      strwrap(job_title, width = 18, simplify = FALSE),
+      paste,
+      collapse = "\n",
+      FUN.VALUE = character(1)
+    ),
+    title_label = if_else(
+      tile_area >= 0.012,
+      sprintf("%s\n%d", wrapped_title, observations),
+      ""
+    )
+  ) %>%
+  ungroup()
+
+ggplot(job_title_layout) +
+  geom_rect(
+    aes(
+      xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
+      fill = job_category
+    ),
+    color = "white",
+    linewidth = 0.45
+  ) +
+  geom_rect(
+    data = job_category_layout,
+    aes(xmin = xmin, xmax = xmax, ymin = 0, ymax = 1),
+    fill = NA,
+    color = "#111827",
+    linewidth = 0.8,
+    inherit.aes = FALSE
+  ) +
+  geom_text(
+    aes(x = xmid, y = ymid, label = title_label),
+    color = "#17202A",
+    fontface = "bold",
+    lineheight = 0.9,
+    size = 2.5,
+    check_overlap = TRUE
+  ) +
+  geom_text(
+    data = job_category_layout,
+    aes(x = xmid, y = 1.045, label = category_label),
+    fontface = "bold",
+    lineheight = 0.9,
+    size = 2.8,
+    inherit.aes = FALSE
+  ) +
+  scale_fill_brewer(palette = "Set2", guide = "none") +
+  coord_cartesian(xlim = c(0, 1), ylim = c(0, 1.1), expand = FALSE, clip = "off") +
+  labs(title = "Job Categories and Their Constituent Job Titles") +
+  theme_void() +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    plot.margin = margin(15, 10, 10, 10)
+  )
+```
+
+**Finding.** Data Scientist (30.6%) and Data Engineer (26.5%) are the largest categories, mainly driven by their namesake job titles.
+
+\newpage
+
+## Experience Level
+
+```{r experience-level-bar, echo=FALSE, fig.cap="Distribution of observations by experience level", fig.width=6, fig.height=2.8, out.width="80%", fig.align="center"}
+experience_level_summary <- df %>%
+  count(experience_level, name = "observations") %>%
+  mutate(
+    level_label = recode(
+      experience_level,
+      EN = "Entry-level", EX = "Executive", MI = "Mid-level", SE = "Senior"
+    ),
+    percentage = observations / sum(observations),
+    label = sprintf("%d (%.1f%%)", observations, percentage * 100)
+  )
+
+ggplot(
+  experience_level_summary,
+  aes(x = reorder(level_label, observations), y = observations, fill = experience_level)
+) +
+  geom_col(width = 0.7, show.legend = FALSE) +
+  geom_text(
+    aes(label = label),
+    vjust = -0.4,
+    color = "#17202A",
+    fontface = "bold",
+    size = 3.4
+  ) +
+  scale_fill_manual(
+    values = c("EN" = "#2563EB", "EX" = "#DC2626", "MI" = "#7C3AED", "SE" = "#0F766E")
+  ) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(
+    title = "Distribution of Experience Level",
+    x = NULL,
+    y = "Number of observations"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    plot.margin = margin(10, 20, 10, 20)
+  )
+```
+
+**Finding.** Senior (43.0%) and mid-level roles (36.8%) dominate, while executive roles are rare (4.6%). Executive-level estimates should therefore be interpreted cautiously.
+
+## Employment Type
+
+```{r employment-type-bar, echo=FALSE, fig.cap="Distribution of observations by employment type", fig.width=6, fig.height=2.8, out.width="80%", fig.align="center"}
+employment_type_summary <- df %>%
+  count(employment_type, name = "observations") %>%
+  mutate(
+    type_label = recode(
+      employment_type,
+      CT = "Contract", FL = "Freelance", FT = "Full-time", PT = "Part-time"
+    ),
+    percentage = observations / sum(observations),
+    label = sprintf("%d (%.1f%%)", observations, percentage * 100)
+  )
+
+ggplot(
+  employment_type_summary,
+  aes(x = reorder(type_label, observations), y = observations, fill = employment_type)
+) +
+  geom_col(width = 0.7, show.legend = FALSE) +
+  geom_text(
+    aes(label = label),
+    vjust = -0.4,
+    color = "#17202A",
+    fontface = "bold",
+    size = 3.4
+  ) +
+  scale_fill_manual(
+    values = c("CT" = "#DC2626", "FL" = "#D97706", "FT" = "#2563EB", "PT" = "#0F766E")
+  ) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(
+    title = "Distribution of Employment Type",
+    x = NULL,
+    y = "Number of observations"
+  ) +
+  theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    plot.margin = margin(10, 20, 10, 20)
+  )
+```
+
+**Finding.** Full-time employment accounts for 96.6% of records. Estimates for contract, freelance, and part-time roles will be less reliable because these groups are extremely sparse.
+
+\newpage
+
+# Multivariate Analysis
+
+```{r multivariate-setup, include=FALSE}
+multivariate_df <- df %>%
+  mutate(
+    experience_label = recode(
+      experience_level,
+      EN = "Entry-level", MI = "Mid-level", SE = "Senior", EX = "Executive"
+    ),
+    experience_label = factor(
+      experience_label,
+      levels = c("Entry-level", "Mid-level", "Senior", "Executive")
+    ),
+    employment_label = recode(
+      employment_type,
+      CT = "Contract", FL = "Freelance", FT = "Full-time", PT = "Part-time"
+    ),
+    remote_label = factor(
+      paste0(remote_ratio, "%"),
+      levels = c("0%", "50%", "100%")
+    ),
+    company_size_label = factor(
+      recode(company_size, S = "Small", M = "Medium", L = "Large"),
+      levels = c("Small", "Medium", "Large")
+    )
+  )
+
+short_dollar <- scales::label_dollar(scale_cut = scales::cut_short_scale())
+
+multivariate_location_summary <- df %>%
+  count(company_location, name = "observations") %>%
+  mutate(
+    country_name = countrycode::countrycode(
+      company_location,
+      origin = "iso2c",
+      destination = "country.name"
+    )
+  )
+
+multivariate_location_top5 <- multivariate_location_summary %>%
+  slice_max(observations, n = 5, with_ties = FALSE)
+```
+
+# Salary across Individual Factors
+
+This section describes the marginal salary distribution for each factor separately. The curves show distribution shape, spread, and overlap; they do not assess interactions or causal effects.
+
+```{r salary-work-year, echo=FALSE, fig.show="hold", out.width="49%", fig.width=4.2, fig.height=3.5, fig.cap="Salary distribution and mean salary by work year"}
+ridge_plot <- function(data, factor, title, y_label = factor, legend_rows = 2) {
+  data <- data %>% mutate(plot_group = as.factor(.data[[factor]]))
+
+  ggplot(data, aes(x = salary_in_usd, color = plot_group, group = plot_group)) +
+    geom_density(linewidth = 0.9, na.rm = TRUE) +
+    scale_x_log10(labels = short_dollar) +
+    labs(title = title, x = "Salary in USD (log scale)", y = "Density", color = y_label) +
+    guides(color = guide_legend(nrow = legend_rows, byrow = TRUE)) +
+    theme_minimal(base_size = 9) +
+    theme(plot.title = element_text(face = "bold", size = 11, hjust = 0.5),
+          panel.grid.minor = element_blank(),
+          legend.position = "bottom",
+          legend.title = element_text(face = "bold"))
+}
+
+ridge_plot(multivariate_df, "work_year", "Salary by Work Year", "Work year", 1)
+
+year_salary_mean <- multivariate_df %>%
+  group_by(work_year) %>%
+  summarise(mean_salary = mean(salary_in_usd), .groups = "drop")
+
+ggplot(year_salary_mean, aes(x = work_year, y = mean_salary)) +
+  geom_line(linewidth = 0.9, color = "#2563EB") +
+  geom_point(size = 2.5, color = "#2563EB") +
+  scale_x_continuous(breaks = year_salary_mean$work_year) +
+  scale_y_continuous(labels = short_dollar) +
+  labs(title = "Mean Salary by Work Year", x = "Work year", y = "Mean salary in USD") +
+  theme_minimal(base_size = 9) +
+  theme(plot.title = element_text(face = "bold", size = 11, hjust = 0.5), panel.grid.minor = element_blank())
+```
+
+```{r salary-categorical-factors, echo=FALSE, fig.show="hold", out.width="49%", fig.width=5.2, fig.height=3.6, fig.cap="Salary distributions across individual categorical factors"}
+ridge_plot(multivariate_df, "experience_label", "Salary by Experience Level", "Experience level")
+ridge_plot(multivariate_df, "job_category", "Salary by Job Category", "Job category")
+ridge_plot(multivariate_df, "company_size_label", "Salary by Company Size", "Company size", 1)
+ridge_plot(multivariate_df, "remote_label", "Salary by Remote Ratio", "Remote ratio", 1)
+```
+
+The plots provide descriptive main effects only. Differences in location, role composition, or experience may explain apparent gaps, and interactions are intentionally left for later modeling.
+
+# Joint Distribution and Salary
+
+This section examines how predictors are distributed jointly and how salary varies across their combined levels. The results are descriptive and do not by themselves establish causal interaction effects.
+
+## Job Category × Experience Level
+
+### Composition
+
+The side-by-side bars show the experience composition within each job category.
+
+```{r job-experience-composition, echo=FALSE, fig.show="hold", out.width="49%", fig.width=4.2, fig.height=3.5, fig.cap="Job category and experience composition and salary"}
+job_experience_composition <- multivariate_df %>%
+  count(job_category, experience_label) %>%
+  ungroup()
+
+ggplot(
+  job_experience_composition,
+  aes(x = job_category, y = n, fill = experience_label)
+) +
+  geom_col(position = position_dodge(width = 0.8), color = "white", linewidth = 0.25) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  scale_fill_manual(values = c("Entry-level" = "#EF4444", "Mid-level" = "#3B82F6", "Senior" = "#10B981", "Executive" = "#A855F7"), drop = FALSE) +
+  labs(
+    title = "Experience Composition within Job Categories",
+    x = "Job category",
+    y = "Number of observations",
+    fill = "Experience level"
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5),
+    axis.text.x = element_text(angle = 20, hjust = 1),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+ 
+ggplot(
+  multivariate_df,
+  aes(x = job_category, y = salary_in_usd, fill = experience_label)
+) +
+  geom_boxplot(
+    position = position_dodge2(width = 0.8, preserve = "single"),
+    width = 0.7,
+    outlier.alpha = 0.3,
+    linewidth = 0.35
+  ) +
+  scale_y_log10(labels = short_dollar) +
+  scale_fill_manual(
+    values = c(
+      "Entry-level" = "#EF4444",
+      "Mid-level" = "#3B82F6",
+      "Senior" = "#10B981",
+      "Executive" = "#A855F7"
+    ),
+    drop = FALSE
+  ) +
+  labs(
+    title = "Salary ~ Job Category × Experience Level",
+    x = "Job category",
+    y = "Salary in USD (log scale)",
+    fill = "Experience level"
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5),
+    axis.text.x = element_text(angle = 20, hjust = 1),
+    panel.grid.minor = element_blank(),
+    legend.position = "top"
+  )
+```
+
+**Finding.** Experience composition differs across job categories, while salary generally increases with experience within categories. The size and direction of these differences should be evaluated with an interaction model, especially where some category–experience groups are sparse.
+
+## Work Year × Remote Ratio
+
+### Composition
+
+```{r year-remote-composition, echo=FALSE, fig.show="hold", out.width="49%", fig.width=4.2, fig.height=3.5, fig.cap="Work year and remote-ratio composition and salary"}
+year_remote_composition <- multivariate_df %>%
+  count(work_year, remote_label) %>%
+  ungroup()
+
+ggplot(year_remote_composition, aes(x = factor(work_year), y = n, fill = remote_label)) +
+  geom_col(position = position_dodge(width = 0.8), color = "white", linewidth = 0.25) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  scale_fill_manual(values = c("0%" = "#EF4444", "50%" = "#F59E0B", "100%" = "#10B981")) +
+  labs(title = "Remote-Ratio Composition within Work Years", x = "Work year", y = "Number of observations", fill = "Remote ratio") +
+  theme_minimal(base_size = 10) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5), legend.position = "top", panel.grid.minor = element_blank())
+ 
+ggplot(multivariate_df, aes(x = factor(work_year), y = salary_in_usd, fill = remote_label)) +
+  geom_boxplot(position = position_dodge2(width = 0.8, preserve = "single"), width = 0.7, outlier.alpha = 0.3, linewidth = 0.35) +
+  scale_y_log10(labels = short_dollar) +
+  scale_fill_manual(values = c("0%" = "#EF4444", "50%" = "#F59E0B", "100%" = "#10B981")) +
+  labs(title = "Salary ~ Work Year × Remote Ratio", x = "Work year", y = "Salary in USD (log scale)", fill = "Remote ratio") +
+  theme_minimal(base_size = 10) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5), legend.position = "top", panel.grid.minor = element_blank())
+```
+
+**Finding.** Remote-ratio composition changes across work years, and salary distributions differ across remote levels within years. These differences may also reflect changing role and experience composition.
+
+## Company Location × Company Size
+
+### Composition
+
+```{r location-size-composition, echo=FALSE, fig.show="hold", out.width="49%", fig.width=4.2, fig.height=3.5, fig.cap="Company location and company-size composition and salary"}
+location_size_composition <- multivariate_df %>%
+  filter(company_location %in% multivariate_location_top5$company_location) %>%
+  left_join(multivariate_location_summary %>% select(company_location, country_name), by = "company_location") %>%
+  count(country_name, company_size_label)
+
+ggplot(location_size_composition, aes(x = country_name, y = company_size_label, fill = n)) +
+  geom_tile(color = "white", linewidth = 0.3) +
+  geom_text(aes(label = n), color = "white", fontface = "bold", size = 3) +
+  scale_fill_gradient(low = "#D1FAE5", high = "#047857") +
+  labs(title = "Company-Size Composition within Top Locations", x = "Company location", y = "Company size", fill = "Observations") +
+  theme_minimal(base_size = 10) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5), axis.text.x = element_text(angle = 25, hjust = 1), legend.position = "top", panel.grid = element_blank())
+ 
+location_size_salary <- multivariate_df %>%
+  filter(company_location %in% multivariate_location_top5$company_location) %>%
+  left_join(multivariate_location_summary %>% select(company_location, country_name), by = "company_location")
+
+ggplot(location_size_salary, aes(x = country_name, y = salary_in_usd, fill = company_size_label)) +
+  geom_boxplot(position = position_dodge2(width = 0.8, preserve = "single"), width = 0.7, outlier.alpha = 0.3, linewidth = 0.35) +
+  scale_y_log10(labels = short_dollar) +
+  scale_fill_manual(values = c("Small" = "#EF4444", "Medium" = "#3B82F6", "Large" = "#10B981")) +
+  labs(title = "Salary ~ Company Location × Company Size", x = "Company location", y = "Salary in USD (log scale)", fill = "Company size") +
+  theme_minimal(base_size = 10) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5), axis.text.x = element_text(angle = 25, hjust = 1), legend.position = "top", panel.grid.minor = element_blank())
+```
+
+**Finding.** Company-size composition varies across the largest locations, and salary distributions differ across size levels within locations. Results for less common locations should be interpreted cautiously.
+
+# Directions for Later Tasks
+
+## Factorial ANOVA
+
+- Test salary differences across experience level, job category, company size, and selected interactions.
+- Consider `log(salary_in_usd)` if residual normality or equal-variance assumptions fail.
+- Avoid interactions with extremely sparse groups, or combine defensible levels before testing.
+
+## Linear Regression
+
+- Compare models for `salary_in_usd` and `log(salary_in_usd)` to address skewness and extreme salaries.
+- Fit multiple linear regression and regularized alternatives such as Ridge or LASSO.
+- Split the data first, then learn encoding and scaling rules from the training set only.
+- Compare models using RMSE, MAE, and R-squared on the test set.
+
+## Logistic Regression
+
+- Define the top-25% salary target using the training-set 75th percentile.
+- Combine rare factor levels and learn encoding or scaling rules from the training set only.
+- Interpret coefficients through odds ratios while accounting for sparse categories and class imbalance.
+- Evaluate classification using Accuracy, Precision, Recall, F1-Score, and ROC-AUC.

@@ -1,0 +1,158 @@
+---
+title: "Data Preprocessing"
+author: "Kiet Trinh"
+date: "`r Sys.Date()`"
+output:
+  pdf_document: default
+header-includes:
+  - \usepackage{float}
+  - \usepackage{longtable}
+  - \usepackage{array}
+  - \usepackage{enumitem}
+  - \renewcommand{\arraystretch}{1.15}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, fig.pos = "H")
+library(dplyr)
+```
+
+# Data Loading
+
+Load the raw data and inspect its dimensions and variable types.
+
+```{r load}
+df <- read.csv("../dataset/ds_salaries.csv")
+dim(df)
+str(df, width = 70, strict.width = "cut")
+```
+
+# Missing Values
+
+No missing values are present, so no treatment is needed.
+
+```{r missing}
+sum(is.na(df))
+```
+
+# Duplicate Records
+
+Remove the unused row index `X` and duplicate records to avoid biased results.
+
+```{r dup}
+df <- subset(df, select = -X)
+sum(duplicated(df))
+
+df <- unique(df)
+dim(df)
+```
+
+# Dropped Columns
+
+`salary` is recorded in different local currencies, so its values are not directly comparable across countries. Both `salary` and `salary_currency` are removed because they are used to derive `salary_in_usd`; keeping them would leak information about the target into the models.
+
+```{r drop}
+df <- subset(df, select = -c(salary, salary_currency))
+```
+
+# Potential Outliers
+
+Potential salary outliers are identified using the 1.5 × IQR rule. They are flagged for later investigation but are not removed at this stage.
+
+```{r outliers}
+q <- quantile(df$salary_in_usd, c(0.25, 0.75))
+bounds <- c(lower = q[1] - 1.5 * IQR(df$salary_in_usd),
+            upper = q[2] + 1.5 * IQR(df$salary_in_usd))
+outliers <- df[df$salary_in_usd < bounds[1] |
+               df$salary_in_usd > bounds[2], ]
+
+bounds
+nrow(outliers)
+sort(outliers$salary_in_usd)
+```
+
+# Job-Title Grouping
+
+Group sparse job titles into five categories for analysis and modeling.
+
+```{r category-data, include=FALSE}
+df <- df %>%
+  mutate(job_category = case_when(
+    grepl("manager|director|head|lead", job_title, ignore.case = TRUE) ~
+      "Management/Lead",
+    grepl("machine learning|ML Engineer|computer vision|NLP",
+          job_title, ignore.case = TRUE) ~ "ML/AI Engineer",
+    grepl("data engineer|data architect|ETL|data science engineer",
+          job_title, ignore.case = TRUE) ~ "Data Engineer",
+    grepl("analyst|analytics|data specialist",
+          job_title, ignore.case = TRUE) ~ "Data Analyst",
+    grepl("scientist|research|data science consultant",
+          job_title, ignore.case = TRUE) ~ "Data Scientist",
+    TRUE ~ "Other"
+  ))
+```
+
+```{r category-title-mapping, echo=FALSE}
+group_titles <- function(x) {
+  x <- sort(unique(x))
+  items <- character()
+  line <- ""
+  for (title in x) {
+    next_line <- paste(c(line, title), collapse = if (line == "") "" else ", ")
+    if (nchar(next_line) > 65 && line != "") {
+      items <- c(items, line)
+      line <- title
+    } else {
+      line <- next_line
+    }
+  }
+  items <- c(items, line)
+  paste0("\\begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]\\item ",
+         paste(items, collapse = "\\item "), "\\end{itemize}")
+}
+
+job_mapping <- aggregate(job_title ~ job_category, df,
+                         group_titles)
+knitr::kable(job_mapping, format = "latex", longtable = TRUE,
+             align = c("|>{\\centering\\arraybackslash}m{0.2\\linewidth}",
+                       "m{0.7\\linewidth}|"),
+             escape = FALSE, row.names = FALSE,
+             col.names = c("Job category",
+                           "\\multicolumn{1}{c|}{Exact job titles}"))
+```
+
+```{r category-code, ref.label='category-data', eval=FALSE}
+```
+
+```{r category-count}
+as.data.frame(table(df$job_category))
+```
+
+# Encoding and Scaling
+
+Encoding and scaling are deferred until after the train/test split.
+
+- **Encode**
+
+  - R models such as `lm()`, `glm()`, and `aov()` handle factors directly.
+  - Dummy encoding will be applied only to models that require a numeric matrix, such as Ridge and LASSO.
+
+- **Scale**
+
+  - Scaling before the split would use information from the test set.
+  - Training-set parameters will be applied unchanged to the test set to prevent data leakage.
+
+# Output Dataset
+
+Inspect the cleaned dataset before saving it.
+
+```{r inspect-clean}
+dim(df)
+names(df)
+```
+
+Save the cleaned data without a row index.
+
+```{r save}
+write.csv(df, "../dataset/salaries_clean.csv", row.names = FALSE)
+```

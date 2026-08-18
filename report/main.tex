@@ -1,0 +1,196 @@
+\documentclass[11pt,a4paper]{report}
+
+% ---------- Encoding, language, and typography ----------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{setspace}
+\onehalfspacing
+\usepackage{titlesec}
+
+% ---------- Page layout ----------
+\usepackage[
+  a4paper,
+  top=2cm,
+  bottom=2cm,
+  left=2cm,
+  right=2cm
+]{geometry}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Applied Statistics II}
+\newcommand{\activityname}{Final Project}
+\fancyhead[R]{\nouppercase{\activityname}}
+\fancyfoot[C]{\thepage}
+\setlength{\headheight}{15pt}
+
+% Compact report headings: "1. Introduction" instead of "Chapter 1".
+\definecolor{reportblue}{RGB}{28,70,105}
+\titleformat{\chapter}[display]
+  {\normalfont}
+  {\normalsize\bfseries\color{reportblue}\activityname}
+  {0.35em}
+  {\LARGE\bfseries\thechapter.\enspace}
+\titlespacing*{\chapter}{0pt}{-18pt}{16pt}
+\titleformat{name=\chapter,numberless}[block]
+  {\normalfont\LARGE\bfseries}
+  {}
+  {0pt}
+  {}
+\titlespacing*{name=\chapter,numberless}{0pt}{-18pt}{16pt}
+
+% Start an activity without a standalone book-style part page.
+\newcommand{\activity}[1]{%
+  \clearpage
+  \stepcounter{part}%
+  \setcounter{chapter}{0}%
+  \renewcommand{\activityname}{#1}%
+  \addcontentsline{toc}{part}{#1}%
+}
+\renewcommand{\theHchapter}{\arabic{part}.\arabic{chapter}}
+
+% ---------- Tables, figures, mathematics, and code ----------
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{caption}
+\captionsetup[table]{position=bottom,skip=6pt}
+\captionsetup[figure]{position=bottom,skip=6pt}
+
+\graphicspath{{figures/}{figures/activity1/}{figures/activity2/}}
+
+\definecolor{codegray}{RGB}{245,245,245}
+\lstdefinestyle{rcode}{
+  language=R,
+  backgroundcolor=\color{codegray},
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  numbers=left,
+  numberstyle=\tiny,
+  showstringspaces=false,
+  tabsize=2
+}
+\lstset{style=rcode}
+
+% ---------- References and links ----------
+\usepackage[round,authoryear]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\hypersetup{
+  pdftitle={Applied Statistics II Final Project},
+  pdfauthor={Group members}
+}
+
+% Show chapters, sections, and subsections in the table of contents.
+\setcounter{tocdepth}{2}
+
+% Placeholder that keeps the scaffold compilable before figures exist.
+\newcommand{\figureplaceholder}[2]{%
+  \begin{figure}[H]
+    \centering
+    \fbox{\parbox[c][5cm][c]{0.85\textwidth}{\centering #1}}
+    \caption{#1}
+    \label{#2}
+  \end{figure}
+}
+
+\begin{document}
+
+\hypersetup{pageanchor=false}
+\begin{titlepage}
+  \centering
+  {\large UNIVERSITY OF SCIENCE\par}
+  {\large FACULTY OF \underline{\hspace{6cm}}\par}
+  \vspace{1.5cm}
+  \fbox{\parbox[c][3.2cm][c]{0.32\textwidth}{\centering Optional cover image}}\par
+  \vspace{1.5cm}
+  {\Huge\bfseries FINAL PROJECT\par}
+  \vspace{0.4cm}
+  {\Large Applied Statistics for Engineers and Scientists II\par}
+  \vspace{1.5cm}
+  \begin{tabular}{@{}ll@{}}
+    \textbf{Instructor:} & [Instructor name] \\
+    \textbf{Class:} & [Class code] \\
+    \textbf{Group:} & [Group number] \\
+  \end{tabular}\par
+  \vspace{1.2cm}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{No.} & \textbf{Full name} & \textbf{Student ID} \\
+    \midrule
+    1 & [Member 1] & [ID 1] \\
+    2 & [Member 2] & [ID 2] \\
+    3 & [Member 3] & [ID 3] \\
+    \bottomrule
+  \end{tabular}
+  \vfill
+  {Ho Chi Minh City, August 2026\par}
+\end{titlepage}
+
+% Roman numerals for front matter; the title page is unnumbered.
+\hypersetup{pageanchor=true}
+\pagenumbering{roman}
+
+\tableofcontents
+\clearpage
+
+% Arabic numerals for the report body.
+\pagenumbering{arabic}
+
+\activity{Activity 1: Data Science Job Salaries}
+\input{content/activity1/01_introduction}
+\input{content/activity1/02_data_description}
+\input{content/activity1/03_preprocessing}
+\input{content/activity1/04_eda}
+\input{content/activity1/05_anova}
+\input{content/activity1/06_continuous_regression}
+\input{content/activity1/07_logistic_regression}
+\input{content/activity1/08_discussion_conclusion}
+
+\activity{Activity 2: Independent Data Analysis}
+\input{content/activity2/01_introduction}
+\input{content/activity2/02_data_description}
+\input{content/activity2/03_preprocessing_eda}
+\input{content/activity2/04_methods_results}
+\input{content/activity2/05_discussion_conclusion}
+
+\clearpage
+\renewcommand{\activityname}{Final Project}
+\chapter*{Group Member Contributions}
+\addcontentsline{toc}{chapter}{Group Member Contributions}
+\begin{table}[H]
+  \centering
+  \begin{tabular}{p{0.20\textwidth}p{0.28\textwidth}p{0.42\textwidth}}
+    \toprule
+    \textbf{Member} & \textbf{Student ID} & \textbf{Contributions} \\
+    \midrule
+    Member 1 & ID 1 & Contributions TBD \\
+    Member 2 & ID 2 & Contributions TBD \\
+    Member 3 & ID 3 & Contributions TBD \\
+    \bottomrule
+  \end{tabular}
+  \caption{Individual contributions to the project}
+  \label{tab:contributions}
+\end{table}
+
+\clearpage
+\bibliographystyle{apalike}
+\bibliography{references}
+
+\appendix
+\input{content/activity1/appendix}
+\input{content/activity2/appendix}
+
+\end{document}

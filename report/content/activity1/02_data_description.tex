@@ -1,0 +1,53 @@
+\section{Dataset Description}
+The data source for this activity is the \texttt{ds\_salaries.csv} file provided with
+the project. It contains 607 observations and 11 substantive variables describing
+salary and employment characteristics for Data Science roles worldwide from 2020 to
+2022.
+Variable definitions in \cref{tab:a1-data-dictionary} are adapted from the Kaggle data
+card \citep{bhatia2022datascience}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.12}
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{|>{\raggedright\arraybackslash}p{0.25\textwidth}|p{0.70\textwidth}|}
+    \hline
+    \textbf{Variable} & \textbf{Description} \\
+    \hline
+    \texttt{work\_year} & Year in which the salary was paid. \\
+    \hline
+    \texttt{experience\_level} & Job experience: EN (entry), MI (mid), SE (senior), or EX (executive). \\
+    \hline
+    \texttt{employment\_type} & PT (part-time), FT (full-time), CT (contract), or FL (freelance). \\
+    \hline
+    \texttt{job\_title} & Role held during the year. \\
+    \hline
+    \texttt{salary} & Total gross salary paid in the original currency. \\
+    \hline
+    \texttt{salary\_currency} & Original salary currency represented by an ISO 4217 code. \\
+    \hline
+    \texttt{salary\_in\_usd} & Salary converted to USD using the relevant year's average exchange rate. \\
+    \hline
+    \texttt{employee\_residence} & Employee's primary country of residence, represented by an ISO 3166 code. \\
+    \hline
+    \texttt{remote\_ratio} & Remote-work proportion: 0 (less than 20\%), 50 (partially remote), or 100 (more than 80\%). \\
+    \hline
+    \texttt{company\_location} & Country of the employer's main office or contracting branch, represented by an ISO 3166 code. \\
+    \hline
+    \texttt{company\_size} & S (fewer than 50 employees), M (50--250), or L (more than 250). \\
+    \hline
+  \end{tabular}
+  \caption{Data dictionary for Activity 1}
+  \label{tab:a1-data-dictionary}
+\end{table}
+
+\section{Analysis Roadmap}
+Activity 1 follows the required workflow:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \textbf{Section 2:} Data cleaning, job-title grouping, encoding, and scaling.
+  \item \textbf{Section 3:} Descriptive statistics and salary visualizations.
+  \item \textbf{Section 4:} Factorial ANOVA, assumption checks, interactions, and salary trends.
+  \item \textbf{Sections 5--6:} Continuous and logistic regression, model evaluation, and comparison.
+  \item \textbf{Section 7:} Interpretation, conclusions, recommendations, limitations, and further work.
+\end{itemize}
