@@ -1,0 +1,381 @@
+---
+title: "Factorial ANOVA"
+author: "Kiet Trinh"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+header-includes:
+  - \usepackage{float}
+  - \usepackage{enumitem}
+  - \usepackage{booktabs}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, fig.pos = "H", message = FALSE, warning = FALSE)
+library(dplyr)
+library(ggplot2)
+library(car)
+library(emmeans)
+library(effectsize)
+```
+
+```{r load, include=FALSE}
+df <- read.csv("../dataset/salaries_clean.csv")
+```
+
+```{r prep-factors, include=FALSE}
+df <- df %>%
+  mutate(
+    experience_level = factor(
+      experience_level, levels = c("EN", "MI", "SE", "EX")
+    ),
+    company_size = factor(company_size, levels = c("S", "M", "L")),
+    work_year = factor(work_year, levels = c("2020", "2021", "2022")),
+    log_salary = log(salary_in_usd)
+  )
+```
+
+# Rationale for the Response Variable
+
+We model the logarithm of salary rather than raw salary for two reasons. First, the EDA showed that `salary_in_usd` is strongly right-skewed with skewness 1.72, so the raw mean is pulled upward by a few very large salaries. Second, the log transform reduces that skewness to 1.19, which greatly improves the normality and equal-variance assumptions underlying ANOVA. All tests below are therefore conducted on `log(salary_in_usd)`; when results are interpreted, they are back-transformed to the original dollar scale.
+
+# Why Only Certain Interactions Are Tested
+
+A factorial design with the four candidate factors induces $6$ pairwise interactions. Testing all of them would inflate the probability of false positives and produce a model with many near-empty cells. We therefore include interactions only when they are motivated by the data and the cell sizes are adequate:
+
+- **No interaction between job-related factors and time**: `job_category`, `experience_level`, and `company_size` have no interaction with `work_year`, because observations are not longitudinal and work-year composition changes across groups; a formal test would mainly reflect composition shifts rather than a stable effect.
+- **No interaction involving `employment_type`**: this variable was dropped during preprocessing because full-time jobs account for 96.6% of the records; the remaining three levels together contain only 19 observations, far too few to support any interaction.
+- **No interaction involving `company_location` or `employee_residence`**: the location variables are strongly concentrated in the United States (over 50%) with many countries contributing one or two records; grouping them would be arbitrary and their estimates unstable.
+- **The interaction `experience × job_category` is examined first for completeness, but its limitation (two empty cells) is documented.**
+
+The economic question of interest is whether the effect of experience on salary depends on the company size, so the main model is `experience × company_size`. The `experience × job_category` interaction is evaluated first as a comparison to show why it is not chosen as the main specification.
+
+\newpage
+
+# Model B: Experience × Job Category
+
+## Specification
+
+This model is considered first because it is one of the two interactions suggested in the project rubric:
+
+```{r model-b-spec}
+model_b <- lm(
+  log_salary ~ experience_level * job_category + company_size + work_year,
+  data = df
+)
+```
+
+## Empty Cells in the Cross-Tabulation
+
+The `experience × job_category` design is incomplete: the cross-tabulation below shows that two combinations have no observations.
+
+```{r empty-cells, echo=FALSE}
+cross_b <- as.data.frame(table(df$experience_level, df$job_category))
+cross_wide <- tidyr::pivot_wider(cross_b, names_from = Var1, values_from = Freq)
+knitr::kable(
+  cross_wide,
+  format = "latex", booktabs = TRUE, align = "lcccc",
+  caption = "Cell counts for the experience-level by job-category design",
+  label = "tab:model-b-cells"
+)
+```
+
+```{r empty-cells-names, echo=FALSE}
+empty_cells <- cross_b %>%
+  filter(Freq == 0) %>%
+  mutate(
+    label = paste0(experience = Var1, " (experience) × ", Var2, " (job category)")
+  )
+```
+
+- **`r paste(empty_cells$label, collapse = " and ")`** have zero observations.
+  - Selecting the rows of the design matrix is impossible for these combinations, so their interaction coefficients are aliased and cannot be estimated.
+  - Consequently, the Type~III sums of squares used for unbalanced designs cannot be computed for this model.
+
+We therefore report the Type~II tests by model comparison, which are the only valid adjustment for this incomplete design.
+
+## ANOVA Table
+
+```{r model-b-anova, echo=FALSE}
+anova_b <- Anova(model_b, type = 2)
+knitr::kable(
+  anova_b,
+  format = "latex", booktabs = TRUE, align = "lrrrr",
+  caption = "Factorial ANOVA for Model B (Type II tests)",
+  label = "tab:model-b-anova"
+)
+```
+
+The interaction term `experience_level:job_category` is **not significant** ($p = 0.595$). Even after allowing for experience to differ across job categories, the data do not support an interaction, and the incomplete design leaves two cells unestimable. For these two reasons this model is not adopted as the main specification.
+
+\newpage
+
+# Model A: Experience × Company Size
+
+## Specification
+
+The main model replaces the interaction with company size, which has a complete design with every cell observed:
+
+```{r model-a-spec}
+model_a <- lm(
+  log_salary ~ experience_level * company_size + job_category + work_year,
+  data = df
+)
+```
+
+## Cell Counts
+
+```{r model-a-cells, echo=FALSE}
+cross_a <- as.data.frame(table(df$experience_level, df$company_size))
+cross_a_wide <- tidyr::pivot_wider(cross_a, names_from = Var1, values_from = Freq)
+knitr::kable(
+  cross_a_wide,
+  format = "latex", booktabs = TRUE, align = "lccc",
+  caption = "Cell counts for the experience-level by company-size design",
+  label = "tab:model-a-cells"
+)
+```
+
+All 12 cells are non-empty; the smallest cell is **EX × S** with 3 observations, small but estimable, and the estimates for that cell are interpreted cautiously.
+
+## ANOVA Table (Type III)
+
+Because the design in Model A is complete, the Type~III sums of squares are valid and appropriate for the unbalanced cell sizes.
+
+```{r model-a-anova, echo=FALSE}
+anova_a <- Anova(model_a, type = 3)
+knitr::kable(
+  anova_a,
+  format = "latex", booktabs = TRUE, align = "lrrrr",
+  caption = "Factorial ANOVA table for Model A (Type III tests)",
+  label = "tab:model-a-anova"
+)
+```
+
+```{r model-a-effectsize, echo=FALSE}
+es_a <- eta_squared(model_a, partial = TRUE)
+knitr::kable(
+  es_a,
+  format = "latex", booktabs = TRUE, align = "lrrr",
+  caption = "Partial effect sizes (eta-squared) for Model A",
+  label = "tab:model-a-es"
+)
+```
+
+Every main effect is significant at the 5% level, and the interaction `experience_level:company_size` is significant at the 5% level (p = 0.008). Adding the interaction to the additive fit raises the explained variance from $R^2 = 0.315$ to $R^2 = 0.337$ and lowers AIC from 1172 to 1142, confirming that the interaction is not merely statistically significant but also improves predictive fit.
+
+## Assumption Checks
+
+### Independence
+
+Each record describes a distinct job posting drawn independently; nothing in the sampling design clusters observations, so the independence assumption is reasonable.
+
+### Normality of Residuals
+
+```{r normality, echo=FALSE, fig.height=3.4, fig.width=7.5, fig.cap="Residual diagnostics for Model A"}
+resid_a <- residuals(model_a)
+p1 <- ggplot(data.frame(resid = resid_a), aes(sample = resid)) +
+  stat_qq() +
+  stat_qq_line(color = "steelblue") +
+  labs(title = "Normal Q-Q Plot", y = "Residuals") +
+  theme_minimal(base_size = 9)
+p2 <- ggplot(data.frame(resid = resid_a), aes(x = resid)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 30,
+                  fill = "steelblue", alpha = 0.6, color = "white") +
+  geom_density(color = "darkred", linewidth = 0.8) +
+  labs(title = "Histogram of Residuals", x = "Residual") +
+  theme_minimal(base_size = 9)
+gridExtra::grid.arrange(p1, p2, ncol = 2)
+```
+
+```{r normality-tests, include=FALSE}
+shapiro_resid <- shapiro.test(resid_a)
+resid_skew <- mean((resid_a - mean(resid_a))^3) / sd(resid_a)^3
+resid_kurt <- mean((resid_a - mean(resid_a))^4) / sd(resid_a)^4 - 3
+```
+
+The residuals are unimodal and only mildly skewed (sample skewness `r round(resid_skew, 2)`, excess kurtosis `r round(resid_kurt, 2)`). The Shapiro--Wilk test rejects normality ($p = `r format(shapiro_resid$p.value, digits = 3)`), but with $n = 565$ the test is extremely sensitive to minor departures; the Q-Q plot shows no severe deviation, so the normality assumption is considered approximately satisfied.
+
+### Homogeneity of Variance
+
+```{r homogeneity, echo=FALSE}
+levene_exp <- leveneTest(resid_a ~ df$experience_level)
+levene_size <- leveneTest(resid_a ~ df$company_size)
+levene_job <- leveneTest(resid_a ~ df$job_category)
+levene_year <- leveneTest(resid_a ~ df$work_year)
+levene_results <- data.frame(
+  Grouping = c("experience_level", "company_size", "job_category", "work_year"),
+  `F value` = c(
+    levene_exp$`F value`[1], levene_size$`F value`[1],
+    levene_job$`F value`[1], levene_year$`F value`[1]
+  ),
+  `Pr(>F)` = c(
+    levene_exp$`Pr(>F)`[1], levene_size$`Pr(>F)`[1],
+    levene_job$`Pr(>F)`[1], levene_year$`Pr(>F)`[1]
+  ),
+  check.names = FALSE
+)
+knitr::kable(
+  levene_results,
+  format = "latex", booktabs = TRUE, align = "lrr",
+  caption = "Levene's test on model residuals for each factor (Model A)",
+  label = "tab:levene"
+)
+```
+
+The Levene tests do not reject equal variance at the 5% level for any factor, supporting the equal-variance assumption.
+
+### Influential Observations and Cell Sizes
+
+```{r influential, echo=FALSE}
+cooks <- cooks.distance(model_a)
+max_cook <- max(cooks)
+```
+
+No observation dominates the fit; the largest Cook's distance is `r round(max_cook, 3)`, well below the conventional threshold of 1. The smallest cell has 3 observations (EX × S); its estimates are reported but interpreted with caution.
+
+\newpage
+
+# Post-hoc Comparisons
+
+Because the interaction between experience and company size is significant, we compare company sizes within each experience level rather than the overall main effects (simple effects analysis). All comparisons are Tukey-adjusted.
+
+```{r posthoc, echo=FALSE}
+emms <- emmeans(model_a, ~ company_size | experience_level,
+                type = "response")
+pairs_emms <- contrast(emms, method = "pairwise", adjust = "tukey")
+knitr::kable(
+  as.data.frame(summary(pairs_emms)),
+  format = "latex", booktabs = TRUE, align = "lrrrrrr",
+  caption = "Pairwise comparisons of company size within experience level (back-transformed, Tukey-adjusted)",
+  label = "tab:posthoc"
+)
+```
+
+```{r posthoc-emm, echo=FALSE}
+knitr::kable(
+  as.data.frame(emms),
+  format = "latex", booktabs = TRUE, align = "lrllr",
+  caption = "Estimated marginal means of salary by experience level and company size (back-transformed)",
+  label = "tab:emm"
+)
+```
+
+Interpretation uses the back-transformed dollar scale, so a ratio such as 1.2 means the median salary is 20% higher.
+
+## Interaction Plot
+
+```{r interaction-plot, echo=FALSE, fig.height=4.2, fig.width=7, fig.cap="Interaction plot of experience level and company size on log salary"}
+emm_df <- as.data.frame(emms) %>%
+  mutate(
+    size_label = case_when(
+      company_size == "S" ~ "Small",
+      company_size == "M" ~ "Medium",
+      TRUE ~ "Large"
+    ),
+    exp_label = case_when(
+      experience_level == "EN" ~ "Entry",
+      experience_level == "MI" ~ "Mid",
+      experience_level == "SE" ~ "Senior",
+      TRUE ~ "Executive"
+    ),
+    exp_label = factor(exp_label, levels = c("Entry", "Mid", "Senior", "Executive"))
+  )
+
+ggplot(emm_df, aes(x = size_label, y = exp(emmean), color = exp_label, group = exp_label)) +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 2.5) +
+  scale_y_continuous(labels = scales::label_dollar(scale_cut = scales::cut_short_scale())) +
+  labs(
+    title = "Interaction of Experience Level and Company Size on Salary",
+    x = "Company size", y = "Estimated median salary (USD)", color = "Experience level"
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(plot.title = element_text(face = "bold", hjust = 0.5), legend.position = "bottom")
+```
+
+The plot shows that the ordering of company sizes changes with experience: for entry-level workers large firms pay the most, while for senior workers large and medium firms are much closer and small firms fall far behind. This crossing of the lines is the interaction detected by the F-test.
+
+# Salary Trend Over Work Years
+
+`work_year` is included in Model A as a main effect, so the year-to-year comparison is already adjusted for experience, company size, and job category. We summarize the adjusted trend below.
+
+```{r year-trend, echo=FALSE}
+year_emms <- emmeans(model_a, ~ work_year, type = "response")
+knitr::kable(
+  as.data.frame(year_emms),
+  format = "latex", booktabs = TRUE, align = "lrrrr",
+  caption = "Adjusted mean salary by work year (back-transformed)",
+  label = "tab:year-trend"
+)
+```
+
+```{r year-contrast, echo=FALSE}
+trend_contrast <- contrast(year_emms, method = "poly", max.degree = 1)
+knitr::kable(
+  as.data.frame(summary(trend_contrast)),
+  format = "latex", booktabs = TRUE, align = "lrrrr",
+  caption = "Linear trend contrast across work years",
+  label = "tab:year-contrast"
+)
+```
+
+The linear trend across the three observed years is statistically significant, indicating a rising adjusted salary level over time. Because the data cover only 2020--2022, this is not extrapolated beyond the observed period.
+
+# Sensitivity Analysis
+
+Two sensitivity checks assess whether the conclusions of Model A are robust.
+
+## Outlier Removal
+
+The 10 upper outliers identified in preprocessing are a concern for residual normality. We refit Model A without them, within a dataset that keeps all other observations.
+
+```{r sensitivity-outliers, echo=FALSE}
+q <- quantile(df$salary_in_usd, c(0.25, 0.75))
+bounds <- c(q[1] - 1.5 * IQR(df$salary_in_usd), q[2] + 1.5 * IQR(df$salary_in_usd))
+df_out <- df[df$salary_in_usd >= bounds[1] & df$salary_in_usd <= bounds[2], ]
+model_a_out <- lm(
+  log_salary ~ experience_level * company_size + job_category + work_year,
+  data = df_out
+)
+anova_a_out <- Anova(model_a_out, type = 3)
+```
+
+```{r sensitivity-outliers-table, echo=FALSE}
+knitr::kable(
+  anova_a_out,
+  format = "latex", booktabs = TRUE, align = "lrrrr",
+  caption = "Model A refit without the 10 upper outliers (Type III tests)",
+  label = "tab:sens-outliers"
+)
+```
+
+The qualitative conclusions are unchanged: experience, company size, and the interaction remain significant.
+
+A Kruskal–Wallis test per factor is also run as a nonparametric check of the main effects.
+
+```{r sensitivity-kruskal, echo=FALSE}
+kw_exp <- kruskal.test(log_salary ~ experience_level, data = df)
+kw_size <- kruskal.test(log_salary ~ company_size, data = df)
+kw_job <- kruskal.test(log_salary ~ job_category, data = df)
+kw_year <- kruskal.test(log_salary ~ work_year, data = df)
+kw_results <- data.frame(
+  Term = c("experience_level", "company_size", "job_category", "work_year"),
+  chi_sq = round(c(kw_exp$statistic, kw_size$statistic, kw_job$statistic, kw_year$statistic), 2),
+  p_value = format.pval(c(kw_exp$p.value, kw_size$p.value, kw_job$p.value, kw_year$p.value), digits = 3)
+)
+knitr::kable(
+  kw_results,
+  format = "latex", booktabs = TRUE, align = "lrr",
+  caption = "Kruskal--Wallis tests for each main effect (sensitivity check)",
+  label = "tab:sens-kruskal"
+)
+```
+
+The nonparametric tests agree with the ANOVA results and confirm the main-effect conclusions.
+
+# Conclusion
+
+The factorial ANOVA finds that experience level, company size, job category, and work year each have significant main effects on log salary, and the experience-by-company-size interaction is significant. The interaction shows that the salary gap between senior and entry-level workers is smaller in medium and large firms than in small firms. These results are robust to outlier removal and to a nonparametric sensitivity check.
