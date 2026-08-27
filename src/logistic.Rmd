@@ -1,0 +1,60 @@
+```{r}
+df <- read.csv("../dataset/salaries_clean.csv")
+stopifnot("salary_in_usd" %in% names(df), nrow(df) > 1)
+
+set.seed(452)
+train_proportion <- 0.80
+n_train <- floor(train_proportion * nrow(df))
+train_index <- sample(seq_len(nrow(df)), size = n_train, replace = FALSE)
+test_index <- setdiff(seq_len(nrow(df)), train_index)
+
+train_data <- df[train_index, , drop = FALSE]
+test_data <- df[test_index, , drop = FALSE]
+
+stopifnot(
+  nrow(train_data) + nrow(test_data) == nrow(df),
+  length(intersect(train_index, test_index)) == 0
+)
+
+split_summary <- data.frame(
+  Dataset = c("Full", "Training", "Testing"),
+  Observations = c(nrow(df), nrow(train_data), nrow(test_data)),
+  Proportion = scales::percent(
+    c(1, nrow(train_data) / nrow(df), nrow(test_data) / nrow(df)),
+    accuracy = 0.1
+  )
+)
+split_summary
+```
+
+## Top 25% salary target
+
+For the later Logistic Regression, define `is_top_25 = 1` when `salary_in_usd` is at least the training-set 75th percentile. The binary target remains 0/1 and is never standardized.
+
+```{r}
+top_25_threshold <- unname(quantile(
+  train_data$salary_in_usd, probs = 0.75, na.rm = TRUE
+))
+train_data$is_top_25 <- as.integer(
+  train_data$salary_in_usd >= top_25_threshold
+)
+test_data$is_top_25 <- as.integer(
+  test_data$salary_in_usd >= top_25_threshold
+)
+df$is_top_25 <- as.integer(df$salary_in_usd >= top_25_threshold)
+
+top_25_summary <- data.frame(
+  Dataset = c("Training", "Testing"),
+  Threshold_USD = top_25_threshold,
+  Observations = c(nrow(train_data), nrow(test_data)),
+  Top_25_cases = c(
+    sum(train_data$is_top_25), sum(test_data$is_top_25)
+  ),
+  Top_25_rate = scales::percent(
+    c(mean(train_data$is_top_25), mean(test_data$is_top_25)),
+    accuracy = 0.1
+  )
+)
+top_25_summary
+```
+

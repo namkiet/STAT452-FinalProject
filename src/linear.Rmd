@@ -1,0 +1,1468 @@
+---
+title: "Part 4: Continuous Salary Regression"
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+---
+
+# Overview
+
+This report builds and compares linear salary models using a reproducible train-test split. It covers:
+
+- Predictor preprocessing and encoding.
+- Regression diagnostics.
+- Box–Cox transformation.
+- Interaction selection.
+- LASSO regularization.
+- Outlier sensitivity.
+- Test-set evaluation.
+
+# Dataset split
+
+In this section, we load the cleaned salary data from `dataset/salaries_clean.csv` and split it into 80% training and 20% testing sets. We use a fixed seed to make the split reproducible.
+
+```{r}
+df <- read.csv("../dataset/salaries_clean.csv")
+
+set.seed(452)
+train_index <- sample(nrow(df), floor(0.8 * nrow(df)))
+train_data <- df[train_index, ]
+test_data <- df[-train_index, ]
+
+sizes <- c(Full = nrow(df), Training = nrow(train_data), Testing = nrow(test_data))
+split_summary <- data.frame(
+  Dataset = names(sizes),
+  Observations = unname(sizes),
+  Proportion = sprintf("%.1f%%", 100 * sizes / nrow(df)),
+  row.names = NULL
+)
+split_summary
+```
+
+The split produces `r nrow(train_data)` training observations and `r nrow(test_data)` testing observations. The test set is held out for model evaluation.
+
+# Predictor preprocessing
+
+## Predefined job categories
+
+The cleaned file `dataset/salaries_clean.csv` already contains `job_category`; its construction and category counts are documented in `output/preprocessing.pdf`. Using broader job categories reduces sparse dummy variables, improves coefficient stability, and makes model effects easier to interpret. `Data Analyst` is used as the reference category.
+
+## Grouping sparse locations
+
+Countries with fewer than 15 training observations are grouped as `Other` to avoid sparse dummy variables and unseen test levels.
+
+```{r}
+make_location_spec <- function(x, minimum_count = 15) {
+  counts <- table(x)
+  retained <- names(counts[counts >= minimum_count])
+  reference <- names(which.max(counts))
+  levels <- c(reference, sort(setdiff(retained, reference)), "Other")
+  list(retained = retained, levels = levels, reference = reference)
+}
+
+employee_residence_spec <- make_location_spec(
+  train_data$employee_residence
+)
+company_location_spec <- make_location_spec(
+  train_data$company_location
+)
+
+location_group_summary <- data.frame(
+  Variable = c("Employee residence", "Company location"),
+  Reference = c(
+    employee_residence_spec$reference, company_location_spec$reference
+  ),
+  Levels = c(
+    paste(employee_residence_spec$levels, collapse = ", "),
+    paste(company_location_spec$levels, collapse = ", ")
+  )
+)
+location_group_summary
+```
+
+Both location variables retain US, CA, DE, GB, and IN, while less frequent countries are grouped as `Other`; US is the reference level. This grouping reduces sparse coefficients and ensures that test observations use location levels learned from the training data.
+
+## Full-model predictors
+
+The full candidate model uses all meaningful predictors after preprocessing. Raw `job_title` is represented by `job_category`, while `is_top_25` is excluded because it is derived from salary and would leak information about the response.
+
+```{r}
+
+prepare_full_model_data <- function(data, employee_spec, company_spec) {
+  data$work_year <- factor(
+    data$work_year, levels = c(2020, 2021, 2022)
+  )
+  data$experience_level <- factor(
+    data$experience_level, levels = c("EN", "MI", "SE", "EX")
+  )
+  data$employment_type <- factor(
+    data$employment_type, levels = c("FT", "PT", "CT", "FL")
+  )
+  data$job_category <- factor(
+    data$job_category,
+    levels = c(
+      "Data Analyst", "Data Engineer", "Data Scientist",
+      "ML/AI Engineer", "Management/Lead"
+    )
+  )
+  data$remote_ratio <- factor(
+    data$remote_ratio, levels = c(0, 50, 100)
+  )
+  data$company_size <- factor(
+    data$company_size, levels = c("S", "M", "L")
+  )
+
+  employee_group <- ifelse(
+    data$employee_residence %in% employee_spec$retained,
+    data$employee_residence, "Other"
+  )
+  data$employee_residence_group <- factor(
+    employee_group, levels = employee_spec$levels
+  )
+  company_group <- ifelse(
+    data$company_location %in% company_spec$retained,
+    data$company_location, "Other"
+  )
+  data$company_location_group <- factor(
+    company_group, levels = company_spec$levels
+  )
+  data$same_country <- factor(
+    ifelse(
+      data$employee_residence == data$company_location,
+      "Same", "Different"
+    ),
+    levels = c("Same", "Different")
+  )
+  data
+}
+
+train_data <- prepare_full_model_data(
+  train_data, employee_residence_spec, company_location_spec
+)
+test_data <- prepare_full_model_data(
+  test_data, employee_residence_spec, company_location_spec
+)
+
+full_factor_variables <- c(
+  "work_year", "experience_level", "employment_type",
+  "job_category", "remote_ratio", "company_size",
+  "employee_residence_group", "company_location_group",
+  "same_country"
+)
+stopifnot(
+  identical(
+    lapply(train_data[full_factor_variables], levels),
+    lapply(test_data[full_factor_variables], levels)
+  ),
+  !anyNA(train_data[full_factor_variables]),
+  !anyNA(test_data[full_factor_variables])
+)
+```
+
+## Dummy encoding and standardization
+
+Dummy encoding is performed before standardization. 
+
+For the linear model, `salary_in_usd` is also standardized so the fitted coefficients are dimensionless standardized betas suitable for comparing key drivers.
+
+Predictions are transformed back to USD for evaluation. Standardization changes coefficient units but does not change ordinary least-squares fitted values or $R^2$.
+
+```{r}
+full_baseline_formula <- salary_in_usd ~
+  work_year + experience_level + employment_type + job_category +
+  remote_ratio + company_size + employee_residence_group +
+  company_location_group + same_country
+
+x_train_raw <- model.matrix(
+  full_baseline_formula, data = train_data
+)[, -1, drop = FALSE]
+x_test_raw <- model.matrix(
+  full_baseline_formula, data = test_data
+)[, -1, drop = FALSE]
+stopifnot(identical(colnames(x_train_raw), colnames(x_test_raw)))
+
+feature_names <- colnames(x_train_raw)
+feature_centers <- colMeans(x_train_raw)
+feature_scales <- apply(x_train_raw, 2, sd)
+stopifnot(all(is.finite(feature_scales)), all(feature_scales > 0))
+
+x_train_standardized <- scale(
+  x_train_raw, center = feature_centers, scale = feature_scales
+)
+x_test_standardized <- scale(
+  x_test_raw, center = feature_centers, scale = feature_scales
+)
+
+safe_feature_names <- make.names(feature_names, unique = TRUE)
+colnames(x_train_standardized) <- safe_feature_names
+colnames(x_test_standardized) <- safe_feature_names
+
+salary_center <- mean(train_data$salary_in_usd)
+salary_scale <- sd(train_data$salary_in_usd)
+salary_train_standardized <- as.numeric(
+  scale(
+    train_data$salary_in_usd,
+    center = salary_center, scale = salary_scale
+  )
+)
+
+standardized_train_data <- data.frame(
+  salary_z = salary_train_standardized,
+  x_train_standardized,
+  check.names = FALSE
+)
+standardized_test_data <- data.frame(
+  x_test_standardized, check.names = FALSE
+)
+
+standardization_summary <- data.frame(
+  Item = c("Training observations", "Test observations",
+           "Encoded predictors", "Salary center (USD)",
+           "Salary scale (USD)"),
+  Value = c(nrow(x_train_standardized), nrow(x_test_standardized),
+            ncol(x_train_standardized), salary_center, salary_scale)
+)
+standardization_summary
+```
+
+# Baseline linear regression
+
+## Standardized full model
+
+Fit the full model using the standardized response and encoded predictors. 
+
+Absolute standardized beta values rank individual dummy-level effects.
+
+```{r}
+full_lm_baseline <- lm(salary_z ~ ., data = standardized_train_data)
+stopifnot(
+  full_lm_baseline$rank == length(coef(full_lm_baseline)),
+  !anyNA(coef(full_lm_baseline))
+)
+
+prediction_z <- predict(
+  full_lm_baseline, newdata = standardized_test_data
+)
+full_baseline_prediction <- prediction_z * salary_scale + salary_center
+mean_baseline_prediction <- rep(salary_center, nrow(test_data))
+actual_salary <- test_data$salary_in_usd
+
+rmse <- function(actual, predicted) {
+  sqrt(mean((actual - predicted)^2))
+}
+mae <- function(actual, predicted) {
+  mean(abs(actual - predicted))
+}
+test_r_squared <- function(actual, predicted) {
+  1 - sum((actual - predicted)^2) /
+    sum((actual - mean(actual))^2)
+}
+
+standardized_coefficients <- data.frame(
+  Feature = feature_names,
+  Standardized_beta = unname(coef(full_lm_baseline)[-1])
+)
+standardized_coefficients$Absolute_beta <- abs(
+  standardized_coefficients$Standardized_beta
+)
+standardized_coefficients <- standardized_coefficients[
+  order(-standardized_coefficients$Absolute_beta),
+]
+row.names(standardized_coefficients) <- NULL
+top_standardized_drivers <- head(standardized_coefficients, 10)
+top_standardized_drivers[, 2:3] <- round(
+  top_standardized_drivers[, 2:3], 4
+)
+
+full_baseline_training_fit <- data.frame(
+  Model = "Standardized full linear regression",
+  Parameters = full_lm_baseline$rank,
+  R_squared = summary(full_lm_baseline)$r.squared,
+  Adjusted_R_squared = summary(full_lm_baseline)$adj.r.squared,
+  Residual_standard_error_z = summary(full_lm_baseline)$sigma
+)
+full_baseline_training_fit[, 3:5] <- round(
+  full_baseline_training_fit[, 3:5], 4
+)
+
+full_baseline_test_metrics <- data.frame(
+  Model = c("Mean-only benchmark", "Standardized full regression"),
+  RMSE_USD = c(
+    rmse(actual_salary, mean_baseline_prediction),
+    rmse(actual_salary, full_baseline_prediction)
+  ),
+  MAE_USD = c(
+    mae(actual_salary, mean_baseline_prediction),
+    mae(actual_salary, full_baseline_prediction)
+  ),
+  Test_R_squared = c(
+    test_r_squared(actual_salary, mean_baseline_prediction),
+    test_r_squared(actual_salary, full_baseline_prediction)
+  )
+)
+full_baseline_test_metrics[, 2:3] <- round(
+  full_baseline_test_metrics[, 2:3], 2
+)
+full_baseline_test_metrics$Test_R_squared <- round(
+  full_baseline_test_metrics$Test_R_squared, 4
+)
+
+summary(full_lm_baseline)
+top_standardized_drivers
+full_baseline_training_fit
+full_baseline_test_metrics
+```
+
+## Multicollinearity diagnostics
+
+Use VIF and correlations to diagnose redundant predictors. VIF below 5 is treated as acceptable, 5–10 as moderate, and at least 10 as severe. Standardization does not change either diagnostic.
+
+```{r}
+library(car)
+
+# VIF for every standardized dummy predictor.
+vif_values <- vif(full_lm_baseline)
+vif_results <- data.frame(
+  Feature = feature_names[match(names(vif_values), safe_feature_names)],
+  VIF = as.numeric(vif_values),
+  row.names = NULL
+)
+vif_results$Assessment <- ifelse(
+  vif_results$VIF >= 10,
+  "Severe",
+  ifelse(vif_results$VIF >= 5, "Moderate", "Acceptable")
+)
+vif_results <- vif_results[order(-vif_results$VIF), ]
+row.names(vif_results) <- NULL
+vif_results$VIF <- round(vif_results$VIF, 3)
+
+# Correlation is unchanged by standardization.
+correlation_matrix <- cor(x_train_standardized)
+rownames(correlation_matrix) <- feature_names
+colnames(correlation_matrix) <- feature_names
+correlation_matrix <- round(correlation_matrix, 3)
+
+strong_correlation_threshold <- 0.70
+strong_pair_index <- which(
+  abs(correlation_matrix) >= strong_correlation_threshold &
+    upper.tri(correlation_matrix),
+  arr.ind = TRUE
+)
+strong_correlation_pairs <- data.frame(
+  Feature_1 = rownames(correlation_matrix)[strong_pair_index[, 1]],
+  Feature_2 = colnames(correlation_matrix)[strong_pair_index[, 2]],
+  Correlation = correlation_matrix[strong_pair_index],
+  row.names = NULL
+)
+strong_correlation_pairs <- strong_correlation_pairs[
+  order(-abs(strong_correlation_pairs$Correlation)),
+]
+row.names(strong_correlation_pairs) <- NULL
+
+multicollinearity_summary <- data.frame(
+  Maximum_VIF = max(vif_values),
+  Predictors_VIF_at_least_5 = sum(vif_values >= 5),
+  Predictors_VIF_at_least_10 = sum(vif_values >= 10),
+  Multicollinearity_detected = any(vif_values >= 5)
+)
+multicollinearity_summary$Maximum_VIF <- round(
+  multicollinearity_summary$Maximum_VIF, 3
+)
+
+vif_results
+strong_correlation_pairs
+multicollinearity_summary
+```
+
+### Diagnostic conclusion
+
+Matching employee-residence and company-location indicators drive the multicollinearity: GB and CA have VIF above 10, and their paired correlations are approximately 0.95. DE, IN, and `Other` are also elevated because most employees live in the employer's country.
+
+## Reduced model without company location
+Employee residence is retained because it directly represents the worker's labor market and cost-of-living context. `company_location_group` is removed, while `same_country` remains as a compact indicator of cross-border employment. The reduced model uses the same standardized training and test matrices, with only the company-location dummy columns excluded.
+
+```{r}
+# Remove all standardized company-location dummy columns.
+company_location_columns <- grepl(
+  "^company_location_group", feature_names
+)
+reduced_feature_names <- feature_names[!company_location_columns]
+reduced_safe_feature_names <- make.names(
+  reduced_feature_names, unique = TRUE
+)
+
+x_train_reduced <- x_train_standardized[
+  , !company_location_columns, drop = FALSE
+]
+x_test_reduced <- x_test_standardized[
+  , !company_location_columns, drop = FALSE
+]
+colnames(x_train_reduced) <- reduced_safe_feature_names
+colnames(x_test_reduced) <- reduced_safe_feature_names
+
+reduced_train_data <- data.frame(
+  salary_z = salary_train_standardized,
+  x_train_reduced,
+  check.names = FALSE
+)
+reduced_test_data <- data.frame(
+  x_test_reduced, check.names = FALSE
+)
+
+reduced_lm_model <- lm(salary_z ~ ., data = reduced_train_data)
+stopifnot(
+  reduced_lm_model$rank == length(coef(reduced_lm_model)),
+  !anyNA(coef(reduced_lm_model))
+)
+
+reduced_vif_values <- vif(reduced_lm_model)
+reduced_vif_results <- data.frame(
+  Feature = reduced_feature_names[
+    match(names(reduced_vif_values), reduced_safe_feature_names)
+  ],
+  VIF = as.numeric(reduced_vif_values),
+  row.names = NULL
+)
+reduced_vif_results$Assessment <- ifelse(
+  reduced_vif_results$VIF >= 10,
+  "Severe",
+  ifelse(reduced_vif_results$VIF >= 5, "Moderate", "Acceptable")
+)
+reduced_vif_results <- reduced_vif_results[
+  order(-reduced_vif_results$VIF),
+]
+row.names(reduced_vif_results) <- NULL
+reduced_vif_results$VIF <- round(reduced_vif_results$VIF, 3)
+
+reduced_prediction_z <- predict(
+  reduced_lm_model, newdata = reduced_test_data
+)
+reduced_model_prediction <-
+  reduced_prediction_z * salary_scale + salary_center
+
+vif_before_after <- data.frame(
+  Model = c(
+    "Full model",
+    "Reduced model without company location"
+  ),
+  Maximum_VIF = c(max(vif_values), max(reduced_vif_values)),
+  Predictors_VIF_at_least_5 = c(
+    sum(vif_values >= 5), sum(reduced_vif_values >= 5)
+  ),
+  Predictors_VIF_at_least_10 = c(
+    sum(vif_values >= 10), sum(reduced_vif_values >= 10)
+  )
+)
+vif_before_after$Maximum_VIF <- round(
+  vif_before_after$Maximum_VIF, 3
+)
+
+model_refinement_comparison <- data.frame(
+  Model = c(
+    "Full model",
+    "Reduced model without company location"
+  ),
+  Parameters = c(full_lm_baseline$rank, reduced_lm_model$rank),
+  Adjusted_R_squared_train = c(
+    summary(full_lm_baseline)$adj.r.squared,
+    summary(reduced_lm_model)$adj.r.squared
+  ),
+  RMSE_USD_test = c(
+    rmse(actual_salary, full_baseline_prediction),
+    rmse(actual_salary, reduced_model_prediction)
+  ),
+  MAE_USD_test = c(
+    mae(actual_salary, full_baseline_prediction),
+    mae(actual_salary, reduced_model_prediction)
+  ),
+  Test_R_squared = c(
+    test_r_squared(actual_salary, full_baseline_prediction),
+    test_r_squared(actual_salary, reduced_model_prediction)
+  )
+)
+model_refinement_comparison$Adjusted_R_squared_train <- round(
+  model_refinement_comparison$Adjusted_R_squared_train, 4
+)
+model_refinement_comparison[, c("RMSE_USD_test", "MAE_USD_test")] <-
+  round(
+    model_refinement_comparison[, c("RMSE_USD_test", "MAE_USD_test")],
+    2
+  )
+model_refinement_comparison$Test_R_squared <- round(
+  model_refinement_comparison$Test_R_squared, 4
+)
+
+reduced_vif_results
+vif_before_after
+model_refinement_comparison
+```
+
+### Reduced-model result
+
+Removing `company_location_group` lowers maximum VIF from 13.789 to 3.429. Test RMSE rises only USD 331 (0.6%), while training adjusted $R^2$ changes from 0.4797 to 0.4845. The reduced model is therefore used for subsequent inference because it is more stable with little predictive loss.
+
+# Regression diagnostics and transformation
+
+## Raw-model diagnostics
+
+### Residual plots
+
+We examine the residuals from the preferred reduced model.
+
+```{r}
+reduced_fitted_z <- fitted(reduced_lm_model)
+reduced_residuals_z <- residuals(reduced_lm_model)
+reduced_studentized_residuals <- rstandard(reduced_lm_model)
+
+residual_summary <- data.frame(
+  Diagnostic = c(
+    "Mean residual",
+    "Studentized residuals with absolute value > 2",
+    "Studentized residuals with absolute value > 3",
+    "Maximum studentized residual"
+  ),
+  Value = c(
+    mean(reduced_residuals_z),
+    sum(abs(reduced_studentized_residuals) > 2),
+    sum(abs(reduced_studentized_residuals) > 3),
+    max(reduced_studentized_residuals)
+  )
+)
+residual_summary$Value <- round(residual_summary$Value, 4)
+
+options(repr.plot.width = 12, repr.plot.height = 5)
+old_par <- par(mfrow = c(1, 2), mar = c(4.5, 4.5, 3, 1))
+
+plot(
+  reduced_fitted_z, reduced_residuals_z,
+  pch = 19, col = rgb(0.15, 0.35, 0.65, 0.45),
+  xlab = "Fitted standardized salary",
+  ylab = "Residual",
+  main = "Residuals vs fitted values"
+)
+abline(h = 0, lty = 2, col = "gray40")
+lines(
+  lowess(reduced_fitted_z, reduced_residuals_z),
+  col = "#D55E00", lwd = 2
+)
+
+qqnorm(
+  reduced_studentized_residuals,
+  pch = 19, col = rgb(0.15, 0.35, 0.65, 0.45),
+  main = "Normal Q-Q plot"
+)
+qqline(
+  reduced_studentized_residuals,
+  col = "#D55E00", lwd = 2
+)
+par(old_par)
+
+residual_summary
+```
+
+#### Interpretation
+
+Residuals are centered near zero but show mild curvature and a heavy upper tail. Fifteen studentized residuals exceed 2 in absolute value, six exceed 3, and the maximum is 7.3468. The Q–Q plot indicates non-normality; the Breusch–Pagan test below assesses whether the apparent change in spread is significant.
+
+### Breusch–Pagan test for constant variance
+
+```{r}
+if (!requireNamespace("lmtest", quietly = TRUE)) {
+  stop("Package 'lmtest' is required for the Breusch-Pagan test.")
+}
+
+breusch_pagan_test <- lmtest::bptest(reduced_lm_model)
+bp_alpha <- 0.05
+bp_results <- data.frame(
+  Statistic = unname(breusch_pagan_test$statistic),
+  Degrees_of_freedom = unname(breusch_pagan_test$parameter),
+  P_value = breusch_pagan_test$p.value,
+  Decision_at_5_percent = ifelse(
+    breusch_pagan_test$p.value < bp_alpha,
+    "Reject constant variance",
+    "Fail to reject constant variance"
+  )
+)
+bp_results[, c("Statistic", "P_value")] <- round(
+  bp_results[, c("Statistic", "P_value")], 4
+)
+bp_results
+```
+
+#### Interpretation
+
+The Breusch–Pagan test gives $p=0.2204$, so constant variance is not rejected at 5%. This does not resolve the Q–Q plot's non-normality and outlier concerns.
+
+### Box–Cox transformation analysis
+
+Salary is right-skewed and the residuals are non-normal, so use the Box–Cox profile likelihood to estimate a response transformation. Salary is strictly positive, and the reduced standardized predictors are unchanged.
+
+```{r}
+boxcox_train_data <- data.frame(
+  salary_in_usd = train_data$salary_in_usd,
+  x_train_reduced,
+  check.names = FALSE
+)
+boxcox_base_model <- lm(
+  salary_in_usd ~ ., data = boxcox_train_data
+)
+
+lambda_grid <- seq(-1, 1, by = 0.01)
+boxcox_profile <- MASS::boxcox(
+  boxcox_base_model, lambda = lambda_grid, plotit = FALSE
+)
+best_lambda <- boxcox_profile$x[
+  which.max(boxcox_profile$y)
+]
+boxcox_95_cutoff <- max(boxcox_profile$y) -
+  0.5 * qchisq(0.95, df = 1)
+lambda_95_interval <- range(
+  boxcox_profile$x[boxcox_profile$y >= boxcox_95_cutoff]
+)
+
+boxcox_results <- data.frame(
+  Best_lambda = best_lambda,
+  Lower_95_percent = lambda_95_interval[1],
+  Upper_95_percent = lambda_95_interval[2],
+  Suggested_simple_transform = "Cube root (lambda = 1/3)"
+)
+
+options(repr.plot.width = 8, repr.plot.height = 5.5)
+plot(
+  boxcox_profile$x, boxcox_profile$y, type = "l", lwd = 2,
+  xlab = expression(lambda),
+  ylab = "Profile log-likelihood",
+  main = "Box-Cox profile for salary"
+)
+abline(v = best_lambda, col = "#D55E00", lwd = 2)
+abline(h = boxcox_95_cutoff, lty = 2, col = "gray40")
+abline(
+  v = lambda_95_interval, lty = 3, col = "#0072B2"
+)
+legend(
+  "bottomright",
+  legend = c(
+    paste0("Best lambda = ", round(best_lambda, 2)),
+    "Approximate 95% interval"
+  ),
+  col = c("#D55E00", "#0072B2"),
+  lty = c(1, 3), lwd = c(2, 1), bty = "n"
+)
+
+boxcox_results
+```
+
+#### Interpretation
+
+The optimum is $\hat{\lambda}=0.32$ with a 95% interval of [0.26, 0.39], excluding both no transformation ($\lambda=1$) and a log transformation ($\lambda=0$). Because 0.32 is close to $1/3$, the next model uses a cube-root transformation.
+
+## Cube-root transformed model
+
+### Model fit using $\lambda=1/3$
+
+The estimated Box–Cox parameter is 0.32, which is close to $1/3$ and lies within its 95% interval. We therefore use the simpler value $\lambda=1/3$. For a positive response $y$, the formal Box–Cox transformation is
+
+$$y^{(\lambda)}=\frac{y^{\lambda}-1}{\lambda}.$$
+
+At $\lambda=1/3$, this is an affine rescaling of the cube root of salary and produces the same fitted $R^2$ and residual diagnostics as using `salary_in_usd^(1/3)` directly. 
+
+The model retains the same reduced, standardized predictors.
+
+```{r}
+cube_root_lambda <- 1 / 3
+cube_root_salary_train <- (
+  train_data$salary_in_usd^cube_root_lambda - 1
+) / cube_root_lambda
+
+cube_root_train_data <- data.frame(
+  transformed_salary = cube_root_salary_train,
+  x_train_reduced,
+  check.names = FALSE
+)
+cube_root_model <- lm(
+  transformed_salary ~ ., data = cube_root_train_data
+)
+stopifnot(
+  cube_root_model$rank == length(coef(cube_root_model)),
+  !anyNA(coef(cube_root_model))
+)
+
+summary(cube_root_model)
+```
+
+#### Interpretation
+
+Training $R^2$ is 0.6367 and adjusted $R^2$ is 0.6180. These values describe the transformed response and are not directly comparable with USD-scale $R^2$.
+
+### Breusch–Pagan test after transformation
+
+Repeat the Breusch–Pagan test to determine whether the transformed model provides evidence against the constant-variance assumption.
+
+```{r}
+cube_root_bp_test <- lmtest::bptest(cube_root_model)
+cube_root_bp_results <- data.frame(
+  Statistic = unname(cube_root_bp_test$statistic),
+  Degrees_of_freedom = unname(cube_root_bp_test$parameter),
+  P_value = cube_root_bp_test$p.value,
+  Decision_at_5_percent = ifelse(
+    cube_root_bp_test$p.value < 0.05,
+    "Reject constant variance",
+    "Fail to reject constant variance"
+  )
+)
+cube_root_bp_results[, c("Statistic", "P_value")] <- round(
+  cube_root_bp_results[, c("Statistic", "P_value")], 4
+)
+cube_root_bp_results
+```
+
+#### Interpretation
+
+The transformed model gives $BP=22.0989$ with $p=0.4540$, so there is no significant evidence of heteroskedasticity.
+
+### Q–Q plot after transformation
+
+Use studentized residuals to reassess the normality assumption after applying the cube-root transformation.
+
+```{r}
+cube_root_studentized_residuals <- rstandard(cube_root_model)
+cube_root_residual_summary <- data.frame(
+  Diagnostic = c(
+    "Studentized residuals with absolute value > 2",
+    "Studentized residuals with absolute value > 3",
+    "Minimum studentized residual",
+    "Maximum studentized residual"
+  ),
+  Value = c(
+    sum(abs(cube_root_studentized_residuals) > 2),
+    sum(abs(cube_root_studentized_residuals) > 3),
+    min(cube_root_studentized_residuals),
+    max(cube_root_studentized_residuals)
+  )
+)
+cube_root_residual_summary$Value <- round(
+  cube_root_residual_summary$Value, 4
+)
+
+options(repr.plot.width = 8, repr.plot.height = 5.5)
+qqnorm(
+  cube_root_studentized_residuals,
+  pch = 19, col = rgb(0.15, 0.35, 0.65, 0.45),
+  main = "Cube-root model: Normal Q-Q plot"
+)
+qqline(
+  cube_root_studentized_residuals,
+  col = "#D55E00", lwd = 2
+)
+
+cube_root_residual_summary
+```
+
+#### Interpretation
+
+The cube-root transformation reduces the largest studentized residual from 7.3468 to 4.6811, but nine residuals still exceed 3 in absolute value. Tail departures remain, motivating the sensitivity analysis below.
+
+### Sensitivity analysis after removing nine extreme residuals
+
+As a one-pass sensitivity check, refit the transformed model after excluding the nine training observations with $|r_i|>3$. The source data and test set remain unchanged. Because large residuals are not necessarily data errors, the filtered model is reported separately rather than adopted automatically.
+
+```{r}
+cube_root_outlier_flag <-
+  abs(cube_root_studentized_residuals) > 3
+stopifnot(sum(cube_root_outlier_flag) == 9)
+
+cube_root_outlier_audit <- data.frame(
+  Training_row = which(cube_root_outlier_flag),
+  Original_row = train_index[cube_root_outlier_flag],
+  Salary_USD = train_data$salary_in_usd[
+    cube_root_outlier_flag
+  ],
+  Job_title = train_data$job_title[cube_root_outlier_flag],
+  Studentized_residual = round(
+    cube_root_studentized_residuals[cube_root_outlier_flag],
+    4
+  ),
+  row.names = NULL
+)
+cube_root_outlier_audit
+```
+
+```{r}
+filtered_cube_root_train_data <- data.frame(
+  transformed_salary = cube_root_salary_train[
+    !cube_root_outlier_flag
+  ],
+  x_train_reduced[
+    !cube_root_outlier_flag, , drop = FALSE
+  ],
+  check.names = FALSE
+)
+filtered_cube_root_model <- lm(
+  transformed_salary ~ .,
+  data = filtered_cube_root_train_data
+)
+cube_root_additive_transformed_prediction <- as.numeric(predict(
+  cube_root_model, newdata = reduced_test_data
+))
+cube_root_additive_salary_prediction <- vapply(
+  cube_root_additive_transformed_prediction,
+  function(eta) {
+    mean(((eta + residuals(cube_root_model)) / 3 + 1)^3)
+  },
+  numeric(1)
+)
+filtered_cube_root_transformed_prediction <- as.numeric(predict(
+  filtered_cube_root_model, newdata = reduced_test_data
+))
+filtered_cube_root_prediction <-
+  filtered_cube_root_transformed_prediction / 3 + 1
+filtered_cube_root_salary_prediction <- vapply(
+  filtered_cube_root_transformed_prediction,
+  function(eta) {
+    mean(((eta + residuals(filtered_cube_root_model)) / 3 + 1)^3)
+  },
+  numeric(1)
+)
+
+outlier_removal_test_comparison <- data.frame(
+  Model = c(
+    "Original cube-root additive OLS",
+    "Filtered cube-root additive OLS"
+  ),
+  Training_n = c(
+    nrow(train_data),
+    sum(!cube_root_outlier_flag)
+  ),
+  Test_RMSE_USD = c(
+    rmse(actual_salary, cube_root_additive_salary_prediction),
+    rmse(actual_salary, filtered_cube_root_salary_prediction)
+  ),
+  Test_MAE_USD = c(
+    mae(actual_salary, cube_root_additive_salary_prediction),
+    mae(actual_salary, filtered_cube_root_salary_prediction)
+  ),
+  Test_R_squared_USD = c(
+    test_r_squared(
+      actual_salary, cube_root_additive_salary_prediction
+    ),
+    test_r_squared(
+      actual_salary, filtered_cube_root_salary_prediction
+    )
+  ),
+  Test_RMSE_cube_root = c(
+    rmse(
+      actual_salary^(1 / 3),
+      cube_root_additive_transformed_prediction / 3 + 1
+    ),
+    rmse(
+      actual_salary^(1 / 3),
+      filtered_cube_root_prediction
+    )
+  ),
+  Test_MAE_cube_root = c(
+    mae(
+      actual_salary^(1 / 3),
+      cube_root_additive_transformed_prediction / 3 + 1
+    ),
+    mae(
+      actual_salary^(1 / 3),
+      filtered_cube_root_prediction
+    )
+  ),
+  Test_R_squared_cube_root = c(
+    test_r_squared(
+      actual_salary^(1 / 3),
+      cube_root_additive_transformed_prediction / 3 + 1
+    ),
+    test_r_squared(
+      actual_salary^(1 / 3),
+      filtered_cube_root_prediction
+    )
+  )
+)
+outlier_removal_test_comparison[, 3:8] <- round(
+  outlier_removal_test_comparison[, 3:8], 4
+)
+filtered_residual_summary <- data.frame(
+  Filtered_max_abs_studentized_residual = round(
+    max(abs(rstandard(filtered_cube_root_model))), 4
+  ),
+  Filtered_residuals_above_3 = sum(
+    abs(rstandard(filtered_cube_root_model)) > 3
+  )
+)
+
+outlier_removal_test_comparison
+filtered_residual_summary
+```
+
+#### Outlier-removal result
+
+Filtering improves cube-root RMSE from 6.9265 to 6.8707 and USD MAE from USD 34,124.78 to USD 33,364.09. However, USD RMSE worsens from USD 50,768.70 to USD 51,184.73, and two residuals still exceed 3 after refitting. The result is metric-dependent, so the filtered fit remains a sensitivity model.
+
+# Interaction analysis
+
+## Candidate interaction pairs
+
+Consider six subject-matter-motivated interactions:
+
+1. `experience_level × company_size`;
+2. `experience_level × job_category`;
+3. `job_category × remote_ratio`;
+4. `employee_residence_group × remote_ratio`;
+5. `work_year × job_category`; and
+6. `experience_level × remote_ratio`.
+
+The next section evaluates these pairs sequentially rather than fitting one large interaction family.
+
+## Forward selection of interaction pairs
+
+Starting from the additive cube-root model, add each remaining interaction as a complete block and retain the smallest partial F-test p-value when it is below $\alpha=0.05$. Repeat until no candidate qualifies. All corresponding main effects remain in the model.
+
+```{r}
+# Reconstruct the additive factor model required by selection.
+interaction_train_data <- train_data
+interaction_train_data$transformed_salary <- cube_root_salary_train
+
+cube_root_additive_formula <- transformed_salary ~
+  work_year + experience_level + employment_type + job_category +
+  remote_ratio + company_size + employee_residence_group +
+  same_country
+cube_root_additive_factor_model <- lm(
+  cube_root_additive_formula, data = interaction_train_data
+)
+stopifnot(
+  max(abs(
+    fitted(cube_root_additive_factor_model) -
+      fitted(cube_root_model)
+  )) < 1e-8
+)
+
+candidate_interactions <- c(
+  "Experience x company size" =
+    "experience_level:company_size",
+  "Experience x job category" =
+    "experience_level:job_category",
+  "Job category x remote ratio" =
+    "job_category:remote_ratio",
+  "Employee residence x remote ratio" =
+    "employee_residence_group:remote_ratio",
+  "Work year x job category" =
+    "work_year:job_category",
+  "Experience x remote ratio" =
+    "experience_level:remote_ratio"
+)
+selection_alpha <- 0.05
+current_stepwise_formula <- cube_root_additive_formula
+current_stepwise_model <- cube_root_additive_factor_model
+remaining_interactions <- candidate_interactions
+selected_interactions <- character(0)
+selection_history_list <- list()
+selection_step <- 1L
+
+repeat {
+  if (length(remaining_interactions) == 0) break
+
+  step_trials <- lapply(
+    seq_along(remaining_interactions),
+    function(i) {
+      interaction_label <- names(remaining_interactions)[i]
+      interaction_term <- unname(remaining_interactions[i])
+      trial_formula <- update(
+        current_stepwise_formula,
+        paste(". ~ . +", interaction_term)
+      )
+      trial_model <- lm(
+        trial_formula, data = interaction_train_data
+      )
+      trial_f_test <- anova(current_stepwise_model, trial_model)
+
+      data.frame(
+        Step = selection_step,
+        Interaction = interaction_label,
+        Added_df = trial_f_test$Df[2],
+        F_statistic = trial_f_test$F[2],
+        P_value = trial_f_test$`Pr(>F)`[2],
+        stringsAsFactors = FALSE
+      )
+    }
+  )
+  step_trials <- do.call(rbind, step_trials)
+  best_trial <- which.min(step_trials$P_value)
+  accept_best <- is.finite(step_trials$P_value[best_trial]) &&
+    step_trials$P_value[best_trial] < selection_alpha
+  step_trials$Decision <- "Not selected"
+  if (accept_best) {
+    step_trials$Decision[best_trial] <- "Selected"
+  }
+  step_trials <- step_trials[
+    order(step_trials$P_value),
+  ]
+  row.names(step_trials) <- NULL
+  selection_history_list[[selection_step]] <- step_trials
+
+  if (!accept_best) break
+
+  selected_label <- step_trials$Interaction[
+    step_trials$Decision == "Selected"
+  ]
+  selected_term <- unname(
+    remaining_interactions[selected_label]
+  )
+  selected_interactions[selected_label] <- selected_term
+  current_stepwise_formula <- update(
+    current_stepwise_formula,
+    paste(". ~ . +", selected_term)
+  )
+  current_stepwise_model <- lm(
+    current_stepwise_formula, data = interaction_train_data
+  )
+  remaining_interactions <- remaining_interactions[
+    names(remaining_interactions) != selected_label
+  ]
+  selection_step <- selection_step + 1L
+}
+
+forward_interaction_history <- do.call(
+  rbind, selection_history_list
+)
+row.names(forward_interaction_history) <- NULL
+forward_interaction_history$F_statistic <- round(
+  forward_interaction_history$F_statistic, 4
+)
+forward_interaction_history$P_value <- round(
+  forward_interaction_history$P_value, 6
+)
+
+selected_interaction_results <- data.frame(
+  Interaction = names(selected_interactions),
+  Model_term = unname(selected_interactions),
+  row.names = NULL
+)
+
+stepwise_model_comparison <- data.frame(
+  Model = c("Additive model", "Stepwise interaction model"),
+  Estimable_parameters = c(
+    cube_root_additive_factor_model$rank,
+    current_stepwise_model$rank
+  ),
+  R_squared = c(
+    summary(cube_root_additive_factor_model)$r.squared,
+    summary(current_stepwise_model)$r.squared
+  ),
+  Adjusted_R_squared = c(
+    summary(cube_root_additive_factor_model)$adj.r.squared,
+    summary(current_stepwise_model)$adj.r.squared
+  ),
+  AIC = c(
+    AIC(cube_root_additive_factor_model),
+    AIC(current_stepwise_model)
+  ),
+  BIC = c(
+    BIC(cube_root_additive_factor_model),
+    BIC(current_stepwise_model)
+  )
+)
+stepwise_model_comparison[, 3:6] <- round(
+  stepwise_model_comparison[, 3:6], 4
+)
+
+forward_interaction_history
+selected_interaction_results
+stepwise_model_comparison
+```
+
+### Interpretation
+
+At Step 1, `experience_level × company_size` is selected ($p=0.000058$). At Step 2, every remaining interaction has $p\geq0.2850$, so selection stops. The selected model raises training adjusted $R^2$ from 0.6180 to 0.6383, but its larger test error reported later indicates that the interaction does not generalize well.
+
+# LASSO regularization
+
+Fit LASSO to the cube-root response and reduced standardized predictors. Ten-fold training-only cross-validation selects `lambda.min` and the more parsimonious `lambda.1se`. Because predictors are dummy encoded, ordinary LASSO selects individual factor levels rather than whole categorical variables.
+
+```{r}
+if (!requireNamespace("glmnet", quietly = TRUE)) {
+  stop("Package 'glmnet' is required for LASSO regression.")
+}
+
+set.seed(452)
+lasso_cv_model <- glmnet::cv.glmnet(
+  x = as.matrix(x_train_reduced),
+  y = cube_root_salary_train,
+  alpha = 1,
+  nfolds = 10,
+  family = "gaussian",
+  type.measure = "mse",
+  standardize = FALSE,
+  intercept = TRUE
+)
+
+lasso_lambda_summary <- data.frame(
+  Penalty = c(
+    "Minimum CV error",
+    "One-standard-error rule"
+  ),
+  Lambda = c(
+    lasso_cv_model$lambda.min,
+    lasso_cv_model$lambda.1se
+  )
+)
+
+count_selected_lasso_coefficients <- function(cv_model, penalty) {
+  coefficient_matrix <- as.matrix(coef(cv_model, s = penalty))
+  sum(coefficient_matrix[-1, 1] != 0)
+}
+
+selected_coefficient_counts <- c(
+  count_selected_lasso_coefficients(
+    lasso_cv_model, "lambda.min"
+  ),
+  count_selected_lasso_coefficients(
+    lasso_cv_model, "lambda.1se"
+  )
+)
+lasso_selection_summary <- data.frame(
+  Penalty = c("lambda.min", "lambda.1se"),
+  Selected_coefficients = selected_coefficient_counts,
+  Excluded_coefficients =
+    ncol(x_train_reduced) - selected_coefficient_counts
+)
+
+lasso_lambda_summary$Lambda <- signif(
+  lasso_lambda_summary$Lambda, 6
+)
+lasso_lambda_summary
+lasso_selection_summary
+```
+
+## Cross-validated penalties
+
+`lambda.min = 0.154936` retains 21 of 22 predictor coefficients; `lambda.1se = 0.995941` retains 19. Cross-validation therefore favors weak shrinkage.
+
+```{r}
+extract_lasso_coefficients <- function(
+    cv_model, penalty, original_names, safe_names) {
+  coefficient_matrix <- as.matrix(coef(cv_model, s = penalty))
+  keep <- rownames(coefficient_matrix) != "(Intercept)" &
+    coefficient_matrix[, 1] != 0
+  selected <- data.frame(
+    Safe_feature = rownames(coefficient_matrix)[keep],
+    Coefficient = coefficient_matrix[keep, 1],
+    row.names = NULL
+  )
+  selected$Feature <- original_names[match(
+    selected$Safe_feature, safe_names
+  )]
+  selected <- selected[, c("Feature", "Coefficient")]
+  selected[
+    order(-abs(selected$Coefficient)), , drop = FALSE
+  ]
+}
+
+lasso_selected_min <- extract_lasso_coefficients(
+  lasso_cv_model,
+  "lambda.min",
+  reduced_feature_names,
+  reduced_safe_feature_names
+)
+lasso_selected_1se <- extract_lasso_coefficients(
+  lasso_cv_model,
+  "lambda.1se",
+  reduced_feature_names,
+  reduced_safe_feature_names
+)
+lasso_selected_min$Coefficient <- round(
+  lasso_selected_min$Coefficient, 4
+)
+lasso_selected_1se$Coefficient <- round(
+  lasso_selected_1se$Coefficient, 4
+)
+
+lasso_excluded_features <- rbind(
+  data.frame(
+    Penalty = "lambda.min",
+    Feature = setdiff(
+      reduced_feature_names, lasso_selected_min$Feature
+    )
+  ),
+  data.frame(
+    Penalty = "lambda.1se",
+    Feature = setdiff(
+      reduced_feature_names, lasso_selected_1se$Feature
+    )
+  )
+)
+
+lasso_excluded_features
+head(lasso_selected_min, 10)
+```
+
+## Selected coefficients
+
+At `lambda.min`, only `work_year2022` is zero. At `lambda.1se`, `employment_typeCT`, `remote_ratio50`, and `company_sizeM` are zero. The strongest retained effects remain employee residence, experience, and job category.
+
+```{r}
+inverse_cube_root_smearing <- function(
+    transformed_prediction, transformed_residuals) {
+  vapply(
+    transformed_prediction,
+    function(eta) {
+      mean(((eta + transformed_residuals) / 3 + 1)^3)
+    },
+    numeric(1)
+  )
+}
+
+evaluate_lasso_penalty <- function(penalty, label) {
+  train_transformed_prediction <- as.numeric(predict(
+    lasso_cv_model,
+    newx = as.matrix(x_train_reduced),
+    s = penalty
+  ))
+  test_transformed_prediction <- as.numeric(predict(
+    lasso_cv_model,
+    newx = as.matrix(x_test_reduced),
+    s = penalty
+  ))
+  transformed_residuals <-
+    cube_root_salary_train - train_transformed_prediction
+  salary_prediction <- inverse_cube_root_smearing(
+    test_transformed_prediction, transformed_residuals
+  )
+  data.frame(
+    Model = label,
+    Selected_coefficients =
+      count_selected_lasso_coefficients(
+        lasso_cv_model, penalty
+      ),
+    RMSE_USD = rmse(actual_salary, salary_prediction),
+    MAE_USD = mae(actual_salary, salary_prediction),
+    Test_R_squared = test_r_squared(
+      actual_salary, salary_prediction
+    )
+  )
+}
+
+cube_root_additive_transformed_prediction <- as.numeric(predict(
+  cube_root_model, newdata = reduced_test_data
+))
+cube_root_additive_salary_prediction <-
+  inverse_cube_root_smearing(
+    cube_root_additive_transformed_prediction,
+    residuals(cube_root_model)
+  )
+
+lasso_test_comparison <- rbind(
+  data.frame(
+    Model = "Cube-root additive OLS",
+    Selected_coefficients = ncol(x_train_reduced),
+    RMSE_USD = rmse(
+      actual_salary, cube_root_additive_salary_prediction
+    ),
+    MAE_USD = mae(
+      actual_salary, cube_root_additive_salary_prediction
+    ),
+    Test_R_squared = test_r_squared(
+      actual_salary, cube_root_additive_salary_prediction
+    )
+  ),
+  evaluate_lasso_penalty(
+    "lambda.min", "LASSO at lambda.min"
+  ),
+  evaluate_lasso_penalty(
+    "lambda.1se", "LASSO at lambda.1se"
+  )
+)
+lasso_test_comparison[, c("RMSE_USD", "MAE_USD")] <- round(
+  lasso_test_comparison[, c("RMSE_USD", "MAE_USD")], 2
+)
+lasso_test_comparison$Test_R_squared <- round(
+  lasso_test_comparison$Test_R_squared, 4
+)
+lasso_test_comparison
+```
+
+## Evaluation directly on the cube-root scale
+
+For a complementary comparison without back-transformation, convert formal Box–Cox predictions using $\widehat{y^{1/3}}=\hat z/3+1$ and evaluate them directly against `salary_in_usd^(1/3)`.
+
+```{r}
+actual_salary_cube_root <- actual_salary^(1 / 3)
+
+evaluate_lasso_cube_root_scale <- function(penalty, label) {
+  transformed_prediction <- as.numeric(predict(
+    lasso_cv_model,
+    newx = as.matrix(x_test_reduced),
+    s = penalty
+  ))
+  cube_root_prediction <- transformed_prediction / 3 + 1
+  data.frame(
+    Model = label,
+    Selected_coefficients =
+      count_selected_lasso_coefficients(
+        lasso_cv_model, penalty
+      ),
+    RMSE_cube_root = rmse(
+      actual_salary_cube_root, cube_root_prediction
+    ),
+    MAE_cube_root = mae(
+      actual_salary_cube_root, cube_root_prediction
+    ),
+    R_squared_cube_root = test_r_squared(
+      actual_salary_cube_root, cube_root_prediction
+    )
+  )
+}
+
+cube_root_additive_prediction <-
+  cube_root_additive_transformed_prediction / 3 + 1
+cube_root_scale_comparison <- rbind(
+  data.frame(
+    Model = "Cube-root additive OLS",
+    Selected_coefficients = ncol(x_train_reduced),
+    RMSE_cube_root = rmse(
+      actual_salary_cube_root,
+      cube_root_additive_prediction
+    ),
+    MAE_cube_root = mae(
+      actual_salary_cube_root,
+      cube_root_additive_prediction
+    ),
+    R_squared_cube_root = test_r_squared(
+      actual_salary_cube_root,
+      cube_root_additive_prediction
+    )
+  ),
+  evaluate_lasso_cube_root_scale(
+    "lambda.min", "LASSO at lambda.min"
+  ),
+  evaluate_lasso_cube_root_scale(
+    "lambda.1se", "LASSO at lambda.1se"
+  )
+)
+cube_root_scale_comparison[, c(
+  "RMSE_cube_root", "MAE_cube_root"
+)] <- round(
+  cube_root_scale_comparison[, c(
+    "RMSE_cube_root", "MAE_cube_root"
+  )],
+  4
+)
+cube_root_scale_comparison$R_squared_cube_root <- round(
+  cube_root_scale_comparison$R_squared_cube_root, 4
+)
+cube_root_scale_comparison
+```
+
+## LASSO conclusion
+
+At `lambda.min`, LASSO has nearly the same USD RMSE as additive OLS (USD 50,841.30 versus USD 50,768.70) and slightly lower MAE (USD 33,950.12 versus USD 34,124.78), but removes only one coefficient. `lambda.1se` is simpler but clearly less accurate. On the cube-root scale, `lambda.min` is marginally better than unfiltered OLS; the filtered sensitivity model performs best on that scale but relies on unverified exclusions.
+
+# Test-set model comparison
+
+Compare retained models on the same 113 test observations. MSE is the formal test error; RMSE and MAE are reported in USD for interpretation. Transformed models use empirical smearing. The outlier-filtered sensitivity model remains separate because its exclusions are not verified errors.
+
+```{r}
+mse <- function(actual, predicted) {
+  mean((actual - predicted)^2)
+}
+
+predict_smearing_cube_root_model <- function(model, newdata) {
+  transformed_prediction <- as.numeric(predict(
+    model, newdata = newdata
+  ))
+  inverse_cube_root_smearing(
+    transformed_prediction, residuals(model)
+  )
+}
+
+predict_lasso_salary <- function(penalty) {
+  train_transformed_prediction <- as.numeric(predict(
+    lasso_cv_model,
+    newx = as.matrix(x_train_reduced),
+    s = penalty
+  ))
+  test_transformed_prediction <- as.numeric(predict(
+    lasso_cv_model,
+    newx = as.matrix(x_test_reduced),
+    s = penalty
+  ))
+  inverse_cube_root_smearing(
+    test_transformed_prediction,
+    cube_root_salary_train - train_transformed_prediction
+  )
+}
+
+all_model_test_predictions <- list(
+  "Mean-only benchmark" = mean_baseline_prediction,
+  "Full raw OLS" = full_baseline_prediction,
+  "Reduced raw OLS" = reduced_model_prediction,
+  "Cube-root additive OLS" =
+    cube_root_additive_salary_prediction,
+  "Cube-root selected-interaction OLS" =
+    predict_smearing_cube_root_model(
+      current_stepwise_model, test_data
+    ),
+  "Cube-root LASSO at lambda.min" =
+    predict_lasso_salary("lambda.min"),
+  "Cube-root LASSO at lambda.1se" =
+    predict_lasso_salary("lambda.1se")
+)
+all_model_parameters <- c(
+  1,
+  full_lm_baseline$rank,
+  reduced_lm_model$rank,
+  cube_root_additive_factor_model$rank,
+  current_stepwise_model$rank,
+  1 + count_selected_lasso_coefficients(
+    lasso_cv_model, "lambda.min"
+  ),
+  1 + count_selected_lasso_coefficients(
+    lasso_cv_model, "lambda.1se"
+  )
+)
+
+all_model_test_error <- do.call(
+  rbind,
+  lapply(
+    seq_along(all_model_test_predictions),
+    function(i) {
+      predicted <- all_model_test_predictions[[i]]
+      data.frame(
+        Model = names(all_model_test_predictions)[i],
+        Parameters = all_model_parameters[i],
+        Test_MSE_USD2 = mse(actual_salary, predicted),
+        Test_RMSE_USD = rmse(actual_salary, predicted),
+        Test_MAE_USD = mae(actual_salary, predicted),
+        Test_R_squared = test_r_squared(
+          actual_salary, predicted
+        ),
+        row.names = NULL
+      )
+    }
+  )
+)
+all_model_test_error$Test_MSE_USD2 <- round(
+  all_model_test_error$Test_MSE_USD2
+)
+all_model_test_error[, c(
+  "Test_RMSE_USD", "Test_MAE_USD"
+)] <- round(
+  all_model_test_error[, c(
+    "Test_RMSE_USD", "Test_MAE_USD"
+  )],
+  2
+)
+all_model_test_error$Test_R_squared <- round(
+  all_model_test_error$Test_R_squared, 4
+)
+all_model_test_error
+```
+
+## Test-error conclusion
+
+Among models fitted to all 452 training observations, additive cube-root OLS has the lowest USD RMSE (USD 50,768.70) and highest test $R^2$ (0.5526). LASSO at `lambda.min` is nearly tied and has the lowest MAE among retained models (USD 33,950.12). The filtered sensitivity model lowers MAE further but worsens RMSE.
+
+The selected interaction raises training fit but worsens test RMSE to USD 54,554.18, indicating overfitting on this split.
