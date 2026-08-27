@@ -234,92 +234,94 @@ salary_outliers <- sum(
 
 Figure 2 shows strong right skew in salary (`r round(salary_skewness, 2)`). On the log scale, the absolute skewness is lower at `r round(abs(log_salary_skewness), 2)`, while the `r salary_outliers` upper outliers remain visible in the raw distribution.
 
+```{r univariate-bar-helper, echo=FALSE}
+univariate_hbar <- function(data, label_col, count_col, title, fill_values = NULL) {
+  plot_df <- data %>%
+    mutate(
+      .label = .data[[label_col]],
+      .count = .data[[count_col]],
+      .pct = .count / sum(.count),
+      .text = sprintf("%d (%.1f%%)", .count, .pct * 100)
+    )
+
+  p <- ggplot(plot_df, aes(x = .count, y = .label, fill = .label)) +
+    geom_col(width = 0.7, show.legend = FALSE) +
+    geom_text(
+      aes(label = .text),
+      hjust = -0.08,
+      color = "#17202A",
+      fontface = "bold",
+      size = 3.2
+    ) +
+    scale_x_continuous(expand = expansion(mult = c(0, 0.22))) +
+    labs(title = title, x = "Number of observations", y = NULL) +
+    theme_minimal(base_size = 11) +
+    theme(
+      plot.title = element_text(face = "bold", size = 14, hjust = 0.5),
+      panel.grid.major.y = element_blank(),
+      panel.grid.minor = element_blank(),
+      plot.margin = margin(8, 18, 8, 10)
+    )
+
+  if (!is.null(fill_values)) {
+    p <- p + scale_fill_manual(values = fill_values)
+  } else {
+    p <- p + scale_fill_brewer(palette = "Set2")
+  }
+  p
+}
+```
+
 \newpage
 
 ## Work Year
 
-```{r work-year-pie, echo=FALSE, fig.cap="Distribution of observations by work year", fig.width=7, fig.height=3.4}
+```{r work-year-bar, echo=FALSE, fig.cap="Distribution of observations by work year", fig.width=6.5, fig.height=2.6, out.width="80%", fig.align="center"}
 work_year_summary <- df %>%
   count(work_year, name = "observations") %>%
   mutate(
-    percentage = observations / sum(observations),
-    label = sprintf(
-      "%s\n%d (%.1f%%)",
-      work_year, observations, percentage * 100
-    )
+    year_label = factor(as.character(work_year), levels = c("2020", "2021", "2022"))
   )
 
-ggplot(
+univariate_hbar(
   work_year_summary,
-  aes(x = 1, y = observations, fill = factor(work_year))
-) +
-  geom_col(width = 1, color = "white", linewidth = 1) +
-  geom_text(
-    aes(x = 1.12, label = label),
-    position = position_stack(vjust = 0.5),
-    color = "white",
-    fontface = "bold",
-    lineheight = 0.9,
-    size = 2.4
-  ) +
-  coord_polar(theta = "y") +
-  scale_fill_manual(
-    values = c("2020" = "#2563EB", "2021" = "#0F766E", "2022" = "#7C3AED")
-  ) +
-  labs(
-    title = "Distribution of Work Year",
-    fill = "Work year"
-  ) +
-  theme_void() +
-  theme(
-    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
-    legend.position = "none",
-    plot.margin = margin(10, 20, 10, 20)
-  )
+  "year_label",
+  "observations",
+  "Distribution of Work Year",
+  c("2020" = "#2563EB", "2021" = "#0F766E", "2022" = "#7C3AED")
+)
 ```
 
 **Finding.** Most records are from 2022 (49.2%) and 2021 (38.1%); only 12.7% are from 2020.
 
 ## Remote Ratio
 
-```{r remote-ratio-pie, echo=FALSE, fig.cap="Distribution of observations by remote-work ratio", fig.width=7, fig.height=3.4}
+```{r remote-ratio-bar, echo=FALSE, fig.cap="Distribution of observations by remote-work ratio", fig.width=6.5, fig.height=2.6, out.width="80%", fig.align="center"}
 remote_ratio_summary <- df %>%
   count(remote_ratio, name = "observations") %>%
   mutate(
-    percentage = observations / sum(observations),
-    label = sprintf(
-      "%s%% remote\n%d (%.1f%%)",
-      remote_ratio, observations, percentage * 100
+    remote_label = factor(
+      recode(
+        as.character(remote_ratio),
+        "0" = "On-site (0%)",
+        "50" = "Hybrid (50%)",
+        "100" = "Fully remote (100%)"
+      ),
+      levels = c("On-site (0%)", "Hybrid (50%)", "Fully remote (100%)")
     )
   )
 
-ggplot(
+univariate_hbar(
   remote_ratio_summary,
-  aes(x = "", y = observations, fill = factor(remote_ratio))
-) +
-  geom_col(width = 1, color = "white", linewidth = 1) +
-  geom_text(
-    aes(label = label),
-    position = position_stack(vjust = 0.5),
-    color = "white",
-    fontface = "bold",
-    lineheight = 0.9,
-    size = 2.8
-  ) +
-  coord_polar(theta = "y") +
-  scale_fill_manual(
-    values = c("0" = "#475569", "50" = "#D97706", "100" = "#059669")
-  ) +
-  labs(
-    title = "Distribution of Remote-Work Ratio",
-    fill = "Remote ratio"
-  ) +
-  theme_void() +
-  theme(
-    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
-    legend.position = "none",
-    plot.margin = margin(10, 20, 10, 20)
+  "remote_label",
+  "observations",
+  "Distribution of Remote-Work Ratio",
+  c(
+    "On-site (0%)" = "#475569",
+    "Hybrid (50%)" = "#D97706",
+    "Fully remote (100%)" = "#059669"
   )
+)
 ```
 
 **Finding.** Fully remote roles form the largest group (61.2%), followed by on-site (21.4%) and hybrid roles (17.3%). Hybrid roles are the smallest group, with 98 observations.
@@ -328,45 +330,23 @@ ggplot(
 
 ## Company Size
 
-```{r company-size-pie, echo=FALSE, fig.cap="Distribution of observations by company size", fig.width=7, fig.height=3.4}
+```{r company-size-bar, echo=FALSE, fig.cap="Distribution of observations by company size", fig.width=6.5, fig.height=2.6, out.width="80%", fig.align="center"}
 company_size_summary <- df %>%
   count(company_size, name = "observations") %>%
   mutate(
-    size_label = recode(company_size, S = "Small", M = "Medium", L = "Large"),
-    percentage = observations / sum(observations),
-    label = sprintf(
-      "%s\n%d (%.1f%%)",
-      size_label, observations, percentage * 100
+    size_label = factor(
+      recode(company_size, S = "Small", M = "Medium", L = "Large"),
+      levels = c("Small", "Medium", "Large")
     )
   )
 
-ggplot(
+univariate_hbar(
   company_size_summary,
-  aes(x = "", y = observations, fill = company_size)
-) +
-  geom_col(width = 1, color = "white", linewidth = 1) +
-  geom_text(
-    aes(label = label),
-    position = position_stack(vjust = 0.5),
-    color = "white",
-    fontface = "bold",
-    lineheight = 0.9,
-    size = 2.8
-  ) +
-  coord_polar(theta = "y") +
-  scale_fill_manual(
-    values = c("S" = "#EA580C", "M" = "#0284C7", "L" = "#7C3AED")
-  ) +
-  labs(
-    title = "Distribution of Company Size",
-    fill = "Company size"
-  ) +
-  theme_void() +
-  theme(
-    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
-    legend.position = "none",
-    plot.margin = margin(10, 20, 10, 20)
-  )
+  "size_label",
+  "observations",
+  "Distribution of Company Size",
+  c("Small" = "#EA580C", "Medium" = "#0284C7", "Large" = "#7C3AED")
+)
 ```
 
 **Finding.** Medium companies form the largest group (51.3%), followed by large (34.2%) and small companies (14.5%).
@@ -568,99 +548,17 @@ employee_residence_top5_plot
 
 ## Job Category
 
-```{r job-category-treemap, echo=FALSE, fig.cap="Job-category distribution with job-title composition", fig.width=8, fig.height=4.4}
-job_title_counts <- df %>%
-  count(job_category, job_title, name = "observations")
+```{r job-category-bar, echo=FALSE, fig.cap="Distribution of observations by job category", fig.width=6.5, fig.height=3.2, out.width="80%", fig.align="center"}
+job_category_summary <- df %>%
+  count(job_category, name = "observations") %>%
+  mutate(job_category = reorder(job_category, observations))
 
-job_category_layout <- job_title_counts %>%
-  group_by(job_category) %>%
-  summarise(category_total = sum(observations), .groups = "drop") %>%
-  arrange(desc(category_total)) %>%
-  mutate(
-    category_percentage = category_total / sum(category_total),
-    xmax = cumsum(category_percentage),
-    xmin = lag(xmax, default = 0),
-    xmid = (xmin + xmax) / 2,
-    category_short = recode(
-      job_category,
-      "ML/AI Engineer" = "ML/AI",
-      "Management/Lead" = "Mgmt/Lead"
-    ),
-    category_label = sprintf(
-      "%s\n%d (%.1f%%)",
-      category_short, category_total, category_percentage * 100
-    )
-  )
-
-job_title_layout <- job_title_counts %>%
-  left_join(
-    job_category_layout %>%
-      select(job_category, category_total, xmin, xmax),
-    by = "job_category"
-  ) %>%
-  group_by(job_category) %>%
-  arrange(desc(observations), .by_group = TRUE) %>%
-  mutate(
-    ymax = cumsum(observations) / category_total,
-    ymin = lag(ymax, default = 0),
-    xmid = (xmin + xmax) / 2,
-    ymid = (ymin + ymax) / 2,
-    tile_area = (xmax - xmin) * (ymax - ymin),
-    wrapped_title = vapply(
-      strwrap(job_title, width = 18, simplify = FALSE),
-      paste,
-      collapse = "\n",
-      FUN.VALUE = character(1)
-    ),
-    title_label = if_else(
-      tile_area >= 0.012,
-      sprintf("%s\n%d", wrapped_title, observations),
-      ""
-    )
-  ) %>%
-  ungroup()
-
-ggplot(job_title_layout) +
-  geom_rect(
-    aes(
-      xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
-      fill = job_category
-    ),
-    color = "white",
-    linewidth = 0.45
-  ) +
-  geom_rect(
-    data = job_category_layout,
-    aes(xmin = xmin, xmax = xmax, ymin = 0, ymax = 1),
-    fill = NA,
-    color = "#111827",
-    linewidth = 0.8,
-    inherit.aes = FALSE
-  ) +
-  geom_text(
-    aes(x = xmid, y = ymid, label = title_label),
-    color = "#17202A",
-    fontface = "bold",
-    lineheight = 0.9,
-    size = 2.5,
-    check_overlap = TRUE
-  ) +
-  geom_text(
-    data = job_category_layout,
-    aes(x = xmid, y = 1.045, label = category_label),
-    fontface = "bold",
-    lineheight = 0.9,
-    size = 2.8,
-    inherit.aes = FALSE
-  ) +
-  scale_fill_brewer(palette = "Set2", guide = "none") +
-  coord_cartesian(xlim = c(0, 1), ylim = c(0, 1.1), expand = FALSE, clip = "off") +
-  labs(title = "Job Categories and Their Constituent Job Titles") +
-  theme_void() +
-  theme(
-    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
-    plot.margin = margin(15, 10, 10, 10)
-  )
+univariate_hbar(
+  job_category_summary,
+  "job_category",
+  "observations",
+  "Distribution of Job Category"
+)
 ```
 
 **Finding.** Data Scientist (30.6%) and Data Engineer (26.5%) are the largest categories, mainly driven by their namesake job titles.
@@ -669,99 +567,67 @@ ggplot(job_title_layout) +
 
 ## Experience Level
 
-```{r experience-level-bar, echo=FALSE, fig.cap="Distribution of observations by experience level", fig.width=6, fig.height=2.8, out.width="80%", fig.align="center"}
+```{r experience-level-bar, echo=FALSE, fig.cap="Distribution of observations by experience level", fig.width=6.5, fig.height=2.8, out.width="80%", fig.align="center"}
 experience_level_summary <- df %>%
   count(experience_level, name = "observations") %>%
   mutate(
-    level_label = recode(
-      experience_level,
-      EN = "Entry-level", EX = "Executive", MI = "Mid-level", SE = "Senior"
-    ),
-    percentage = observations / sum(observations),
-    label = sprintf("%d (%.1f%%)", observations, percentage * 100)
+    level_label = factor(
+      recode(
+        experience_level,
+        EN = "Entry-level", EX = "Executive", MI = "Mid-level", SE = "Senior"
+      ),
+      levels = c("Entry-level", "Mid-level", "Senior", "Executive")
+    )
   )
 
-ggplot(
+univariate_hbar(
   experience_level_summary,
-  aes(x = reorder(level_label, observations), y = observations, fill = experience_level)
-) +
-  geom_col(width = 0.7, show.legend = FALSE) +
-  geom_text(
-    aes(label = label),
-    vjust = -0.4,
-    color = "#17202A",
-    fontface = "bold",
-    size = 3.4
-  ) +
-  scale_fill_manual(
-    values = c("EN" = "#2563EB", "EX" = "#DC2626", "MI" = "#7C3AED", "SE" = "#0F766E")
-  ) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
-  labs(
-    title = "Distribution of Experience Level",
-    x = NULL,
-    y = "Number of observations"
-  ) +
-  theme_minimal(base_size = 11) +
-  theme(
-    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
-    panel.grid.major.x = element_blank(),
-    panel.grid.minor = element_blank(),
-    plot.margin = margin(10, 20, 10, 20)
+  "level_label",
+  "observations",
+  "Distribution of Experience Level",
+  c(
+    "Entry-level" = "#2563EB",
+    "Mid-level" = "#7C3AED",
+    "Senior" = "#0F766E",
+    "Executive" = "#DC2626"
   )
+)
 ```
 
 **Finding.** Senior (43.0%) and mid-level roles (36.8%) are the largest groups, while executive roles account for 4.6% of the data (26 observations).
 
 ## Employment Type
 
-```{r employment-type-bar, echo=FALSE, fig.cap="Distribution of observations by employment type", fig.width=6, fig.height=2.8, out.width="80%", fig.align="center"}
+```{r employment-type-bar, echo=FALSE, fig.cap="Distribution of observations by employment type", fig.width=6.5, fig.height=2.8, out.width="80%", fig.align="center"}
 employment_type_summary <- df %>%
   count(employment_type, name = "observations") %>%
   mutate(
-    type_label = recode(
-      employment_type,
-      CT = "Contract", FL = "Freelance", FT = "Full-time", PT = "Part-time"
-    ),
-    percentage = observations / sum(observations),
-    label = sprintf("%d (%.1f%%)", observations, percentage * 100)
+    type_label = reorder(
+      recode(
+        employment_type,
+        CT = "Contract", FL = "Freelance", FT = "Full-time", PT = "Part-time"
+      ),
+      observations
+    )
   )
 
-ggplot(
+univariate_hbar(
   employment_type_summary,
-  aes(x = reorder(type_label, observations), y = observations, fill = employment_type)
-) +
-  geom_col(width = 0.7, show.legend = FALSE) +
-  geom_text(
-    aes(label = label),
-    vjust = -0.4,
-    color = "#17202A",
-    fontface = "bold",
-    size = 3.4
-  ) +
-  scale_fill_manual(
-    values = c("CT" = "#DC2626", "FL" = "#D97706", "FT" = "#2563EB", "PT" = "#0F766E")
-  ) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.15))) +
-  labs(
-    title = "Distribution of Employment Type",
-    x = NULL,
-    y = "Number of observations"
-  ) +
-  theme_minimal(base_size = 11) +
-  theme(
-    plot.title = element_text(face = "bold", size = 16, hjust = 0.5),
-    panel.grid.major.x = element_blank(),
-    panel.grid.minor = element_blank(),
-    plot.margin = margin(10, 20, 10, 20)
+  "type_label",
+  "observations",
+  "Distribution of Employment Type",
+  c(
+    "Contract" = "#DC2626",
+    "Freelance" = "#D97706",
+    "Full-time" = "#2563EB",
+    "Part-time" = "#0F766E"
   )
+)
 ```
 
 **Finding.** Full-time employment accounts for 96.6% of records. The remaining groups contain 5 contract, 4 freelance, and 10 part-time observations.
 
 \newpage
-
-# Multivariate Analysis
 
 ```{r multivariate-setup, include=FALSE}
 multivariate_df <- df %>%
@@ -1053,6 +919,53 @@ salary_boxplot(
 ```
 
 **Finding.** The United States has the highest mean salary among the retained locations ($144.3K), while India has the lowest ($28.6K). `Others` combines 122 observations from locations with at most 20 records and has a mean salary of $58.7K.
+
+## Employee Residence
+
+```{r salary-employee-residence, echo=FALSE, out.width="75%", fig.align="center", fig.width=6, fig.height=3.5, fig.cap="Salary distribution by employee residence; residences with at most 20 observations are grouped as Others"}
+employee_residence_counts <- multivariate_df %>%
+  count(employee_residence, name = "residence_observations")
+
+major_residence_levels <- employee_residence_counts %>%
+  filter(residence_observations > 20) %>%
+  arrange(desc(residence_observations)) %>%
+  transmute(
+    country_name = countrycode::countrycode(
+      employee_residence,
+      origin = "iso2c",
+      destination = "country.name"
+    )
+  ) %>%
+  pull(country_name)
+
+employee_residence_salary <- multivariate_df %>%
+  left_join(employee_residence_counts, by = "employee_residence") %>%
+  mutate(
+    employee_residence_group = if_else(
+      residence_observations <= 20,
+      "Others",
+      countrycode::countrycode(
+        employee_residence,
+        origin = "iso2c",
+        destination = "country.name"
+      )
+    ),
+    employee_residence_group = factor(
+      employee_residence_group,
+      levels = c(major_residence_levels, "Others")
+    )
+  )
+
+salary_boxplot(
+  employee_residence_salary,
+  "employee_residence_group",
+  "Salary Distribution by Employee Residence",
+  "Employee residence",
+  20
+)
+```
+
+**Finding.** Among residences with more than 20 observations, the United States has the highest mean salary ($150.1K) and India the lowest ($37.3K). `Others` combines 146 observations from residences with at most 20 records and has a mean salary of $61.1K.
 
 The plots provide descriptive marginal comparisons only. Differences in location, role composition, or experience may explain apparent gaps, and interactions are intentionally left for later modeling.
 

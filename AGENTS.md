@@ -5,3 +5,4 @@
 - In `.Rmd` files, render tables with standard horizontal and vertical borders.
 - After editing an `.Rmd` file, always re-knit it to verify and update its rendered output.
 - Always generate rendered analysis outputs in the `output/` folder.
+- In the LaTeX report, place table and figure captions below the content (never above).

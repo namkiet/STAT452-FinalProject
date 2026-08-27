@@ -1,12 +1,286 @@
 \chapter{Activity 1 Supplementary Material}
 
-\section{Job-Title Mapping}
-\textit{Insert the complete mapping from original job titles to job categories.}
+\section{Preprocessing and Mappings}
+\label{sec:a1-app-preprocessing}
 
-\section{Additional Diagnostics and Model Output}
-\textit{Insert supporting diagnostics and full model tables that are too detailed for the main text.}
+\subsection{Job-Title Mapping}
+Original job titles are collapsed into five categories:
+Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist.
 
-\section{Selected R Code}
-% Example when the final code file is available:
-% \lstinputlisting[caption={Activity 1 preprocessing code}]{../code/activity_1/01_preprocessing.R}
-\textit{Insert or reference the R files included with the submission.}
+\begin{longtable}{|>{\centering\arraybackslash}m{0.18\linewidth}|m{0.63\linewidth}|>{\centering\arraybackslash}m{0.08\linewidth}|}
+  \hline
+  Job category & \multicolumn{1}{c|}{Exact job titles} & Count \\
+  \hline
+  \endfirsthead
+  \multicolumn{3}{c}{\tablename\ \thetable{} (continued)} \\
+  \hline
+  Job category & \multicolumn{1}{c|}{Exact job titles} & Count \\
+  \hline
+  \endhead
+  \hline
+  \endfoot
+  \hline
+  \caption{Mapping from original job titles to the five analysis categories}
+  \label{tab:a1-job-title-mapping} \\
+  \endlastfoot
+  Data Analyst &
+  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+    \item Analytics Engineer, BI Data Analyst, Business Data Analyst
+    \item Data Analyst, Data Analytics Engineer, Data Specialist
+    \item Finance Data Analyst, Financial Data Analyst
+    \item Marketing Data Analyst, Principal Data Analyst
+    \item Product Data Analyst
+  \end{itemize} & 110 \\
+  \hline
+  Data Engineer &
+  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+    \item Big Data Architect, Big Data Engineer, Cloud Data Engineer
+    \item Data Architect, Data Engineer, Data Science Engineer
+    \item ETL Developer, Principal Data Engineer
+  \end{itemize} & 150 \\
+  \hline
+  Data Scientist &
+  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+    \item AI Scientist, Applied Data Scientist, Data Science Consultant
+    \item Data Scientist, Principal Data Scientist, Research Scientist
+    \item Staff Data Scientist
+  \end{itemize} & 173 \\
+  \hline
+  Management/Lead &
+  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+    \item Data Analytics Lead, Data Analytics Manager
+    \item Data Engineering Manager, Data Science Manager
+    \item Director of Data Engineering, Director of Data Science
+    \item Head of Data, Head of Data Science, Head of Machine Learning
+    \item Lead Data Analyst, Lead Data Engineer, Lead Data Scientist
+    \item Lead Machine Learning Engineer, Machine Learning Manager
+  \end{itemize} & 58 \\
+  \hline
+  ML/AI Engineer &
+  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+    \item 3D Computer Vision Researcher, Applied Machine Learning Scientist
+    \item Computer Vision Engineer, Computer Vision Software Engineer
+    \item Machine Learning Developer, Machine Learning Engineer
+    \item Machine Learning Infrastructure Engineer
+    \item Machine Learning Scientist, ML Engineer, NLP Engineer
+  \end{itemize} & 74 \\
+\end{longtable}
+
+\section{Supplementary EDA}
+\label{sec:a1-app-eda}
+
+Material below supplements the main EDA chapter: remaining univariate distributions,
+salary-by-factor plots omitted from the main text, the categorical association heatmap,
+and selected joint patterns. The full calculations remain in
+\href{../src/eda.Rmd}{\texttt{src/eda.Rmd}}.
+
+\subsection{Univariate Factor Distributions}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{remote_ratio_pie.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{employment_type_bar.pdf}
+  \end{minipage}
+  \caption{Univariate distributions of remote ratio and employment type}
+  \label{fig:a1-app-univariate}
+\end{figure}
+
+\subsection{Salary by Factor}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{salary_remote_ratio.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{salary_employment_type.pdf}
+  \end{minipage}\\[0.4em]
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{salary_company_location.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{salary_employee_residence.pdf}
+  \end{minipage}
+  \caption{Salary versus factors}
+  \label{fig:a1-app-salary-factors}
+\end{figure}
+
+\subsection{Categorical Associations}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{cramers_v_heatmap.pdf}
+  \caption{Cram\'er's $V$ association heatmap for categorical variables}
+  \label{fig:a1-app-cramers-v}
+\end{figure}
+
+\subsection{Selected Joint Patterns}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.48\textwidth]{experience_company_size_comp.pdf}%
+  \hfill
+  \includegraphics[width=0.48\textwidth]{experience_company_size_salary.pdf}\\[0.4em]
+  \includegraphics[width=0.48\textwidth]{job_experience_comp.pdf}%
+  \hfill
+  \includegraphics[width=0.48\textwidth]{job_experience_salary.pdf}\\[0.4em]
+  \includegraphics[width=0.48\textwidth]{year_remote_comp.pdf}%
+  \hfill
+  \includegraphics[width=0.48\textwidth]{year_remote_salary.pdf}
+  \caption{Selected joint patterns: experience $\times$ company size,
+    job category $\times$ experience, and work year $\times$ remote ratio}
+  \label{fig:a1-app-joint}
+\end{figure}
+
+\section{ANOVA Supplementary Material}
+\label{sec:a1-app-anova}
+
+Supporting cell counts, candidate-model evidence, and sensitivity checks for the
+factorial ANOVA. The primary model is
+$\log(\texttt{salary\_in\_usd}) \sim$
+\texttt{experience\_level} $*$ \texttt{company\_size}
+$+$ \texttt{job\_category} $+$ \texttt{work\_year}.
+Full narrative and residual plots are in \href{../src/anova.Rmd}{\texttt{src/anova.Rmd}}.
+
+\subsection{Candidate Model B: Experience $\times$ Job Category}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|r|r|r|r|}
+    \hline
+    \textbf{Job category} & \textbf{EN} & \textbf{MI} & \textbf{SE} & \textbf{EX} \\
+    \hline
+    Data Analyst & 18 & 39 & 48 & 5 \\
+    \hline
+    Data Engineer & 15 & 60 & 70 & 5 \\
+    \hline
+    Data Scientist & 36 & 72 & 63 & 2 \\
+    \hline
+    Management/Lead & 0 & 9 & 35 & 14 \\
+    \hline
+    ML/AI Engineer & 19 & 28 & 27 & 0 \\
+    \hline
+  \end{tabular}
+  \caption{Cell counts for the experience-level by job-category design}
+  \label{tab:a1-app-model-b-cells}
+\end{table}
+
+Two cells are empty (EN $\times$ Management/Lead; EX $\times$ ML/AI Engineer), so Type~III
+tests are unavailable. Type~II tests give an interaction $p = 0.595$; Model~B is not
+adopted as the main specification.
+
+\subsection{Main Model A: Experience $\times$ Company Size}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|r|r|r|r|}
+    \hline
+    \textbf{Company size} & \textbf{EN} & \textbf{MI} & \textbf{SE} & \textbf{EX} \\
+    \hline
+    S & 29 & 28 & 22 & 3 \\
+    \hline
+    M & 30 & 96 & 152 & 12 \\
+    \hline
+    L & 29 & 84 & 69 & 11 \\
+    \hline
+  \end{tabular}
+  \caption{Cell counts for the experience-level by company-size design}
+  \label{tab:a1-app-model-a-cells}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|r|r|r|r|}
+    \hline
+    \textbf{Term} & \textbf{df} & \textbf{$F$} & \textbf{$p$} & \textbf{Partial $\eta^2$} \\
+    \hline
+    Experience level & 3 & 11.39 & $<0.001$ & 0.285 \\
+    \hline
+    Company size & 2 & 3.67 & 0.026 & 0.030 \\
+    \hline
+    Job category & 4 & 2.47 & 0.043 & 0.012 \\
+    \hline
+    Work year & 2 & 8.65 & $<0.001$ & 0.034 \\
+    \hline
+    Experience $\times$ company size & 6 & 2.92 & 0.008 & 0.031 \\
+    \hline
+  \end{tabular}
+  \caption{Model~A Type~III tests and partial effect sizes (log salary)}
+  \label{tab:a1-app-model-a-anova}
+\end{table}
+
+\subsection{Diagnostics and Sensitivity}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|r|r|}
+    \hline
+    \textbf{Grouping} & \textbf{$F$} & \textbf{$p$} \\
+    \hline
+    Experience level & 16.17 & $<0.001$ \\
+    \hline
+    Company size & 11.37 & $<0.001$ \\
+    \hline
+    Job category & 6.41 & $<0.001$ \\
+    \hline
+    Work year & 24.02 & $<0.001$ \\
+    \hline
+  \end{tabular}
+  \caption{Levene's tests on Model~A residuals}
+  \label{tab:a1-app-levene}
+\end{table}
+
+Levene's tests reject equal residual variance across all four factors. The largest Cook's
+distance is 0.133 (below 1).
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|r|r|}
+    \hline
+    \textbf{Term} & \textbf{$\chi^2$} & \textbf{$p$} \\
+    \hline
+    Experience level & 172.97 & $<0.001$ \\
+    \hline
+    Company size & 30.78 & $<0.001$ \\
+    \hline
+    Job category & 30.33 & $<0.001$ \\
+    \hline
+    Work year & 39.31 & $<0.001$ \\
+    \hline
+  \end{tabular}
+  \caption{Kruskal--Wallis tests for each main effect (nonparametric sensitivity check)}
+  \label{tab:a1-app-kruskal}
+\end{table}
+
+Residual Q--Q/histogram plots and the outlier-removed Type~III refit are in
+\href{../output/anova.pdf}{\texttt{output/anova.pdf}}. Main effects and the
+experience $\times$ company-size interaction remain significant after removing the ten
+upper IQR outliers; the nonparametric tests agree with the ANOVA main-effect conclusions.
+
+\section{Regression Supplementary Material}
+\label{sec:a1-app-regression}
+
+\textit{Insert full continuous-regression coefficient tables, residual diagnostics,
+regularization paths, and cross-validation tuning results (ridge/LASSO $\lambda$) that are
+too detailed for the main chapter. Target length: 1--2 pages.}
+
+\section{Logistic Supplementary Material}
+\label{sec:a1-app-logistic}
+
+\textit{Insert the full logistic coefficient and odds-ratio table, confusion matrix,
+classification threshold, and any additional ROC or calibration details omitted from the
+main chapter. Target length: about 1 page.}
