@@ -726,7 +726,7 @@ ggplot(association_heatmap, aes(x = Variable1, y = Variable2, fill = Association
     low = "#EFF6FF",
     high = "#1D4ED8",
     limits = c(0, 1),
-    name = "Cramér's V"
+    name = "Cramer's V"
   ) +
   coord_equal() +
   labs(
@@ -993,8 +993,8 @@ ggplot(
   aes(x = experience_label, y = n, fill = company_size_label)
 ) +
   geom_col(
-    width = 0.75,
-    position = position_dodge(width = 0.75),
+    width = 0.73,
+    position = position_dodge(width = 0.73),
     color = "white",
     linewidth = 0.25
   ) +
@@ -1030,7 +1030,7 @@ ggplot(
     values = c("Small" = "#EF4444", "Medium" = "#3B82F6", "Large" = "#10B981")
   ) +
   labs(
-    title = "Salary ~ Experience Level\n× Company Size",
+    title = "Salary ~ Experience Level\nx Company Size",
     x = "Experience level",
     y = "Salary in USD (log scale)",
     fill = NULL
@@ -1058,8 +1058,8 @@ ggplot(
   aes(x = job_category, y = n, fill = experience_label)
 ) +
   geom_col(
-    width = 0.75,
-    position = position_dodge(width = 0.75),
+    width = 0.73,
+    position = position_dodge(width = 0.73),
     color = "white",
     linewidth = 0.25
   ) +
@@ -1102,7 +1102,7 @@ ggplot(
     drop = FALSE
   ) +
   labs(
-    title = "Salary ~ Job Category\n× Experience Level",
+    title = "Salary ~ Job Category\nx Experience Level",
     x = "Job category",
     y = "Salary in USD (log scale)",
     fill = NULL
@@ -1129,8 +1129,8 @@ year_remote_composition <- multivariate_df %>%
 
 ggplot(year_remote_composition, aes(x = factor(work_year), y = n, fill = remote_label)) +
   geom_col(
-    width = 0.75,
-    position = position_dodge(width = 0.75),
+    width = 0.73,
+    position = position_dodge(width = 0.73),
     color = "white",
     linewidth = 0.25
   ) +
@@ -1144,7 +1144,7 @@ ggplot(multivariate_df, aes(x = factor(work_year), y = salary_in_usd, fill = rem
   geom_boxplot(position = position_dodge2(width = 0.8, preserve = "single"), width = 0.7, outlier.alpha = 0.3, linewidth = 0.35) +
   scale_y_log10(labels = short_dollar) +
   scale_fill_manual(values = c("0%" = "#EF4444", "50%" = "#F59E0B", "100%" = "#10B981")) +
-  labs(title = "Salary ~ Work Year × Remote Ratio", x = "Work year", y = "Salary in USD (log scale)", fill = "Remote ratio") +
+  labs(title = "Salary ~ Work Year x Remote Ratio", x = "Work year", y = "Salary in USD (log scale)", fill = "Remote ratio") +
   theme_minimal(base_size = 10) +
   theme(plot.title = element_text(face = "bold", hjust = 0.5), legend.position = "top", panel.grid.minor = element_blank())
 ```
@@ -1175,7 +1175,7 @@ ggplot(location_size_salary, aes(x = country_name, y = salary_in_usd, fill = com
   geom_boxplot(position = position_dodge2(width = 0.8, preserve = "single"), width = 0.7, outlier.alpha = 0.3, linewidth = 0.35) +
   scale_y_log10(labels = short_dollar) +
   scale_fill_manual(values = c("Small" = "#EF4444", "Medium" = "#3B82F6", "Large" = "#10B981")) +
-  labs(title = "Salary ~ Company Location\n× Company Size", x = "Company location", y = "Salary in USD (log scale)", fill = "Company size") +
+  labs(title = "Salary ~ Company Location\nx Company Size", x = "Company location", y = "Salary in USD (log scale)", fill = "Company size") +
   theme_minimal(base_size = 10) +
   theme(plot.title = element_text(face = "bold", hjust = 0.5), axis.text.x = element_text(angle = 25, hjust = 1), legend.position = "top", panel.grid.minor = element_blank())
 ```

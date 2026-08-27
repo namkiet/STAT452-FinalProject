@@ -3,10 +3,68 @@
 \section{Preprocessing and Mappings}
 \label{sec:a1-app-preprocessing}
 
-\subsection{Job-Title Mapping}
+\subsection{Data-Quality Checks}
+
+The raw data contain 607 observations and 12 variables. No missing values were found, and
+all categorical codes, remote-work ratios, and salary values passed the validity checks.
+After removing the exported row index, 42 exact duplicate records were identified and removed,
+leaving 565 distinct observations.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|r|}
+    \hline
+    \textbf{Check} & \textbf{Result} \\
+    \hline
+    Missing cells & 0 \\
+    \hline
+    Invalid experience-level codes & 0 \\
+    \hline
+    Invalid employment-type codes & 0 \\
+    \hline
+    Invalid company-size codes & 0 \\
+    \hline
+    Invalid remote-ratio values & 0 \\
+    \hline
+    Non-positive salary values & 0 \\
+    \hline
+    Exact duplicate records & 42 \\
+    \hline
+  \end{tabular}
+  \caption{Summary of data-quality checks before analysis}
+  \label{tab:a1-data-quality-checks}
+\end{table}
+
+\subsection{Outlier Review}
+
+Potential salary outliers were identified using the 1.5-IQR rule. The upper fence is
+\$283,864.50, and 10 observations exceed this threshold; no observation falls below the lower
+fence. The flagged salaries range from \$324,000 to \$600,000.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|r|r|r|r|r|}
+    \hline
+    \$324,000 & \$325,000 & \$380,000 & \$405,000 & \$412,000 \\
+    \hline
+    \$416,000 & \$423,000 & \$450,000 & \$450,000 & \$600,000 \\
+    \hline
+  \end{tabular}
+  \caption{Salary values flagged by the 1.5-IQR rule}
+  \label{tab:a1-flagged-salaries}
+\end{table}
+
+All 10 values are positive and none is confirmed as a recording error. They are therefore
+retained in the primary analysis and reviewed through model diagnostics and sensitivity checks.
+
+\clearpage
+\subsection{Job-Title Grouping}
 Original job titles are collapsed into five categories:
 Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist.
 
+\small
 \begin{longtable}{|>{\centering\arraybackslash}m{0.18\linewidth}|m{0.63\linewidth}|>{\centering\arraybackslash}m{0.08\linewidth}|}
   \hline
   Job category & \multicolumn{1}{c|}{Exact job titles} & Count \\
@@ -24,7 +82,7 @@ Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist
   \label{tab:a1-job-title-mapping} \\
   \endlastfoot
   Data Analyst &
-  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+  \begin{itemize}[leftmargin=*,topsep=1pt,itemsep=0pt,parsep=0pt]
     \item Analytics Engineer, BI Data Analyst, Business Data Analyst
     \item Data Analyst, Data Analytics Engineer, Data Specialist
     \item Finance Data Analyst, Financial Data Analyst
@@ -33,21 +91,21 @@ Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist
   \end{itemize} & 110 \\
   \hline
   Data Engineer &
-  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+  \begin{itemize}[leftmargin=*,topsep=1pt,itemsep=0pt,parsep=0pt]
     \item Big Data Architect, Big Data Engineer, Cloud Data Engineer
     \item Data Architect, Data Engineer, Data Science Engineer
     \item ETL Developer, Principal Data Engineer
   \end{itemize} & 150 \\
   \hline
   Data Scientist &
-  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+  \begin{itemize}[leftmargin=*,topsep=1pt,itemsep=0pt,parsep=0pt]
     \item AI Scientist, Applied Data Scientist, Data Science Consultant
     \item Data Scientist, Principal Data Scientist, Research Scientist
     \item Staff Data Scientist
   \end{itemize} & 173 \\
   \hline
   Management/Lead &
-  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+  \begin{itemize}[leftmargin=*,topsep=1pt,itemsep=0pt,parsep=0pt]
     \item Data Analytics Lead, Data Analytics Manager
     \item Data Engineering Manager, Data Science Manager
     \item Director of Data Engineering, Director of Data Science
@@ -57,7 +115,7 @@ Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist
   \end{itemize} & 58 \\
   \hline
   ML/AI Engineer &
-  \begin{itemize}[leftmargin=*,topsep=3pt,itemsep=2pt,parsep=0pt]
+  \begin{itemize}[leftmargin=*,topsep=1pt,itemsep=0pt,parsep=0pt]
     \item 3D Computer Vision Researcher, Applied Machine Learning Scientist
     \item Computer Vision Engineer, Computer Vision Software Engineer
     \item Machine Learning Developer, Machine Learning Engineer
@@ -65,6 +123,7 @@ Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist
     \item Machine Learning Scientist, ML Engineer, NLP Engineer
   \end{itemize} & 74 \\
 \end{longtable}
+\normalsize
 
 \section{Supplementary EDA}
 \label{sec:a1-app-eda}
@@ -127,17 +186,14 @@ and selected joint patterns. The full calculations remain in
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.48\textwidth]{experience_company_size_comp.pdf}%
-  \hfill
-  \includegraphics[width=0.48\textwidth]{experience_company_size_salary.pdf}\\[0.4em]
   \includegraphics[width=0.48\textwidth]{job_experience_comp.pdf}%
   \hfill
   \includegraphics[width=0.48\textwidth]{job_experience_salary.pdf}\\[0.4em]
   \includegraphics[width=0.48\textwidth]{year_remote_comp.pdf}%
   \hfill
   \includegraphics[width=0.48\textwidth]{year_remote_salary.pdf}
-  \caption{Selected joint patterns: experience $\times$ company size,
-    job category $\times$ experience, and work year $\times$ remote ratio}
+  \caption{Additional joint patterns: job category $\times$ experience and
+    work year $\times$ remote ratio}
   \label{fig:a1-app-joint}
 \end{figure}
 

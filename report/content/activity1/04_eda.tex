@@ -11,11 +11,11 @@ are available in the supporting \href{../src/eda.Rmd}{EDA R Markdown file}.
   \centering
   \small
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{|l|c|c|c|c|c|c|c|c|c|c|c|c|}
+  \begin{tabular}{|l|c|c|c|c|c|c|c|c|c|c|}
     \hline
-    \textbf{Metric} & \textbf{Count} & \textbf{Mean} & \textbf{Std. Dev.} & \textbf{Median} & \textbf{Min} & \textbf{Q1} & \textbf{Q3} & \textbf{Max} & \textbf{IQR} & \textbf{Skewness} & \textbf{Log-Skew} & \textbf{Outliers} \\
+    \textbf{Metric} & \textbf{Mean} & \textbf{Std. Dev.} & \textbf{Median} & \textbf{Min} & \textbf{Q1} & \textbf{Q3} & \textbf{Max} & \textbf{Skewness} & \textbf{Log-Skew} & \textbf{Outliers} \\
     \hline
-    \textbf{Value} & 565 & \$110,610 & \$72,281 & \$100,000 & \$2,859 & \$60,757 & \$150,000 & \$600,000 & \$89,243 & 1.72 & $-1.19$ & 10 \\
+    \textbf{Value} & \$110,610 & \$72,281 & \$100,000 & \$2,859 & \$60,757 & \$150,000 & \$600,000 & 1.72 & $-1.19$ & 10 \\
     \hline
   \end{tabular}%
   }
@@ -31,18 +31,19 @@ are available in the supporting \href{../src/eda.Rmd}{EDA R Markdown file}.
 \end{figure}
 
 The mean exceeds the median, and the raw salary skewness is 1.72, indicating a long
-right tail (Figure~\ref{fig:a1-salary-distributions}). Logging salary reduces the absolute skewness to 1.19 and motivates using
-\(\log(\text{salary\_in\_usd})\) when checking linear-model assumptions. Ten observations
+right tail (Figure~\ref{fig:a1-salary-distributions}). The log transformation reduces the
+magnitude of skewness from 1.72 to 1.19, motivating further evaluation of log salary through
+model diagnostics. Ten observations
 (1.8\%) exceed the 1.5-IQR upper fence of \$283,864.50; they are retained because the
 EDA provides no evidence that they are recording errors.
 
+\clearpage
 \section{Composition of the Sample}
 
 The sample is concentrated in recent years and higher-experience roles (Figure~\ref{fig:a1-sample-composition}).
 Most observations are from 2021--2022, with mid-level and senior professionals forming the
 majority of the workforce. Medium and large companies are more prevalent than small companies,
-while Data Scientist and Data Engineer are the two largest job categories. The complete job-title
-mapping is provided in Appendix~\ref{sec:a1-app-preprocessing}, Table~\ref{tab:a1-job-title-mapping}.
+while Data Scientist and Data Engineer are the two largest job categories.
 
 \begin{figure}[H]
   \centering
@@ -66,49 +67,19 @@ mapping is provided in Appendix~\ref{sec:a1-app-preprocessing}, Table~\ref{tab:a
   \label{fig:a1-sample-composition}
 \end{figure}
 
-The remaining factors show more pronounced imbalance. Fully remote roles account for 61.2\%
-of observations, while 96.6\% are full-time, leaving only 4--10 observations in each alternative
-employment category. Geography is similarly concentrated: the United States accounts for 56.3\%
-of company locations and 52.2\% of employee residences, followed distantly by the United
-Kingdom and Canada. These sparse and geographically concentrated groups warrant caution in
-subsequent comparisons and discourage high-order interactions without adequate cell counts.
-Additional univariate distributions are provided in Appendix~\ref{sec:a1-app-eda}.
+The remaining factors show stronger imbalance. Fully remote roles account for 61.2\% of
+observations, while 96.6\% are full-time, leaving only 4--10 observations in each alternative
+employment category. The sample is also geographically concentrated, with the United States
+accounting for 56.3\% of company locations and 52.2\% of employee residences. These imbalances
+warrant caution in subsequent group comparisons, particularly when considering interactions
+with sparse cells. Additional univariate distributions are provided in Appendix~A.2.
 
+\clearpage
 \section{Salary across Individual Factors}
 
-Table~\ref{tab:a1-marginal-means} summarizes unadjusted marginal salary means across all
-factors. Figure~\ref{fig:a1-salary-key-factors} details the corresponding distributions for
-the four primary modeling factors.
-
-\begin{table}[H]
-  \centering
-  \scriptsize
-  \resizebox{\textwidth}{!}{%
-  \begin{tabular}{|l|l|r|}
-    \hline
-    \textbf{Factor} & \textbf{Group means (USD)} & \textbf{Descriptive finding} \\
-    \hline
-    Work year & 2020: \$95.8K; 2021: \$99.4K; 2022: \$123.1K & 2022 exhibits the highest average \\
-    \hline
-    Experience level & Entry: \$61.6K; Mid: \$87.8K; Senior: \$138.4K; Executive: \$199.4K & Monotonically rises with experience \\
-    \hline
-    Job category & Analyst: \$93.8K; ML/AI: \$103.7K; Scientist: \$107.6K; Engineer: \$115.1K; Mgmt/Lead: \$148.7K & Management/Lead is highest \\
-    \hline
-    Company size & Small: \$77.9K; Medium: \$114.8K; Large: \$118.2K & Medium and large exceed small \\
-    \hline
-    Remote ratio & 0\%: \$105.8K; 50\%: \$80.7K; 100\%: \$120.8K & Fully remote averages highest \\
-    \hline
-    Employment type & Contract: \$184.6K; Full-time: \$111.8K; Freelance: \$48.0K; Part-time: \$33.1K & Non-full-time groups are sparse \\
-    \hline
-    Company location & US: \$144.3K; Others: \$58.7K; India: \$28.6K & Strong geographic disparity \\
-    \hline
-    Employee residence & US: \$150.1K; Others: \$61.1K; India: \$37.3K & Closely mirrors company location \\
-    \hline
-  \end{tabular}%
-  }
-  \caption{Unadjusted salary means across categorical factors}
-  \label{tab:a1-marginal-means}
-\end{table}
+Figure~\ref{fig:a1-salary-key-factors} compares salary distributions across the four primary
+modeling factors: work year, experience level, job category, and company size. These
+unadjusted comparisons highlight broad differences between groups before formal modeling.
 
 \begin{figure}[H]
   \centering
@@ -132,37 +103,53 @@ the four primary modeling factors.
   \label{fig:a1-salary-key-factors}
 \end{figure}
 
-The strongest bivariate association occurs with experience level: mean salary increases
-more than threefold from entry-level (\$61.6K) to executive roles (\$199.4K), though the
-spread within senior and executive tiers remains wide. Among job roles, Management/Lead
-commands the highest average compensation, whereas Data Analysts receive the lowest.
-Medium and large organizations offer comparable salary distributions, both substantially
-higher than small enterprises. Although average compensation rose between 2020 and 2022,
-the substantial boxplot overlaps indicate that single factors alone cannot fully isolate
-salary variation. Secondary factor boxplots (remote ratio, employment type, and geography)
-are displayed in Appendix~\ref{sec:a1-app-eda}, Figure~\ref{fig:a1-app-salary-factors}.
+Experience level shows the clearest salary separation, making it a central factor for
+subsequent modeling. Differences are also visible across job category, company size, and work
+year, but substantial overlap and within-group variation remain. These comparisons do not
+account for differences in the other factors, so the apparent gaps should be evaluated jointly
+in the factorial ANOVA. Additional salary distributions are provided in Appendix~A.2.
 
+\clearpage
 \section{Categorical Associations and Joint Patterns}
 
 Employee residence and company location have the strongest pairwise association
-(Cram\\'er's $V=0.86$); the remaining pairwise values range from 0.01 to 0.41. Residence
-and company location match in 514 of 565 records (91.0\%), with 51 records (9.0\%) in
-different countries. This supports avoiding redundant geographic predictors in later
-models unless their separate roles are justified.
+(Cram\'er's $V=0.86$). Employee residence and company location match in 514 of 565 records
+(91.0\%), indicating substantial geographic redundancy. Including both variables in the same
+model may therefore add limited independent information unless their separate roles are
+substantively justified. The full association heatmap is provided in Appendix~A.2.3.
 
-Joint displays show that salary generally increases with experience within each company-
-size group and within each job category. Large-company distributions are generally higher
-at each experience level, but the small-company executive cell contains only three records.
-Remote-ratio composition changes across work years, and location--size cells can also be
-sparse. These patterns motivate testing selected interactions in the factorial ANOVA,
-while the sparse cells argue against including every possible interaction.
+Figure~\ref{fig:a1-experience-company-size} examines Experience Level $\times$ Company Size
+using both cell composition and salary distributions.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{experience_company_size_comp.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{experience_company_size_salary.pdf}
+  \end{minipage}
+  \caption{Company-size composition and salary distributions across experience levels}
+  \label{fig:a1-experience-company-size}
+\end{figure}
+
+Salary generally increases with experience across all company sizes, while the differences
+between company sizes appear to vary across experience levels. Some groups are also very small;
+in particular, the Executive $\times$ Small group contains only three observations. These
+patterns motivate testing the Experience Level $\times$ Company Size interaction, while the
+small cell sizes argue against fitting too many interactions.
+
+Additional joint patterns involving Job Category $\times$ Experience Level and Work Year
+$\times$ Remote Ratio are provided in Appendix~A.2.4.
 
 \section{EDA Summary}
 
-The response is right-skewed and contains a small number of high but retained salaries,
-so the inferential analysis should assess a log-salary response and influential cases.
-Experience level, job category, company size, remote ratio, work year, and selected
-interactions are plausible predictors. The strong geographic association and sparse
-employment-type/country groups require careful level selection and interpretation. The
-next chapter tests these patterns formally with factorial ANOVA; the regression chapters
-evaluate their predictive value on held-out data.
+The salary distribution is right-skewed and includes a few unusually high values that are
+kept in the analysis. This motivates evaluating log salary further through model diagnostics.
+Salary also varies across several factors, especially experience level,
+although some groups and factor combinations have very few observations. Employee residence
+and company location are strongly related, so including both in the same model requires care.
+These findings guide the factorial ANOVA in the next section, while the regression analyses
+later evaluate prediction on held-out data.

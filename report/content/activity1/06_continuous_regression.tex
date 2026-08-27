@@ -1,8 +1,17 @@
 \chapter{Continuous Salary Regression}
 
 \section{Modeling Strategy}
-\textit{Define the response, predictors, exclusions, random seed, train/test ratio, and
-training-only preprocessing workflow.}
+The 565-record analytical dataset from Section 2 was randomly split into 452 training observations
+(80\%) and 113 test observations (20\%) using a fixed random seed. The response was annual salary in
+US dollars (\texttt{salary\_in\_usd}). Candidate predictors included work year, experience level,
+employment type, job category, remote ratio, company size, employee residence, company location, and
+whether employee and company locations matched.
+
+All preprocessing was based only on the training data. Countries with fewer than 15 training
+observations were grouped as \texttt{Other}. Categorical variables were dummy encoded, and predictor
+scaling was also based on the training set. The same preprocessing was then applied to the test set.
+Model selection, tuning, and diagnostics used the training data, while the test set was used only for
+final evaluation with RMSE, MAE, and $R^2$.
 
 \section{Candidate Models}
 \subsection{Multiple Linear Regression}
