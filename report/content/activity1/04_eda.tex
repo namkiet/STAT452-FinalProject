@@ -10,39 +10,18 @@ are available in the supporting \href{../src/eda.Rmd}{EDA R Markdown file}.
 \begin{table}[H]
   \centering
   \small
-  \begin{tabular}{|l|r|l|r|}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|l|c|c|c|c|c|c|c|c|c|c|c|c|}
     \hline
-    \textbf{Statistic} & \textbf{Value} & \textbf{Statistic} & \textbf{Value} \\
+    \textbf{Metric} & \textbf{Count} & \textbf{Mean} & \textbf{Std. Dev.} & \textbf{Median} & \textbf{Min} & \textbf{Q1} & \textbf{Q3} & \textbf{Max} & \textbf{IQR} & \textbf{Skewness} & \textbf{Log-Skew} & \textbf{Outliers} \\
     \hline
-    Count & 565 & Mean & \$110,610 \\
+    \textbf{Value} & 565 & \$110,610 & \$72,281 & \$100,000 & \$2,859 & \$60,757 & \$150,000 & \$600,000 & \$89,243 & 1.72 & $-1.19$ & 10 \\
     \hline
-    Median & \$100,000 & Standard deviation & \$72,281 \\
-    \hline
-    Minimum & \$2,859 & Maximum & \$600,000 \\
-    \hline
-    First quartile & \$60,757 & Third quartile & \$150,000 \\
-    \hline
-    IQR & \$89,243 & Salary skewness & 1.72 \\
-    \hline
-    Log-salary skewness & $-1.19$ & IQR outliers & 10 \\
-    \hline
-  \end{tabular}
+  \end{tabular}%
+  }
   \caption{Descriptive statistics for salary in USD}
   \label{tab:a1-salary-statistics}
 \end{table}
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.76\textwidth]{salary_boxplot.pdf}
-  \caption{Salary distribution and potential outliers}
-  \label{fig:a1-salary-boxplot}
-\end{figure}
-
-The mean exceeds the median, and the raw salary skewness is 1.72, indicating a long
-right tail. Logging salary reduces the absolute skewness to 1.19 and motivates using
-\(\log(\text{salary\_in\_usd})\) when checking linear-model assumptions. Ten observations
-(1.8\%) exceed the 1.5-IQR upper fence of \$283,864.50; they are retained because the
-EDA provides no evidence that they are recording errors.
 
 \begin{figure}[H]
   \centering
@@ -51,38 +30,29 @@ EDA provides no evidence that they are recording errors.
   \label{fig:a1-salary-distributions}
 \end{figure}
 
+The mean exceeds the median, and the raw salary skewness is 1.72, indicating a long
+right tail (Figure~\ref{fig:a1-salary-distributions}). Logging salary reduces the absolute skewness to 1.19 and motivates using
+\(\log(\text{salary\_in\_usd})\) when checking linear-model assumptions. Ten observations
+(1.8\%) exceed the 1.5-IQR upper fence of \$283,864.50; they are retained because the
+EDA provides no evidence that they are recording errors.
+
 \section{Composition of the Sample}
 
-The sample is concentrated in 2022 (278 observations, 49.2\%) and 2021 (215, 38.1\%),
-with 72 observations (12.7\%) from 2020. Fully remote roles are the largest remote-work
-group (346, 61.2\%), followed by on-site (121, 21.4\%) and hybrid roles (98, 17.3\%).
-Medium companies account for 290 observations (51.3\%), large companies for 193 (34.2\%),
-and small companies for 82 (14.5\%).
-
-Data Scientist (173, 30.6\%) and Data Engineer (150, 26.5\%) are the largest job
-categories, followed by Data Analyst (110, 19.5\%), ML/AI Engineer (74, 13.1\%), and
-Management/Lead (58, 10.3\%). The complete title-to-category mapping is given in
-Appendix~\ref{sec:a1-app-preprocessing}, Table~\ref{tab:a1-job-title-mapping}.
-Senior (243, 43.0\%) and mid-level
-(208, 36.8\%) roles dominate; executives account for only 26 observations (4.6\%).
-Full-time employment accounts for 546 records (96.6\%), so comparisons involving the
-other employment types (4--10 observations each) are unstable.
-
-Company locations are also concentrated: the United States contributes 318 records
-(56.3\%), followed by the United Kingdom (46, 8.1\%) and Canada (28, 5.0\%). Employee
-residence has a similar pattern, led by the United States (295, 52.2\%).
-Additional univariate plots for remote ratio and employment type appear in
-Appendix~\ref{sec:a1-app-eda}.
+The sample is concentrated in recent years and higher-experience roles (Figure~\ref{fig:a1-sample-composition}).
+Most observations are from 2021--2022, with mid-level and senior professionals forming the
+majority of the workforce. Medium and large companies are more prevalent than small companies,
+while Data Scientist and Data Engineer are the two largest job categories. The complete job-title
+mapping is provided in Appendix~\ref{sec:a1-app-preprocessing}, Table~\ref{tab:a1-job-title-mapping}.
 
 \begin{figure}[H]
   \centering
   \begin{minipage}[t]{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{work_year_pie.pdf}
+    \includegraphics[width=\linewidth]{work_year_bar.pdf}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{company_size_pie.pdf}
+    \includegraphics[width=\linewidth]{company_size_bar.pdf}
   \end{minipage}\\[0.4em]
   \begin{minipage}[t]{0.48\textwidth}
     \centering
@@ -90,17 +60,25 @@ Appendix~\ref{sec:a1-app-eda}.
   \end{minipage}\hfill
   \begin{minipage}[t]{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{job_category_treemap.pdf}
+    \includegraphics[width=\linewidth]{job_category_bar.pdf}
   \end{minipage}
   \caption{Sample composition by work year, company size, experience level, and job category}
   \label{fig:a1-sample-composition}
 \end{figure}
 
+The remaining factors show more pronounced imbalance. Fully remote roles account for 61.2\%
+of observations, while 96.6\% are full-time, leaving only 4--10 observations in each alternative
+employment category. Geography is similarly concentrated: the United States accounts for 56.3\%
+of company locations and 52.2\% of employee residences, followed distantly by the United
+Kingdom and Canada. These sparse and geographically concentrated groups warrant caution in
+subsequent comparisons and discourage high-order interactions without adequate cell counts.
+Additional univariate distributions are provided in Appendix~\ref{sec:a1-app-eda}.
+
 \section{Salary across Individual Factors}
 
-Table~\ref{tab:a1-marginal-means} reports the marginal means from the EDA. These are
-unadjusted comparisons; role mix, experience, geography, and other predictors may
-explain part of each difference.
+Table~\ref{tab:a1-marginal-means} summarizes unadjusted marginal salary means across all
+factors. Figure~\ref{fig:a1-salary-key-factors} details the corresponding distributions for
+the four primary modeling factors.
 
 \begin{table}[H]
   \centering
@@ -110,25 +88,25 @@ explain part of each difference.
     \hline
     \textbf{Factor} & \textbf{Group means (USD)} & \textbf{Descriptive finding} \\
     \hline
-    Work year & 2020: 95.8K; 2021: 99.4K; 2022: 123.1K & 2022 is highest \\
+    Work year & 2020: \$95.8K; 2021: \$99.4K; 2022: \$123.1K & 2022 exhibits the highest average \\
     \hline
-    Experience & Entry: 61.6K; Mid: 87.8K; Senior: 138.4K; Executive: 199.4K & Increases with experience \\
+    Experience level & Entry: \$61.6K; Mid: \$87.8K; Senior: \$138.4K; Executive: \$199.4K & Monotonically rises with experience \\
     \hline
-    Job category & Analyst: 93.8K; Engineer: 115.1K; Scientist: 107.6K; ML/AI: 103.7K; Mgmt/Lead: 148.7K & Mgmt/Lead is highest \\
+    Job category & Analyst: \$93.8K; ML/AI: \$103.7K; Scientist: \$107.6K; Engineer: \$115.1K; Mgmt/Lead: \$148.7K & Management/Lead is highest \\
     \hline
-    Company size & Small: 77.9K; Medium: 114.8K; Large: 118.2K & Small is lower \\
+    Company size & Small: \$77.9K; Medium: \$114.8K; Large: \$118.2K & Medium and large exceed small \\
     \hline
-    Remote ratio & 0\%: 105.8K; 50\%: 80.7K; 100\%: 120.8K & Fully remote is highest \\
+    Remote ratio & 0\%: \$105.8K; 50\%: \$80.7K; 100\%: \$120.8K & Fully remote averages highest \\
     \hline
-    Employment type & Contract: 184.6K; Freelance: 48.0K; Full-time: 111.8K; Part-time: 33.1K & Sparse non-full-time groups \\
+    Employment type & Contract: \$184.6K; Full-time: \$111.8K; Freelance: \$48.0K; Part-time: \$33.1K & Non-full-time groups are sparse \\
     \hline
-    Company location & US: 144.3K; India: 28.6K; Others: 58.7K & Strong geographic differences \\
+    Company location & US: \$144.3K; Others: \$58.7K; India: \$28.6K & Strong geographic disparity \\
     \hline
-    Employee residence & US: 150.1K; India: 37.3K; Others: 61.1K & Similar pattern to company location \\
+    Employee residence & US: \$150.1K; Others: \$61.1K; India: \$37.3K & Closely mirrors company location \\
     \hline
   \end{tabular}%
   }
-  \caption{Unadjusted salary means by factor}
+  \caption{Unadjusted salary means across categorical factors}
   \label{tab:a1-marginal-means}
 \end{table}
 
@@ -150,21 +128,19 @@ explain part of each difference.
     \centering
     \includegraphics[width=\linewidth]{salary_company_size.pdf}
   \end{minipage}
-  \caption{Salary versus experience level, company size, job category, and work year}
+  \caption{Salary distributions across work year, experience level, job category, and company size}
   \label{fig:a1-salary-key-factors}
 \end{figure}
 
-The experience pattern is the clearest: mean salary rises from \$61.6K for entry-level
-roles to \$199.4K for executives, although senior and executive distributions remain
-wide. Management/Lead has the highest job-category mean, while Data Analyst has the
-lowest. Large and medium companies have similar means, both above small companies.
-Fully remote roles have the highest remote-ratio mean, but overlapping distributions
-warn against interpreting this as a causal remote-work premium. The employment-type and
-country comparisons require particular caution because of sparse groups and geographic
-concentration. Employee residence mirrors company location: US-based residents have the
-highest mean, and India the lowest among retained countries. Additional salary-by-factor
-plots (remote ratio, employment type, and geography) appear in
-Appendix~\ref{sec:a1-app-eda}.
+The strongest bivariate association occurs with experience level: mean salary increases
+more than threefold from entry-level (\$61.6K) to executive roles (\$199.4K), though the
+spread within senior and executive tiers remains wide. Among job roles, Management/Lead
+commands the highest average compensation, whereas Data Analysts receive the lowest.
+Medium and large organizations offer comparable salary distributions, both substantially
+higher than small enterprises. Although average compensation rose between 2020 and 2022,
+the substantial boxplot overlaps indicate that single factors alone cannot fully isolate
+salary variation. Secondary factor boxplots (remote ratio, employment type, and geography)
+are displayed in Appendix~\ref{sec:a1-app-eda}, Figure~\ref{fig:a1-app-salary-factors}.
 
 \section{Categorical Associations and Joint Patterns}
 
