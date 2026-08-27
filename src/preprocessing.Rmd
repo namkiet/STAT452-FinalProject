@@ -3,7 +3,10 @@ title: "Data Preprocessing"
 author: "Kiet Trinh"
 date: "`r Sys.Date()`"
 output:
-  pdf_document: default
+  pdf_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
 header-includes:
   - \usepackage{float}
   - \usepackage{longtable}
@@ -17,9 +20,11 @@ knitr::opts_chunk$set(echo = TRUE, fig.pos = "H")
 library(dplyr)
 ```
 
-# Data Loading
+# Data Loading and Cleaning
 
-Load the raw data and inspect its dimensions and variable types.
+## Data Loading
+
+Load the raw CSV and inspect its dimensions and variable types before cleaning.
 
 ```{r load}
 df <- read.csv("../dataset/ds_salaries.csv")
@@ -27,17 +32,44 @@ dim(df)
 str(df, width = 70, strict.width = "cut")
 ```
 
-# Missing Values
+The raw file contains 607 records and 12 columns, including the exported row index `X`; numerical measures are stored as integers and categorical variables as character strings.
 
-No missing values are present, so no treatment is needed.
+## Missing Values
+
+Count missing cells before removing any rows or columns.
 
 ```{r missing}
 sum(is.na(df))
 ```
 
-# Duplicate Records
+The 607 raw records contain no missing values, so no imputation or row removal is needed.
 
-Remove the unused row index `X` and duplicate records to avoid biased results.
+## Validity Checks
+
+Check categorical codes against the data dictionary and verify that salary values are positive.
+
+```{r validity}
+validity <- data.frame(
+  Check = c("experience_level", "employment_type", "company_size",
+            "remote_ratio", "salary > 0", "salary_in_usd > 0"),
+  Invalid = c(
+    sum(!df$experience_level %in% c("EN", "MI", "SE", "EX")),
+    sum(!df$employment_type %in% c("PT", "FT", "CT", "FL")),
+    sum(!df$company_size %in% c("S", "M", "L")),
+    sum(!df$remote_ratio %in% c(0, 50, 100)),
+    sum(df$salary <= 0),
+    sum(df$salary_in_usd <= 0)
+  )
+)
+knitr::kable(validity, format = "latex", booktabs = FALSE,
+             align = c("|l", "r|"))
+```
+
+All six checks return zero invalid records. No further treatment is needed.
+
+## Duplicate Records
+
+Remove the exported index `X`, count exact matches across the remaining fields, and keep one copy per profile.
 
 ```{r dup}
 df <- subset(df, select = -X)
@@ -47,9 +79,12 @@ df <- unique(df)
 dim(df)
 ```
 
-# Dropped Columns
+- **Result:** 42 exact matches are removed, leaving 565 records.
+- **Finding:** Without person IDs, matches may represent different people; they are treated as repeated records to avoid overweighting identical profiles.
 
-`salary` is recorded in different local currencies, so its values are not directly comparable across countries. Both `salary` and `salary_currency` are removed because they are used to derive `salary_in_usd`; keeping them would leak information about the target into the models.
+## Dropped Columns
+
+Remove `salary` and `salary_currency` because local-currency salaries are not comparable and directly contribute to the `salary_in_usd` target.
 
 ```{r drop}
 df <- subset(df, select = -c(salary, salary_currency))
@@ -57,7 +92,7 @@ df <- subset(df, select = -c(salary, salary_currency))
 
 # Potential Outliers
 
-Potential salary outliers are identified using the 1.5 × IQR rule. They are flagged for later investigation but are not removed at this stage.
+Use the 1.5 × IQR rule to flag unusual `salary_in_usd` values for review without deleting them automatically.
 
 ```{r outliers}
 q <- quantile(df$salary_in_usd, c(0.25, 0.75))
@@ -71,9 +106,14 @@ nrow(outliers)
 sort(outliers$salary_in_usd)
 ```
 
+- **Result:** 10 of 565 records (1.8%) exceed the upper IQR fence of \$283,864.50; none fall below the lower fence. Their salaries range from \$324,000 to \$600,000.
+- **Observed profiles:** All 10 employers are located in the United States; seven are large companies. Experience levels are four executive, three senior, and three mid-level records.
+- **Decision:** The values are positive and not confirmed data errors, so all 10 remain in the primary and top-tier datasets.
+- **Later treatment:** Model transformed salary, inspect influential observations, and report sensitivity results with and without the flagged cases.
+
 # Job-Title Grouping
 
-Group sparse job titles into five categories for analysis and modeling.
+Group the original job titles into five categories: Data Analyst, Data Engineer, Data Scientist, Management/Lead, and ML/AI Engineer. This reduces sparse title levels and produces more stable, interpretable comparisons and model coefficients.
 
 ```{r category-data, include=FALSE}
 df <- df %>%
@@ -90,6 +130,9 @@ df <- df %>%
           job_title, ignore.case = TRUE) ~ "Data Scientist",
     TRUE ~ "Other"
   ))
+```
+
+```{r category-code, ref.label='category-data', eval=FALSE}
 ```
 
 ```{r category-title-mapping, echo=FALSE}
@@ -113,46 +156,53 @@ group_titles <- function(x) {
 
 job_mapping <- aggregate(job_title ~ job_category, df,
                          group_titles)
+job_mapping$Count <- as.integer(
+  table(df$job_category)[job_mapping$job_category]
+)
 knitr::kable(job_mapping, format = "latex", longtable = TRUE,
-             align = c("|>{\\centering\\arraybackslash}m{0.2\\linewidth}",
-                       "m{0.7\\linewidth}|"),
+             align = c("|>{\\centering\\arraybackslash}m{0.18\\linewidth}",
+                       "m{0.63\\linewidth}",
+                       ">{\\centering\\arraybackslash}m{0.08\\linewidth}|"),
              escape = FALSE, row.names = FALSE,
              col.names = c("Job category",
-                           "\\multicolumn{1}{c|}{Exact job titles}"))
-```
-
-```{r category-code, ref.label='category-data', eval=FALSE}
-```
-
-```{r category-count}
-as.data.frame(table(df$job_category))
+                           "\\multicolumn{1}{c|}{Exact job titles}",
+                           "Count"))
 ```
 
 # Encoding and Scaling
 
-Encoding and scaling are deferred until after the train/test split.
+Encoding and scaling are not applied to the cleaned dataset because each statistical method handles them differently.
 
-- **Encode**
-
-  - R models such as `lm()`, `glm()`, and `aov()` handle factors directly.
-  - Dummy encoding will be applied only to models that require a numeric matrix, such as Ridge and LASSO.
-
-- **Scale**
-
-  - Scaling before the split would use information from the test set.
-  - Training-set parameters will be applied unchanged to the test set to prevent data leakage.
+- **Factorial ANOVA:** Convert categorical variables to factors and set their reference levels. `aov()` and `lm()` generate the required contrasts internally, so manual dummy encoding and predictor scaling are unnecessary.
+- **Ordinary linear and logistic regression:** `lm()` and `glm()` can also encode factors internally. An explicit dummy matrix will be created after splitting only when the modeling workflow needs a common numeric design matrix.
+- **Train/test consistency:** Dummy columns, reference levels, centers, and scales will be learned from the training set. The same structure and training-set parameters will then be applied unchanged to the test set to prevent leakage.
 
 # Output Dataset
 
-Inspect the cleaned dataset before saving it.
+Inspect the final dimensions, then save the cleaned dataset without a row index.
 
 ```{r inspect-clean}
 dim(df)
-names(df)
-```
-
-Save the cleaned data without a row index.
-
-```{r save}
 write.csv(df, "../dataset/salaries_clean.csv", row.names = FALSE)
 ```
+
+The saved analytical dataset contains 565 records and 10 columns at `dataset/salaries_clean.csv`.
+
+# Summary
+
+- **Completed:**
+  - Loaded and inspected the raw data.
+  - Checked missing values and invalid codes.
+  - Removed the exported index and 42 exact matches.
+  - Excluded the two salary-leakage columns.
+  - Reviewed potential salary outliers and grouped job titles.
+  - Saved the cleaned analytical dataset.
+- **Key findings:**
+  - No missing or invalid values were found.
+  - Ten salaries (1.8%) exceed the upper IQR fence and are retained because they are not confirmed errors.
+  - The final data contain 565 records, 10 variables, and five populated job categories.
+- **Next steps:**
+  - Use factors directly for ANOVA, analyze transformed salary, check model assumptions, and report the existing outlier sensitivity analysis.
+  - Split predictive data before learning country groups, dummy columns, reference levels, centers, or scales.
+  - Compare continuous regression models on the same test set using RMSE, MAE, and $R^2$.
+  - Define the top-25% threshold from training salary only, then evaluate logistic regression using classification and ROC-AUC metrics.
