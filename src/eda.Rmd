@@ -6,6 +6,7 @@ output:
   pdf_document:
     toc: true
     toc_depth: 2
+    number_sections: true
 header-includes:
   - \usepackage{float}
 ---
@@ -24,7 +25,7 @@ df <- read.csv("../dataset/salaries_clean.csv")
 
 This supporting analysis summarizes 565 cleaned data-science salary records from 2020 through 2022. It provides the calculations and visuals used by the main report.
 
-The univariate section describes each variable, while the multivariate section compares salary across the main role, work, company, and location factors. Findings are descriptive, and sparse groups should be interpreted cautiously.
+The univariate section describes each variable, while the multivariate section compares salary across the main role, work, company, and location factors. Findings are descriptive, and some groups contain few observations.
 
 \newpage
 
@@ -231,7 +232,7 @@ salary_outliers <- sum(
 )
 ```
 
-Figure 2 confirms strong right skew in salary (`r round(salary_skewness, 2)`). The log scale reduces its magnitude to `r round(abs(log_salary_skewness), 2)`, while the `r salary_outliers` upper outliers remain visible in the raw distribution. Later regression models should compare `salary_in_usd` with `log(salary_in_usd)` because the transformation may improve model assumptions and reduce the influence of extreme salaries.
+Figure 2 shows strong right skew in salary (`r round(salary_skewness, 2)`). On the log scale, the absolute skewness is lower at `r round(abs(log_salary_skewness), 2)`, while the `r salary_outliers` upper outliers remain visible in the raw distribution.
 
 \newpage
 
@@ -250,16 +251,16 @@ work_year_summary <- df %>%
 
 ggplot(
   work_year_summary,
-  aes(x = "", y = observations, fill = factor(work_year))
+  aes(x = 1, y = observations, fill = factor(work_year))
 ) +
   geom_col(width = 1, color = "white", linewidth = 1) +
   geom_text(
-    aes(label = label),
+    aes(x = 1.12, label = label),
     position = position_stack(vjust = 0.5),
     color = "white",
     fontface = "bold",
     lineheight = 0.9,
-    size = 2.8
+    size = 2.4
   ) +
   coord_polar(theta = "y") +
   scale_fill_manual(
@@ -321,7 +322,7 @@ ggplot(
   )
 ```
 
-**Finding.** Fully remote roles dominate (61.2%), followed by on-site (21.4%) and hybrid roles (17.3%). This imbalance may make estimates for hybrid and on-site roles less precise.
+**Finding.** Fully remote roles form the largest group (61.2%), followed by on-site (21.4%) and hybrid roles (17.3%). Hybrid roles are the smallest group, with 98 observations.
 
 \newpage
 
@@ -465,7 +466,7 @@ company_location_plot
 company_location_top5_plot
 ```
 
-**Finding.** Company locations are concentrated in the United States (56.3%), followed by the United Kingdom (8.1%) and Canada (5.0%). Estimates for countries with few observations may be unstable and may require grouping later.
+**Finding.** Company locations are concentrated in the United States (56.3%), followed by the United Kingdom (8.1%) and Canada (5.0%). Several other locations have 15 or fewer observations, including France and Spain.
 
 ## Employee Residence
 
@@ -710,7 +711,7 @@ ggplot(
   )
 ```
 
-**Finding.** Senior (43.0%) and mid-level roles (36.8%) dominate, while executive roles are rare (4.6%). Executive-level estimates should therefore be interpreted cautiously.
+**Finding.** Senior (43.0%) and mid-level roles (36.8%) are the largest groups, while executive roles account for 4.6% of the data (26 observations).
 
 ## Employment Type
 
@@ -756,7 +757,7 @@ ggplot(
   )
 ```
 
-**Finding.** Full-time employment accounts for 96.6% of records. Estimates for contract, freelance, and part-time roles will be less reliable because these groups are extremely sparse.
+**Finding.** Full-time employment accounts for 96.6% of records. The remaining groups contain 5 contract, 4 freelance, and 10 part-time observations.
 
 \newpage
 
@@ -803,60 +804,330 @@ multivariate_location_top5 <- multivariate_location_summary %>%
   slice_max(observations, n = 5, with_ties = FALSE)
 ```
 
-# Salary across Individual Factors
+## Association among Categorical Variables
 
-This section describes the marginal salary distribution for each factor separately. The curves show distribution shape, spread, and overlap; they do not assess interactions or causal effects.
+```{r categorical-association-heatmap, echo=FALSE, fig.width=7, fig.height=5.2, fig.cap="Cramér's V association heatmap for categorical variables"}
+categorical_df <- df %>%
+  transmute(
+    `Work year` = factor(work_year),
+    `Experience level` = experience_level,
+    `Employment type` = employment_type,
+    `Job category` = job_category,
+    `Remote ratio` = factor(remote_ratio),
+    `Company size` = company_size,
+    `Employee residence` = employee_residence,
+    `Company location` = company_location
+  )
 
-```{r salary-work-year, echo=FALSE, fig.show="hold", out.width="49%", fig.width=4.2, fig.height=3.5, fig.cap="Salary distribution and mean salary by work year"}
-ridge_plot <- function(data, factor, title, y_label = factor, legend_rows = 2) {
-  data <- data %>% mutate(plot_group = as.factor(.data[[factor]]))
+cramers_v <- function(x, y) {
+  tab <- table(x, y)
+  n <- sum(tab)
+  rows <- nrow(tab)
+  columns <- ncol(tab)
+  phi2 <- as.numeric(suppressWarnings(chisq.test(tab, correct = FALSE)$statistic)) / n
+  phi2_corrected <- max(0, phi2 - (columns - 1) * (rows - 1) / (n - 1))
+  rows_corrected <- rows - (rows - 1)^2 / (n - 1)
+  columns_corrected <- columns - (columns - 1)^2 / (n - 1)
+  denominator <- min(rows_corrected - 1, columns_corrected - 1)
 
-  ggplot(data, aes(x = salary_in_usd, color = plot_group, group = plot_group)) +
-    geom_density(linewidth = 0.9, na.rm = TRUE) +
-    scale_x_log10(labels = short_dollar) +
-    labs(title = title, x = "Salary in USD (log scale)", y = "Density", color = y_label) +
-    guides(color = guide_legend(nrow = legend_rows, byrow = TRUE)) +
-    theme_minimal(base_size = 9) +
-    theme(plot.title = element_text(face = "bold", size = 11, hjust = 0.5),
-          panel.grid.minor = element_blank(),
-          legend.position = "bottom",
-          legend.title = element_text(face = "bold"))
+  if (denominator > 0) sqrt(phi2_corrected / denominator) else 0
 }
 
-ridge_plot(multivariate_df, "work_year", "Salary by Work Year", "Work year", 1)
+variable_names <- names(categorical_df)
+association_matrix <- outer(
+  variable_names,
+  variable_names,
+  Vectorize(function(x, y) cramers_v(categorical_df[[x]], categorical_df[[y]]))
+)
+dimnames(association_matrix) <- list(variable_names, variable_names)
+diag(association_matrix) <- 1
 
-year_salary_mean <- multivariate_df %>%
-  group_by(work_year) %>%
-  summarise(mean_salary = mean(salary_in_usd), .groups = "drop")
+stopifnot(
+  isTRUE(all.equal(association_matrix, t(association_matrix))),
+  all(diag(association_matrix) == 1)
+)
 
-ggplot(year_salary_mean, aes(x = work_year, y = mean_salary)) +
-  geom_line(linewidth = 0.9, color = "#2563EB") +
-  geom_point(size = 2.5, color = "#2563EB") +
-  scale_x_continuous(breaks = year_salary_mean$work_year) +
-  scale_y_continuous(labels = short_dollar) +
-  labs(title = "Mean Salary by Work Year", x = "Work year", y = "Mean salary in USD") +
-  theme_minimal(base_size = 9) +
-  theme(plot.title = element_text(face = "bold", size = 11, hjust = 0.5), panel.grid.minor = element_blank())
+association_heatmap <- as.data.frame(as.table(association_matrix)) %>%
+  rename(Variable1 = Var1, Variable2 = Var2, Association = Freq)
+
+ggplot(association_heatmap, aes(x = Variable1, y = Variable2, fill = Association)) +
+  geom_tile(color = "white", linewidth = 0.5) +
+  geom_text(aes(label = sprintf("%.2f", Association)), size = 2.8) +
+  scale_fill_gradient(
+    low = "#EFF6FF",
+    high = "#1D4ED8",
+    limits = c(0, 1),
+    name = "Cramér's V"
+  ) +
+  coord_equal() +
+  labs(
+    title = "Association among Categorical Variables",
+    x = NULL,
+    y = NULL
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5),
+    axis.text.x = element_text(angle = 35, hjust = 1),
+    panel.grid = element_blank(),
+    legend.position = "right"
+  )
 ```
 
-```{r salary-categorical-factors, echo=FALSE, fig.show="hold", out.width="49%", fig.width=5.2, fig.height=3.6, fig.cap="Salary distributions across individual categorical factors"}
-ridge_plot(multivariate_df, "experience_label", "Salary by Experience Level", "Experience level")
-ridge_plot(multivariate_df, "job_category", "Salary by Job Category", "Job category")
-ridge_plot(multivariate_df, "company_size_label", "Salary by Company Size", "Company size", 1)
-ridge_plot(multivariate_df, "remote_label", "Salary by Remote Ratio", "Remote ratio", 1)
+**Finding.** Employee residence and company location have the strongest association (Cramér's V = 0.86). Most other pairwise Cramér's V values range from 0.01 to 0.41.
+
+\newpage
+
+## Employee Residence versus Company Location
+
+```{r residence-location-alignment, echo=FALSE, results="asis"}
+residence_location_summary <- df %>%
+  mutate(
+    Alignment = if_else(
+      employee_residence == company_location,
+      "Same country",
+      "Different countries"
+    ),
+    Alignment = factor(
+      Alignment,
+      levels = c("Same country", "Different countries")
+    )
+  ) %>%
+  count(Alignment, name = "Observations", .drop = FALSE) %>%
+  mutate(
+    Percentage = sprintf("%.1f%%", Observations / sum(Observations) * 100)
+  )
+
+cat(
+  "\\begin{center}\n",
+  knitr::kable(
+    residence_location_summary,
+    format = "latex",
+    booktabs = FALSE,
+    align = c("|l", "r", "r|")
+  ),
+  "\n\\end{center}\n",
+  sep = ""
+)
 ```
 
-The plots provide descriptive main effects only. Differences in location, role composition, or experience may explain apparent gaps, and interactions are intentionally left for later modeling.
+**Finding.** Employee residence differs from company location in 51 of 565 observations (9.0%), representing 44 distinct residence--location country pairs. The remaining 514 observations (91.0%) have matching countries, consistent with the strong association in Figure 11.
+
+\newpage
+
+# Salary across Individual Factors
+
+This section describes the marginal salary distribution for each factor separately. Each boxplot shows the median, spread, and outliers, while the white diamond marks the mean; the plots do not assess interactions or causal effects.
+
+```{r salary-factor-helpers, echo=FALSE}
+salary_boxplot <- function(data, variable, title, x_label, angle = 0) {
+  data <- data %>% mutate(plot_group = factor(.data[[variable]]))
+  means <- data %>%
+    group_by(plot_group) %>%
+    summarise(mean_salary = mean(salary_in_usd), .groups = "drop")
+
+  ggplot(data, aes(x = plot_group, y = salary_in_usd)) +
+    geom_boxplot(
+      fill = "#60A5FA",
+      alpha = 0.75,
+      outlier.alpha = 0.3,
+      linewidth = 0.4
+    ) +
+    geom_point(
+      data = means,
+      aes(x = plot_group, y = mean_salary),
+      inherit.aes = FALSE,
+      shape = 23,
+      size = 2.3,
+      fill = "white"
+    ) +
+    scale_y_log10(labels = short_dollar) +
+    labs(
+      title = title,
+      subtitle = "White diamond = mean",
+      x = x_label,
+      y = "Salary in USD (log scale)"
+    ) +
+    theme_minimal(base_size = 9) +
+    theme(
+      plot.title = element_text(face = "bold", size = 11, hjust = 0.5),
+      plot.subtitle = element_text(size = 8, hjust = 0.5, color = "grey40"),
+      axis.text.x = element_text(angle = angle, hjust = if (angle == 0) 0.5 else 1),
+      panel.grid.major.x = element_blank(),
+      panel.grid.minor = element_blank()
+    )
+}
+```
+
+## Work Year
+
+```{r salary-work-year, echo=FALSE, out.width="75%", fig.align="center", fig.width=6, fig.height=3.5, fig.cap="Salary distribution by work year"}
+salary_boxplot(multivariate_df, "work_year", "Salary Distribution by Work Year", "Work year")
+```
+
+**Finding.** Mean salary rises from about $95.8K in 2020 and $99.4K in 2021 to $123.1K in 2022. The boxplots still overlap substantially, so year alone does not separate salary levels cleanly.
+
+## Experience Level
+
+```{r salary-experience-level, echo=FALSE, out.width="75%", fig.align="center", fig.width=6, fig.height=3.5, fig.cap="Salary distribution by experience level"}
+salary_boxplot(multivariate_df, "experience_label", "Salary Distribution by Experience Level", "Experience level", 20)
+```
+
+**Finding.** Mean salary increases consistently with experience, from $61.6K for entry-level roles to $199.4K for executives. Senior and executive distributions remain broad, indicating substantial within-level variation.
+
+## Job Category
+
+```{r salary-job-category, echo=FALSE, out.width="75%", fig.align="center", fig.width=6, fig.height=3.5, fig.cap="Salary distribution by job category"}
+salary_boxplot(multivariate_df, "job_category", "Salary Distribution by Job Category", "Job category", 20)
+```
+
+**Finding.** Management/Lead has the highest mean salary ($148.7K), while Data Analyst has the lowest ($93.8K). The overlapping boxplots show considerable salary variation within every category.
+
+## Company Size
+
+```{r salary-company-size, echo=FALSE, out.width="75%", fig.align="center", fig.width=6, fig.height=3.5, fig.cap="Salary distribution by company size"}
+salary_boxplot(multivariate_df, "company_size_label", "Salary Distribution by Company Size", "Company size")
+```
+
+**Finding.** Large and medium companies have similar mean salaries ($118.2K and $114.8K), both above the $77.9K mean for small companies. Their boxplots overlap, especially at middle salary levels.
+
+## Remote Ratio
+
+```{r salary-remote-ratio, echo=FALSE, out.width="75%", fig.align="center", fig.width=6, fig.height=3.5, fig.cap="Salary distribution by remote-work ratio"}
+salary_boxplot(multivariate_df, "remote_label", "Salary Distribution by Remote Ratio", "Remote ratio")
+```
+
+**Finding.** Fully remote roles have the highest mean salary ($120.8K), compared with $105.8K for on-site and $80.7K for hybrid roles. The boxplot overlap suggests these differences may partly reflect other factors such as role and experience.
+
+## Employment Type
+
+```{r salary-employment-type, echo=FALSE, out.width="75%", fig.align="center", fig.width=6, fig.height=3.5, fig.cap="Salary distribution by employment type"}
+salary_boxplot(multivariate_df, "employment_label", "Salary Distribution by Employment Type", "Employment type", 20)
+```
+
+**Finding.** Contract roles have the highest mean salary ($184.6K), while freelance and part-time roles average $48.0K and $33.1K. The non-full-time groups contain 4--10 observations each.
+
+## Company Location
+
+```{r salary-company-location, echo=FALSE, out.width="75%", fig.align="center", fig.width=6, fig.height=3.5, fig.cap="Salary distribution by company location; locations with at most 20 observations are grouped as Others"}
+company_location_counts <- multivariate_df %>%
+  count(company_location, name = "location_observations")
+
+major_location_levels <- company_location_counts %>%
+  filter(location_observations > 20) %>%
+  arrange(desc(location_observations)) %>%
+  transmute(
+    country_name = countrycode::countrycode(
+      company_location,
+      origin = "iso2c",
+      destination = "country.name"
+    )
+  ) %>%
+  pull(country_name)
+
+company_location_salary <- multivariate_df %>%
+  left_join(company_location_counts, by = "company_location") %>%
+  mutate(
+    company_location_group = if_else(
+      location_observations <= 20,
+      "Others",
+      countrycode::countrycode(
+        company_location,
+        origin = "iso2c",
+        destination = "country.name"
+      )
+    ),
+    company_location_group = factor(
+      company_location_group,
+      levels = c(major_location_levels, "Others")
+    )
+  )
+
+salary_boxplot(
+  company_location_salary,
+  "company_location_group",
+  "Salary Distribution by Company Location",
+  "Company location",
+  20
+)
+```
+
+**Finding.** The United States has the highest mean salary among the retained locations ($144.3K), while India has the lowest ($28.6K). `Others` combines 122 observations from locations with at most 20 records and has a mean salary of $58.7K.
+
+The plots provide descriptive marginal comparisons only. Differences in location, role composition, or experience may explain apparent gaps, and interactions are intentionally left for later modeling.
+
+\newpage
 
 # Joint Distribution and Salary
 
 This section examines how predictors are distributed jointly and how salary varies across their combined levels. The results are descriptive and do not by themselves establish causal interaction effects.
 
+## Experience Level × Company Size
+
+```{r experience-company-size, echo=FALSE, fig.show="hold", out.width="49%", fig.width=4.2, fig.height=3.5, fig.cap="Experience-level and company-size composition and salary"}
+experience_size_composition <- multivariate_df %>%
+  count(experience_label, company_size_label) %>%
+  ungroup()
+
+ggplot(
+  experience_size_composition,
+  aes(x = experience_label, y = n, fill = company_size_label)
+) +
+  geom_col(
+    width = 0.75,
+    position = position_dodge(width = 0.75),
+    color = "white",
+    linewidth = 0.25
+  ) +
+  scale_fill_manual(
+    values = c("Small" = "#EF4444", "Medium" = "#3B82F6", "Large" = "#10B981")
+  ) +
+  labs(
+    title = "Company-Size Composition\nwithin Experience Levels",
+    x = "Experience level",
+    y = "Number of observations",
+    fill = NULL
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5),
+    axis.text.x = element_text(angle = 20, hjust = 1),
+    legend.position = "top",
+    panel.grid.minor = element_blank()
+  )
+
+ggplot(
+  multivariate_df,
+  aes(x = experience_label, y = salary_in_usd, fill = company_size_label)
+) +
+  geom_boxplot(
+    position = position_dodge2(width = 0.8, preserve = "single"),
+    width = 0.7,
+    outlier.alpha = 0.3,
+    linewidth = 0.35
+  ) +
+  scale_y_log10(labels = short_dollar) +
+  scale_fill_manual(
+    values = c("Small" = "#EF4444", "Medium" = "#3B82F6", "Large" = "#10B981")
+  ) +
+  labs(
+    title = "Salary ~ Experience Level\n× Company Size",
+    x = "Experience level",
+    y = "Salary in USD (log scale)",
+    fill = NULL
+  ) +
+  theme_minimal(base_size = 10) +
+  theme(
+    plot.title = element_text(face = "bold", hjust = 0.5),
+    axis.text.x = element_text(angle = 20, hjust = 1),
+    legend.position = "top",
+    panel.grid.minor = element_blank()
+  )
+```
+
+**Finding.** Salary generally increases with experience within each company-size group, and the large-company salary distributions are generally higher at each experience level. The small-company executive group contains only three observations.
+
 ## Job Category × Experience Level
-
-### Composition
-
-The side-by-side bars show the experience composition within each job category.
 
 ```{r job-experience-composition, echo=FALSE, fig.show="hold", out.width="49%", fig.width=4.2, fig.height=3.5, fig.cap="Job category and experience composition and salary"}
 job_experience_composition <- multivariate_df %>%
@@ -867,21 +1138,28 @@ ggplot(
   job_experience_composition,
   aes(x = job_category, y = n, fill = experience_label)
 ) +
-  geom_col(position = position_dodge(width = 0.8), color = "white", linewidth = 0.25) +
+  geom_col(
+    width = 0.75,
+    position = position_dodge(width = 0.75),
+    color = "white",
+    linewidth = 0.25
+  ) +
   scale_y_continuous(labels = scales::label_comma()) +
   scale_fill_manual(values = c("Entry-level" = "#EF4444", "Mid-level" = "#3B82F6", "Senior" = "#10B981", "Executive" = "#A855F7"), drop = FALSE) +
   labs(
     title = "Experience Composition within Job Categories",
     x = "Job category",
     y = "Number of observations",
-    fill = "Experience level"
+    fill = NULL
   ) +
+  guides(fill = guide_legend(nrow = 2, byrow = TRUE)) +
   theme_minimal(base_size = 10) +
   theme(
     plot.title = element_text(face = "bold", hjust = 0.5),
     axis.text.x = element_text(angle = 20, hjust = 1),
     panel.grid.minor = element_blank(),
-    legend.position = "top"
+    legend.position = "top",
+    legend.text = element_text(size = 7)
   )
  
 ggplot(
@@ -905,25 +1183,25 @@ ggplot(
     drop = FALSE
   ) +
   labs(
-    title = "Salary ~ Job Category × Experience Level",
+    title = "Salary ~ Job Category\n× Experience Level",
     x = "Job category",
     y = "Salary in USD (log scale)",
-    fill = "Experience level"
+    fill = NULL
   ) +
+  guides(fill = guide_legend(nrow = 2, byrow = TRUE)) +
   theme_minimal(base_size = 10) +
   theme(
     plot.title = element_text(face = "bold", hjust = 0.5),
     axis.text.x = element_text(angle = 20, hjust = 1),
     panel.grid.minor = element_blank(),
-    legend.position = "top"
+    legend.position = "top",
+    legend.text = element_text(size = 7)
   )
 ```
 
-**Finding.** Experience composition differs across job categories, while salary generally increases with experience within categories. The size and direction of these differences should be evaluated with an interaction model, especially where some category–experience groups are sparse.
+**Finding.** Experience composition differs across job categories, and salary generally rises with experience within categories. Some category–experience groups contain few observations.
 
 ## Work Year × Remote Ratio
-
-### Composition
 
 ```{r year-remote-composition, echo=FALSE, fig.show="hold", out.width="49%", fig.width=4.2, fig.height=3.5, fig.cap="Work year and remote-ratio composition and salary"}
 year_remote_composition <- multivariate_df %>%
@@ -931,7 +1209,12 @@ year_remote_composition <- multivariate_df %>%
   ungroup()
 
 ggplot(year_remote_composition, aes(x = factor(work_year), y = n, fill = remote_label)) +
-  geom_col(position = position_dodge(width = 0.8), color = "white", linewidth = 0.25) +
+  geom_col(
+    width = 0.75,
+    position = position_dodge(width = 0.75),
+    color = "white",
+    linewidth = 0.25
+  ) +
   scale_y_continuous(labels = scales::label_comma()) +
   scale_fill_manual(values = c("0%" = "#EF4444", "50%" = "#F59E0B", "100%" = "#10B981")) +
   labs(title = "Remote-Ratio Composition within Work Years", x = "Work year", y = "Number of observations", fill = "Remote ratio") +
@@ -951,8 +1234,6 @@ ggplot(multivariate_df, aes(x = factor(work_year), y = salary_in_usd, fill = rem
 
 ## Company Location × Company Size
 
-### Composition
-
 ```{r location-size-composition, echo=FALSE, fig.show="hold", out.width="49%", fig.width=4.2, fig.height=3.5, fig.cap="Company location and company-size composition and salary"}
 location_size_composition <- multivariate_df %>%
   filter(company_location %in% multivariate_location_top5$company_location) %>%
@@ -963,7 +1244,7 @@ ggplot(location_size_composition, aes(x = country_name, y = company_size_label, 
   geom_tile(color = "white", linewidth = 0.3) +
   geom_text(aes(label = n), color = "white", fontface = "bold", size = 3) +
   scale_fill_gradient(low = "#D1FAE5", high = "#047857") +
-  labs(title = "Company-Size Composition within Top Locations", x = "Company location", y = "Company size", fill = "Observations") +
+  labs(title = "Company-Size Composition\nwithin Top Locations", x = "Company location", y = "Company size", fill = "Observations") +
   theme_minimal(base_size = 10) +
   theme(plot.title = element_text(face = "bold", hjust = 0.5), axis.text.x = element_text(angle = 25, hjust = 1), legend.position = "top", panel.grid = element_blank())
  
@@ -975,14 +1256,16 @@ ggplot(location_size_salary, aes(x = country_name, y = salary_in_usd, fill = com
   geom_boxplot(position = position_dodge2(width = 0.8, preserve = "single"), width = 0.7, outlier.alpha = 0.3, linewidth = 0.35) +
   scale_y_log10(labels = short_dollar) +
   scale_fill_manual(values = c("Small" = "#EF4444", "Medium" = "#3B82F6", "Large" = "#10B981")) +
-  labs(title = "Salary ~ Company Location × Company Size", x = "Company location", y = "Salary in USD (log scale)", fill = "Company size") +
+  labs(title = "Salary ~ Company Location\n× Company Size", x = "Company location", y = "Salary in USD (log scale)", fill = "Company size") +
   theme_minimal(base_size = 10) +
   theme(plot.title = element_text(face = "bold", hjust = 0.5), axis.text.x = element_text(angle = 25, hjust = 1), legend.position = "top", panel.grid.minor = element_blank())
 ```
 
-**Finding.** Company-size composition varies across the largest locations, and salary distributions differ across size levels within locations. Results for less common locations should be interpreted cautiously.
+**Finding.** Company-size composition varies across the largest locations, and salary distributions differ across size levels within locations. Some location–size cells contain few observations.
 
-# Directions for Later Tasks
+# Further Analysis
+
+The following modeling directions are outside the descriptive EDA and are included as possible next steps.
 
 ## Factorial ANOVA
 
