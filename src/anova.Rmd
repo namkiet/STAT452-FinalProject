@@ -39,7 +39,7 @@ df <- df %>%
 
 # Rationale for the Response Variable
 
-We model the logarithm of salary rather than raw salary for two reasons. First, the EDA showed that `salary_in_usd` is strongly right-skewed with skewness 1.72, so the raw mean is pulled upward by a few very large salaries. Second, the log transform reduces that skewness to 1.19, which greatly improves the normality and equal-variance assumptions underlying ANOVA. All tests below are therefore conducted on `log(salary_in_usd)`; when results are interpreted, they are back-transformed to the original dollar scale.
+We model the logarithm of salary rather than raw salary for two reasons. First, the EDA showed that `salary_in_usd` is strongly right-skewed with skewness 1.72, so the raw mean is pulled upward by a few very large salaries. Second, the log transform reduces the magnitude of skewness, although the transformed salary distribution remains asymmetric and left-skewed (skewness -1.19). The transformation is therefore used to moderate the raw salary scale rather than to claim that salary becomes normally distributed or homoskedastic. Residual normality and variance homogeneity are assessed separately below. All tests are conducted on `log(salary_in_usd)`; when appropriate, estimates are exponentiated for interpretation on the original salary scale.
 
 # Why Only Certain Interactions Are Tested
 
