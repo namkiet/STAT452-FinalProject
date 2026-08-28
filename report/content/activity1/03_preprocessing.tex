@@ -1,6 +1,6 @@
-\chapter{Data Preprocessing}
+\section{Data Preprocessing}
 
-\section{Data Cleaning}
+\subsection{Data Cleaning}
 
 The raw dataset contains 607 observations and 12 variables. Checks of missing values,
 categorical codes, remote-work ratios, and salary values found no missing or invalid records.
@@ -8,7 +8,7 @@ The exported row-index variable was removed, followed by the identification of 4
 duplicate profiles across the remaining fields. After removing one copy of each exact duplicate
 profile, 565 records remained for analysis.
 
-\section{Variable Selection and Outliers}
+\subsection{Variable Selection and Outliers}
 
 Salary is analyzed using \texttt{salary\_in\_usd}, which provides a common currency across
 observations. The original \texttt{salary} and \texttt{salary\_currency} variables were
@@ -18,14 +18,14 @@ fence of \$283,864.50. These observations are positive and are not confirmed dat
 they are retained for the primary analysis and examined further through model diagnostics and
 sensitivity checks.
 
-\section{Feature Construction}
+\subsection{Feature Construction}
 
 The original job titles were grouped into five broader categories: Data Analyst, Data Engineer,
 Data Scientist, Management/Lead, and ML/AI Engineer. This grouping reduces sparse title levels
 and supports more stable, interpretable comparisons. The complete title-to-category mapping is
 provided in Appendix~\ref{sec:a1-app-preprocessing}, Table~\ref{tab:a1-job-title-mapping}.
 
-\section{Modeling Preparation}
+\subsection{Modeling Preparation}
 
 For factorial ANOVA, categorical variables are used directly as factors, with the model handling
 their coding internally. Manual dummy encoding and predictor scaling are therefore unnecessary

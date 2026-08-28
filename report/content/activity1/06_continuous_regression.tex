@@ -1,6 +1,6 @@
-\chapter{Continuous Salary Regression}
+\section{Continuous Salary Regression}
 
-\section{Modeling Strategy}
+\subsection{Modeling Strategy}
 The 565-record analytical dataset from Section 2 was randomly split into 452 training observations
 (80\%) and 113 test observations (20\%) using a fixed random seed. The response was annual salary in
 US dollars (\texttt{salary\_in\_usd}). Candidate predictors included work year, experience level,
@@ -13,16 +13,16 @@ scaling was also based on the training set. The same preprocessing was then appl
 Model selection, tuning, and diagnostics used the training data, while the test set was used only for
 final evaluation with RMSE, MAE, and $R^2$.
 
-\section{Candidate Models}
-\subsection{Multiple Linear Regression}
-\subsection{Ridge Regression}
-\subsection{LASSO Regression}
+\subsection{Candidate Models}
+\subsubsection{Multiple Linear Regression}
+\subsubsection{Ridge Regression}
+\subsubsection{LASSO Regression}
 \textit{If polynomial terms are used, motivate them using EDA and subject knowledge.}
 
-\section{Model Training and Tuning}
+\subsection{Model Training and Tuning}
 \textit{Describe cross-validation, regularization tuning, diagnostics, and the final specifications.}
 
-\section{Test-Set Performance}
+\subsection{Test-Set Performance}
 \begin{table}[H]
   \centering
   \begin{tabular}{lrrr}
@@ -40,6 +40,6 @@ final evaluation with RMSE, MAE, and $R^2$.
 
 \figureplaceholder{Observed versus predicted test-set salaries}{fig:a1-observed-predicted}
 
-\section{Model Selection and Key Drivers}
+\subsection{Model Selection and Key Drivers}
 \textit{Select the best model using predictive performance, stability, complexity, and
 interpretability. Explain the direction and magnitude of its important predictors.}

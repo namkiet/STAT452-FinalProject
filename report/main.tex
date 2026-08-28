@@ -1,4 +1,4 @@
-\documentclass[12pt,a4paper]{report}
+\documentclass[11pt,a4paper]{article}
 
 % ---------- Encoding, language, and typography ----------
 \usepackage[T1]{fontenc}
@@ -28,33 +28,36 @@
 \fancyfoot[C]{\thepage}
 \setlength{\headheight}{15pt}
 
-% Compact report headings: "1. Introduction" instead of "Chapter 1".
+% Compact top-level headings.
 \definecolor{reportblue}{RGB}{28,70,105}
-\titleformat{\chapter}[display]
-  {\normalfont}
-  {\normalsize\bfseries\color{reportblue}\activityname}
-  {0.35em}
-  {\LARGE\bfseries\thechapter.\enspace}
-\titlespacing*{\chapter}{0pt}{-18pt}{16pt}
-\titleformat{name=\chapter,numberless}[block]
+\titleformat{\section}[block]
+  {\normalfont\LARGE\bfseries}
+  {\thesection.}
+  {0.75em}
+  {}
+\titlespacing*{\section}{0pt}{12pt}{16pt}
+\titleformat{name=\section,numberless}[block]
   {\normalfont\LARGE\bfseries}
   {}
   {0pt}
   {}
-\titlespacing*{name=\chapter,numberless}{0pt}{-18pt}{16pt}
+\titlespacing*{name=\section,numberless}{0pt}{12pt}{16pt}
 
 % Start an activity without a standalone book-style part page.
 \newcommand{\activity}[1]{%
   \clearpage
   \stepcounter{part}%
-  \setcounter{chapter}{0}%
+  \setcounter{section}{0}%
   \renewcommand{\activityname}{#1}%
   \addcontentsline{toc}{part}{#1}%
 }
-\renewcommand{\theHchapter}{\arabic{part}.\arabic{chapter}}
+\renewcommand{\theHsection}{\arabic{part}.\arabic{section}}
 
 % ---------- Tables, figures, mathematics, and code ----------
 \usepackage{amsmath,amssymb}
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+\counterwithin{equation}{section}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{longtable}
@@ -73,6 +76,7 @@
   {figures/activity1/}
   {figures/activity1/eda/}
   {figures/activity1/eda/univariate/}
+  {figures/activity1/eda/geographic/}
   {figures/activity1/eda/salary_factors/}
   {figures/activity1/eda/associations/}
   {figures/activity1/eda/joint_patterns/}
@@ -105,7 +109,7 @@
   pdfauthor={Group members}
 }
 
-% Show chapters, sections, and subsections in the table of contents.
+% Show sections and subsections in the table of contents.
 \setcounter{tocdepth}{2}
 
 % Placeholder that keeps the scaffold compilable before figures exist.
@@ -165,7 +169,9 @@
 \input{content/activity1/01_introduction}
 \input{content/activity1/02_data_description}
 \input{content/activity1/03_preprocessing}
+\clearpage
 \input{content/activity1/04_eda}
+\clearpage
 \input{content/activity1/05_anova}
 \input{content/activity1/06_continuous_regression}
 \input{content/activity1/07_logistic_regression}
@@ -180,8 +186,8 @@
 
 \clearpage
 \renewcommand{\activityname}{Final Project}
-\chapter*{Group Member Contributions}
-\addcontentsline{toc}{chapter}{Group Member Contributions}
+\section*{Group Member Contributions}
+\addcontentsline{toc}{section}{Group Member Contributions}
 \begin{table}[H]
   \centering
   \begin{tabular}{p{0.20\textwidth}p{0.28\textwidth}p{0.42\textwidth}}

@@ -1,9 +1,9 @@
-\chapter{Activity 1 Supplementary Material}
+\section{Activity 1 Supplementary Material}
 
-\section{Preprocessing and Mappings}
+\subsection{Preprocessing and Mappings}
 \label{sec:a1-app-preprocessing}
 
-\subsection{Data-Quality Checks}
+\subsubsection{Data-Quality Checks}
 
 The raw data contain 607 observations and 12 variables. No missing values were found, and
 all categorical codes, remote-work ratios, and salary values passed the validity checks.
@@ -36,7 +36,7 @@ leaving 565 distinct observations.
   \label{tab:a1-data-quality-checks}
 \end{table}
 
-\subsection{Outlier Review}
+\subsubsection{Outlier Review}
 
 Potential salary outliers were identified using the 1.5-IQR rule. The upper fence is
 \$283,864.50, and 10 observations exceed this threshold; no observation falls below the lower
@@ -44,15 +44,36 @@ fence. The flagged salaries range from \$324,000 to \$600,000.
 
 \begin{table}[H]
   \centering
-  \small
-  \begin{tabular}{|r|r|r|r|r|}
+  \scriptsize
+  \setlength{\tabcolsep}{2.5pt}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|c|c|c|>{\centering\arraybackslash}p{3.8cm}|c|c|c|c|c|}
     \hline
-    \$324,000 & \$325,000 & \$380,000 & \$405,000 & \$412,000 \\
+    \textbf{Year} & \textbf{Exp.} & \textbf{Type} & \textbf{Job title} & \textbf{Salary} & \textbf{Remote (\%)} & \textbf{Company} & \textbf{Residence} & \textbf{Size} \\
     \hline
-    \$416,000 & \$423,000 & \$450,000 & \$450,000 & \$600,000 \\
+    2020 & EX & FT & Director of Data Science & \$325,000 & 100 & US & US & L \\
+    \hline
+    2020 & MI & FT & Research Scientist & \$450,000 & 0 & US & US & M \\
+    \hline
+    2020 & SE & FT & Data Scientist & \$412,000 & 100 & US & US & L \\
+    \hline
+    2021 & MI & FT & Financial Data Analyst & \$450,000 & 100 & US & US & L \\
+    \hline
+    2021 & MI & FT & Applied ML Scientist & \$423,000 & 50 & US & US & L \\
+    \hline
+    2021 & EX & CT & Principal Data Scientist & \$416,000 & 100 & US & US & S \\
+    \hline
+    2021 & EX & FT & Principal Data Engineer & \$600,000 & 100 & US & US & L \\
+    \hline
+    2022 & EX & FT & Data Engineer & \$324,000 & 100 & US & US & M \\
+    \hline
+    2022 & SE & FT & Applied Data Scientist & \$380,000 & 100 & US & US & L \\
+    \hline
+    2022 & SE & FT & Data Analytics Lead & \$405,000 & 100 & US & US & L \\
     \hline
   \end{tabular}
-  \caption{Salary values flagged by the 1.5-IQR rule}
+  }
+  \caption{Profiles of employees whose salaries were flagged by the 1.5-IQR rule}
   \label{tab:a1-flagged-salaries}
 \end{table}
 
@@ -60,7 +81,7 @@ All 10 values are positive and none is confirmed as a recording error. They are 
 retained in the primary analysis and reviewed through model diagnostics and sensitivity checks.
 
 \clearpage
-\subsection{Job-Title Grouping}
+\subsubsection{Job-Title Grouping}
 Original job titles are collapsed into five categories:
 Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist.
 
@@ -125,42 +146,49 @@ Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist
 \end{longtable}
 \normalsize
 
-\section{Supplementary EDA}
+\subsection{Supplementary EDA}
 \label{sec:a1-app-eda}
 
-Material below supplements the main EDA chapter: remaining univariate distributions,
-salary-by-factor plots omitted from the main text, the categorical association heatmap,
-and selected joint patterns. The full calculations remain in
+Material below supplements the main EDA section: geographic distributions, geographic salary
+distributions, the categorical association heatmap, and selected joint patterns. The full calculations remain in
 \href{../src/eda.Rmd}{\texttt{src/eda.Rmd}}.
 
-\subsection{Univariate Factor Distributions}
+\subsubsection{Geographic Distributions}
+\label{sec:a1-app-geographic-distributions}
 
 \begin{figure}[H]
   \centering
   \begin{minipage}[t]{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{remote_ratio_bar.pdf}
+    \includegraphics[width=\linewidth]{company_location_map.pdf}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{employment_type_bar.pdf}
+    \includegraphics[width=\linewidth]{company_location_top5.pdf}
   \end{minipage}
-  \caption{Univariate distributions of remote ratio and employment type}
-  \label{fig:a1-app-univariate}
+  \caption{Distribution of company locations}
+  \label{fig:a1-app-company-location}
 \end{figure}
 
-\subsection{Salary by Factor}
-
 \begin{figure}[H]
   \centering
   \begin{minipage}[t]{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{salary_remote_ratio.pdf}
+    \includegraphics[width=\linewidth]{employee_residence_map.pdf}
   \end{minipage}\hfill
   \begin{minipage}[t]{0.48\textwidth}
     \centering
-    \includegraphics[width=\linewidth]{salary_employment_type.pdf}
-  \end{minipage}\\[0.4em]
+    \includegraphics[width=\linewidth]{employee_residence_top5.pdf}
+  \end{minipage}
+  \caption{Distribution of employee residences}
+  \label{fig:a1-app-employee-residence}
+\end{figure}
+
+\subsubsection{Geographic Salary Distributions}
+\label{sec:a1-app-geographic-salary}
+
+\begin{figure}[H]
+  \centering
   \begin{minipage}[t]{0.48\textwidth}
     \centering
     \includegraphics[width=\linewidth]{salary_company_location.pdf}
@@ -169,20 +197,22 @@ and selected joint patterns. The full calculations remain in
     \centering
     \includegraphics[width=\linewidth]{salary_employee_residence.pdf}
   \end{minipage}
-  \caption{Salary versus factors}
+  \caption{Salary distributions by company location and employee residence}
   \label{fig:a1-app-salary-factors}
 \end{figure}
 
-\subsection{Categorical Associations}
+\subsubsection{Categorical Associations}
+\label{sec:a1-app-categorical-associations}
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.72\textwidth]{cramers_v_heatmap.pdf}
+  \includegraphics[width=0.65\textwidth]{cramers_v_heatmap.pdf}
   \caption{Cram\'er's $V$ association heatmap for categorical variables}
   \label{fig:a1-app-cramers-v}
 \end{figure}
 
-\subsection{Selected Joint Patterns}
+\subsubsection{Selected Joint Patterns}
+\label{sec:a1-app-joint-patterns}
 
 \begin{figure}[H]
   \centering
@@ -197,7 +227,7 @@ and selected joint patterns. The full calculations remain in
   \label{fig:a1-app-joint}
 \end{figure}
 
-\section{ANOVA Supplementary Material}
+\subsection{ANOVA Supplementary Material}
 \label{sec:a1-app-anova}
 
 Supporting cell counts, candidate-model evidence, and sensitivity checks for the
@@ -207,7 +237,7 @@ $\log(\texttt{salary\_in\_usd}) \sim$
 $+$ \texttt{job\_category} $+$ \texttt{work\_year}.
 Full narrative and residual plots are in \href{../src/anova.Rmd}{\texttt{src/anova.Rmd}}.
 
-\subsection{Candidate Model B: Experience $\times$ Job Category}
+\subsubsection{Candidate Model B: Experience $\times$ Job Category}
 
 \begin{table}[H]
   \centering
@@ -235,7 +265,7 @@ Two cells are empty (EN $\times$ Management/Lead; EX $\times$ ML/AI Engineer), s
 tests are unavailable. Type~II tests give an interaction $p = 0.595$; Model~B is not
 adopted as the main specification.
 
-\subsection{Main Model A: Experience $\times$ Company Size}
+\subsubsection{Main Model A: Experience $\times$ Company Size}
 
 \begin{table}[H]
   \centering
@@ -277,7 +307,7 @@ adopted as the main specification.
   \label{tab:a1-app-model-a-anova}
 \end{table}
 
-\subsection{Diagnostics and Sensitivity}
+\subsubsection{Diagnostics and Sensitivity}
 
 \begin{table}[H]
   \centering
@@ -327,16 +357,16 @@ Residual Q--Q/histogram plots and the outlier-removed Type~III refit are in
 experience $\times$ company-size interaction remain significant after removing the ten
 upper IQR outliers; the nonparametric tests agree with the ANOVA main-effect conclusions.
 
-\section{Regression Supplementary Material}
+\subsection{Regression Supplementary Material}
 \label{sec:a1-app-regression}
 
 \textit{Insert full continuous-regression coefficient tables, residual diagnostics,
 regularization paths, and cross-validation tuning results (ridge/LASSO $\lambda$) that are
-too detailed for the main chapter. Target length: 1--2 pages.}
+too detailed for the main section. Target length: 1--2 pages.}
 
-\section{Logistic Supplementary Material}
+\subsection{Logistic Supplementary Material}
 \label{sec:a1-app-logistic}
 
 \textit{Insert the full logistic coefficient and odds-ratio table, confusion matrix,
 classification threshold, and any additional ROC or calibration details omitted from the
-main chapter. Target length: about 1 page.}
+main section. Target length: about 1 page.}

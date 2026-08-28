@@ -415,6 +415,9 @@ company_location_plot <- ggplot(
 company_location_top5 <- company_location_summary %>%
   slice_max(observations, n = 5, with_ties = FALSE) %>%
   mutate(
+    country_name = recode(
+      country_name, "United States" = "US", "United Kingdom" = "UK"
+    ),
     percentage = observations / nrow(df),
     label = sprintf("%d (%.1f%%)", observations, percentage * 100)
   )
@@ -513,6 +516,9 @@ employee_residence_plot <- ggplot(
 employee_residence_top5 <- employee_residence_summary %>%
   slice_max(observations, n = 5, with_ties = FALSE) %>%
   mutate(
+    country_name = recode(
+      country_name, "United States" = "US", "United Kingdom" = "UK"
+    ),
     percentage = observations / nrow(df),
     label = sprintf("%d (%.1f%%)", observations, percentage * 100)
   )
@@ -561,7 +567,7 @@ univariate_hbar(
   "job_category",
   "observations",
   "Distribution of Job Category"
-)
+) + scale_x_continuous(expand = expansion(mult = c(0, 0.38)))
 ```
 
 **Finding.** Data Scientist (30.6%) and Data Engineer (26.5%) are the largest categories, mainly driven by their namesake job titles.
@@ -896,6 +902,9 @@ major_location_levels <- company_location_counts %>%
     )
   ) %>%
   pull(country_name)
+major_location_levels <- recode(
+  major_location_levels, "United States" = "US", "United Kingdom" = "UK"
+)
 
 company_location_salary <- multivariate_df %>%
   left_join(company_location_counts, by = "company_location") %>%
@@ -908,6 +917,9 @@ company_location_salary <- multivariate_df %>%
         origin = "iso2c",
         destination = "country.name"
       )
+    ),
+    company_location_group = recode(
+      company_location_group, "United States" = "US", "United Kingdom" = "UK"
     ),
     company_location_group = factor(
       company_location_group,
@@ -943,6 +955,9 @@ major_residence_levels <- employee_residence_counts %>%
     )
   ) %>%
   pull(country_name)
+major_residence_levels <- recode(
+  major_residence_levels, "United States" = "US", "United Kingdom" = "UK"
+)
 
 employee_residence_salary <- multivariate_df %>%
   left_join(employee_residence_counts, by = "employee_residence") %>%
@@ -955,6 +970,9 @@ employee_residence_salary <- multivariate_df %>%
         origin = "iso2c",
         destination = "country.name"
       )
+    ),
+    employee_residence_group = recode(
+      employee_residence_group, "United States" = "US", "United Kingdom" = "UK"
     ),
     employee_residence_group = factor(
       employee_residence_group,
