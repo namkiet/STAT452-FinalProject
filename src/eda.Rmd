@@ -23,7 +23,7 @@ df <- read.csv("../dataset/salaries_clean.csv")
 
 # Overview
 
-This supporting analysis summarizes the retained cleaned dataset of 607 data-science salary records from 2020 through 2022. It provides the calculations and visuals used by the main report.
+This supporting analysis summarizes 565 cleaned data-science salary records from 2020 through 2022. It provides the calculations and visuals used by the main report.
 
 The univariate section describes each variable, while the multivariate section compares salary across the main role, work, company, and location factors. Findings are descriptive, and some groups contain few observations.
 
@@ -297,7 +297,7 @@ univariate_hbar(
 )
 ```
 
-**Finding.** Most records are from 2022 (52.4%) and 2021 (35.7%); only 11.9% are from 2020.
+**Finding.** Most records are from 2022 (49.2%) and 2021 (38.1%); only 12.7% are from 2020.
 
 ## Remote Ratio
 
@@ -329,7 +329,7 @@ univariate_hbar(
 )
 ```
 
-**Finding.** Fully remote roles form the largest group (62.8%), followed by on-site (20.9%) and hybrid roles (16.3%). Hybrid roles are the smallest group, with 99 observations.
+**Finding.** Fully remote roles form the largest group (61.2%), followed by on-site (21.4%) and hybrid roles (17.3%). Hybrid roles are the smallest group, with 98 observations.
 
 \newpage
 
@@ -354,7 +354,7 @@ univariate_hbar(
 )
 ```
 
-**Finding.** Medium companies form the largest group (53.7%), followed by large (32.6%) and small companies (13.7%).
+**Finding.** Medium companies form the largest group (51.3%), followed by large (34.2%) and small companies (14.5%).
 
 ## Company Location
 
@@ -454,7 +454,7 @@ company_location_plot
 company_location_top5_plot
 ```
 
-**Finding.** Company locations are concentrated in the United States (58.5%), followed by the United Kingdom (7.7%) and Canada (4.9%). Several other locations have 15 or fewer observations, including France and Spain.
+**Finding.** Company locations are concentrated in the United States (56.3%), followed by the United Kingdom (8.1%) and Canada (5.0%). Several other locations have 15 or fewer observations, including France and Spain.
 
 ## Employee Residence
 
@@ -555,7 +555,7 @@ employee_residence_plot
 employee_residence_top5_plot
 ```
 
-**Finding.** Employee residence is similarly concentrated in the United States (54.7%), followed by the United Kingdom (7.2%) and India (4.9%).
+**Finding.** Employee residence is similarly concentrated in the United States (52.2%), followed by the United Kingdom (7.6%) and India (5.3%).
 
 ## Job Category
 
@@ -572,7 +572,7 @@ univariate_hbar(
 ) + scale_x_continuous(expand = expansion(mult = c(0, 0.38)))
 ```
 
-**Finding.** Data Scientist (30.6%) and Data Engineer (26.7%) are the largest categories, mainly driven by their namesake job titles.
+**Finding.** Data Scientist (30.6%) and Data Engineer (26.5%) are the largest categories, mainly driven by their namesake job titles.
 
 \newpage
 
@@ -605,7 +605,7 @@ univariate_hbar(
 )
 ```
 
-**Finding.** Senior (46.1%) and mid-level roles (35.1%) are the largest groups, while executive roles account for 4.3% of the data (26 observations).
+**Finding.** Senior (43.0%) and mid-level roles (36.8%) are the largest groups, while executive roles account for 4.6% of the data (26 observations).
 
 ## Employment Type
 
@@ -636,7 +636,7 @@ univariate_hbar(
 )
 ```
 
-**Finding.** Full-time employment accounts for 96.9% of records. The remaining groups contain 5 contract, 4 freelance, and 10 part-time observations.
+**Finding.** Full-time employment accounts for 96.6% of records. The remaining groups contain 5 contract, 4 freelance, and 10 part-time observations.
 
 \newpage
 
@@ -751,7 +751,7 @@ ggplot(association_heatmap, aes(x = Variable1, y = Variable2, fill = Association
   )
 ```
 
-**Finding.** Employee residence and company location have the strongest association (Cramér's V = 0.86). The other pairwise Cramér's V values range from 0.03 to 0.42.
+**Finding.** Employee residence and company location have the strongest association (Cramér's V = 0.86). Most other pairwise Cramér's V values range from 0.01 to 0.41.
 
 \newpage
 
@@ -788,7 +788,7 @@ cat(
 )
 ```
 
-**Finding.** Employee residence differs from company location in 51 of 607 observations (8.4%), representing 44 distinct residence--location country pairs. The remaining 556 observations (91.6%) have matching countries, consistent with the strong association in Figure 11.
+**Finding.** Employee residence differs from company location in 51 of 565 observations (9.0%), representing 44 distinct residence--location country pairs. The remaining 514 observations (91.0%) have matching countries, consistent with the strong association in Figure 11.
 
 \newpage
 
@@ -845,7 +845,7 @@ salary_boxplot <- function(data, variable, title, x_label, angle = 0) {
 salary_boxplot(multivariate_df, "work_year", "Salary Distribution by Work Year", "Work year")
 ```
 
-**Finding.** Mean salary rises from about $95.8K in 2020 and $99.9K in 2021 to $124.5K in 2022. The boxplots still overlap substantially, so year alone does not separate salary levels cleanly.
+**Finding.** Mean salary rises from about $95.8K in 2020 and $99.4K in 2021 to $123.1K in 2022. The boxplots still overlap substantially, so year alone does not separate salary levels cleanly.
 
 ## Experience Level
 
@@ -861,7 +861,7 @@ salary_boxplot(multivariate_df, "experience_label", "Salary Distribution by Expe
 salary_boxplot(multivariate_df, "job_category", "Salary Distribution by Job Category", "Job category", 20)
 ```
 
-**Finding.** Management/Lead has the highest mean salary ($148.7K), while Data Analyst has the lowest ($95.5K). The overlapping boxplots show considerable salary variation within every category.
+**Finding.** Management/Lead has the highest mean salary ($148.7K), while Data Analyst has the lowest ($93.8K). The overlapping boxplots show considerable salary variation within every category.
 
 ## Company Size
 
@@ -869,7 +869,7 @@ salary_boxplot(multivariate_df, "job_category", "Salary Distribution by Job Cate
 salary_boxplot(multivariate_df, "company_size_label", "Salary Distribution by Company Size", "Company size")
 ```
 
-**Finding.** Large and medium companies have similar mean salaries ($119.2K and $116.9K), both above the $77.6K mean for small companies. Their boxplots overlap, especially at middle salary levels.
+**Finding.** Large and medium companies have similar mean salaries ($118.2K and $114.8K), both above the $77.9K mean for small companies. Their boxplots overlap, especially at middle salary levels.
 
 ## Remote Ratio
 
@@ -877,7 +877,7 @@ salary_boxplot(multivariate_df, "company_size_label", "Salary Distribution by Co
 salary_boxplot(multivariate_df, "remote_label", "Salary Distribution by Remote Ratio", "Remote ratio")
 ```
 
-**Finding.** Fully remote roles have the highest mean salary ($122.5K), compared with $106.4K for on-site and $80.8K for hybrid roles. The boxplot overlap suggests these differences may partly reflect other factors such as role and experience.
+**Finding.** Fully remote roles have the highest mean salary ($120.8K), compared with $105.8K for on-site and $80.7K for hybrid roles. The boxplot overlap suggests these differences may partly reflect other factors such as role and experience.
 
 ## Employment Type
 
@@ -938,7 +938,7 @@ salary_boxplot(
 )
 ```
 
-**Finding.** The United States has the highest mean salary among the retained locations ($144.1K), while India has the lowest ($28.6K). `Others` combines 123 observations from locations with at most 20 records and has a mean salary of $58.7K.
+**Finding.** The United States has the highest mean salary among the retained locations ($144.3K), while India has the lowest ($28.6K). `Others` combines 122 observations from locations with at most 20 records and has a mean salary of $58.7K.
 
 ## Employee Residence
 
@@ -991,7 +991,7 @@ salary_boxplot(
 )
 ```
 
-**Finding.** Among residences with more than 20 observations, the United States has the highest mean salary ($149.2K) and India the lowest ($37.3K). `Others` combines 147 observations from residences with at most 20 records and has a mean salary of $61.1K.
+**Finding.** Among residences with more than 20 observations, the United States has the highest mean salary ($150.1K) and India the lowest ($37.3K). `Others` combines 146 observations from residences with at most 20 records and has a mean salary of $61.1K.
 
 The plots provide descriptive marginal comparisons only. Differences in location, role composition, or experience may explain apparent gaps, and interactions are intentionally left for later modeling.
 

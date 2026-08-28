@@ -7,9 +7,8 @@
 
 The raw data contain 607 observations and 12 variables. No missing values were found, and
 all categorical codes, remote-work ratios, and salary values passed the validity checks.
-After removing the exported row index, 42 repeated rows were identified. Because the data do not
-contain person or record identifiers, they are retained in the primary cleaned dataset; a
-deduplicated version is also provided for model-specific use.
+After removing the exported row index, 42 exact duplicate records were identified and removed,
+leaving 565 distinct observations.
 
 \begin{table}[H]
   \centering
@@ -30,7 +29,7 @@ deduplicated version is also provided for model-specific use.
     \hline
     Non-positive salary values & 0 \\
     \hline
-    Repeated rows after index removal & 42 \\
+    Exact duplicate records & 42 \\
     \hline
   \end{tabular}
   \caption{Summary of data-quality checks before analysis}
@@ -40,7 +39,7 @@ deduplicated version is also provided for model-specific use.
 \subsubsection{Outlier Review}
 
 Potential salary outliers were identified using the 1.5-IQR rule. The upper fence is
-\$280,911, and 10 observations exceed this threshold; no observation falls below the lower
+\$283,864.50, and 10 observations exceed this threshold; no observation falls below the lower
 fence. The flagged salaries range from \$324,000 to \$600,000.
 
 \begin{table}[H]

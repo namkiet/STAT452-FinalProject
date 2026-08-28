@@ -69,22 +69,18 @@ All six checks return zero invalid records. No further treatment is needed.
 
 ## Duplicate Records
 
-Remove the exported index `X` and count exact matches across the remaining fields. Because the data contain no person or record identifier, identical profiles cannot be confirmed as duplicate observations of the same individual. The primary cleaned dataset therefore retains all records. A deduplicated alternative is created for models that need a sensitivity analysis or protection against identical profiles appearing across data splits.
+Remove the exported index `X`, count exact matches across the remaining fields, and keep one copy per profile.
 
 ```{r dup}
 df <- subset(df, select = -X)
-duplicate_count <- sum(duplicated(df))
-duplicate_count
+sum(duplicated(df))
 
-df_deduplicated <- unique(df)
-rbind(
-  Retained = dim(df),
-  Deduplicated = dim(df_deduplicated)
-)
+df <- unique(df)
+dim(df)
 ```
 
-- **Result:** There are 42 repeated rows across 29 exact-profile groups; the primary dataset retains all 607 records, while the alternative dataset contains 565 unique profiles.
-- **Decision:** Preprocessing does not automatically remove the repeated rows because they may represent different people. Each later model must justify which version it uses and, where relevant, keep identical profiles within the same training or test partition.
+- **Result:** 42 exact matches are removed, leaving 565 records.
+- **Finding:** Without person IDs, matches may represent different people; they are treated as repeated records to avoid overweighting identical profiles.
 
 ## Dropped Columns
 
@@ -92,10 +88,6 @@ Remove `salary` and `salary_currency` because local-currency salaries are not co
 
 ```{r drop}
 df <- subset(df, select = -c(salary, salary_currency))
-df_deduplicated <- subset(
-  df_deduplicated,
-  select = -c(salary, salary_currency)
-)
 ```
 
 # Potential Outliers
@@ -114,9 +106,9 @@ nrow(outliers)
 sort(outliers$salary_in_usd)
 ```
 
-- **Result:** 10 of 607 records (1.6%) exceed the upper IQR fence of \$280,911; none fall below the lower fence. Their salaries range from \$324,000 to \$600,000.
-- **Observed profiles:** All 10 flagged records have employers located in the United States; seven are from large companies. Experience levels are four executive, three senior, and three mid-level records.
-- **Decision:** The values are positive and not confirmed data errors, so all 10 remain in both the retained and deduplicated cleaned datasets.
+- **Result:** 10 of 565 records (1.8%) exceed the upper IQR fence of \$283,864.50; none fall below the lower fence. Their salaries range from \$324,000 to \$600,000.
+- **Observed profiles:** All 10 employers are located in the United States; seven are large companies. Experience levels are four executive, three senior, and three mid-level records.
+- **Decision:** The values are positive and not confirmed data errors, so all 10 remain in the primary and top-tier datasets.
 - **Later treatment:** Model transformed salary, inspect influential observations, and report sensitivity results with and without the flagged cases.
 
 # Job-Title Grouping
@@ -142,7 +134,6 @@ add_job_category <- function(data) {
 }
 
 df <- add_job_category(df)
-df_deduplicated <- add_job_category(df_deduplicated)
 ```
 
 ```{r category-code, ref.label='category-data', eval=FALSE}
@@ -192,38 +183,29 @@ Encoding and scaling are not applied to the cleaned dataset because each statist
 
 # Output Dataset
 
-Inspect the final dimensions, then save both cleaned datasets without row indices. The retained version is the default data product; the deduplicated version is an explicit modeling alternative.
+Inspect the final dimensions, then save the cleaned dataset without a row index.
 
 ```{r inspect-clean}
-rbind(
-  Retained = dim(df),
-  Deduplicated = dim(df_deduplicated)
-)
+dim(df)
 write.csv(df, "../dataset/salaries_clean.csv", row.names = FALSE)
-write.csv(
-  df_deduplicated,
-  "../dataset/salaries_clean_deduplicated.csv",
-  row.names = FALSE
-)
 ```
 
-The primary file `dataset/salaries_clean.csv` contains 607 records and 10 columns. The alternative file `dataset/salaries_clean_deduplicated.csv` contains 565 records and the same 10 columns.
+The saved analytical dataset contains 565 records and 10 columns at `dataset/salaries_clean.csv`.
 
 # Summary
 
 - **Completed:**
   - Loaded and inspected the raw data.
   - Checked missing values and invalid codes.
-  - Removed the exported index and identified 42 repeated rows without automatically deleting them.
+  - Removed the exported index and 42 exact matches.
   - Excluded the two salary-leakage columns.
   - Reviewed potential salary outliers and grouped job titles.
-  - Saved retained and deduplicated versions of the cleaned analytical dataset.
+  - Saved the cleaned analytical dataset.
 - **Key findings:**
   - No missing or invalid values were found.
-  - Ten salaries (1.6%) exceed the upper IQR fence and are retained because they are not confirmed errors.
-  - The retained data contain 607 records and the deduplicated alternative contains 565; both have 10 variables and five populated job categories.
+  - Ten salaries (1.8%) exceed the upper IQR fence and are retained because they are not confirmed errors.
+  - The final data contain 565 records, 10 variables, and five populated job categories.
 - **Next steps:**
-  - Let each model justify whether it uses the retained or deduplicated data, and report sensitivity to that choice where appropriate.
   - Use factors directly for ANOVA, analyze transformed salary, check model assumptions, and report the existing outlier sensitivity analysis.
   - Split predictive data before learning country groups, dummy columns, reference levels, centers, or scales.
   - Compare continuous regression models on the same test set using RMSE, MAE, and $R^2$.
