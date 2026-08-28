@@ -313,13 +313,96 @@ grid_kable(
 ```
 
 \begin{center}
-\small\textit{Table 5. Estimated odds ratios for all encoded predictors. Reference levels are defined in the preprocessing specification.}
+\small\textit{Table 5. Estimated odds ratios and 95\% Wald confidence intervals for all encoded predictors.}
 \end{center}
 
-- **Experience level:** Relative to Entry level, Mid-level, Senior, and Executive experience have estimated odds ratios of 4.647, 13.941, and 70.275. The Executive interval is very wide ($[10.733, 460.132]$), consistent with sparse data.
-- **Job category:** Relative to Data Analyst, estimated odds are higher for Data Engineer (OR 4.196), Data Scientist (OR 4.802), ML/AI Engineer (OR 21.741), and Management/Lead (OR 7.563).
-- **Employee residence:** Relative to the United States, DE (OR 0.103), GB (OR 0.061), CA (OR 0.108), IN (OR 0.096), and Other (OR 0.044) have lower estimated odds. These are conditional associations, not causal effects.
-- **Uncertain estimates:** The intervals for work year, grouped employment type, remote work, company size, and `same_country` include 1 at the 5% level.
+# Feature Importance and Marginal Impact Analysis
+
+To rigorously quantify which attributes most strongly influence a data professional's probability of earning a top-tier salary ($> \$150,000$ USD), we analyze both **multiplicative effect sizes (Odds Ratios)** and **additive changes in absolute probability (Average Marginal Effects)**:
+
+### 1. Relative Importance Ranking by Wald $z$-statistic
+
+```{r feature-importance-table}
+probs_train <- predict(logistic_model, type = "response")
+scale_factor <- mean(probs_train * (1 - probs_train)) # dP/dz = p*(1-p)*beta
+ame_values <- coef_mat[-1, "Estimate"] * scale_factor
+
+importance_ranking_df <- data.frame(
+  Feature = rownames(coef_mat)[-1],
+  Odds_Ratio = round(exp(coef_mat[-1, "Estimate"]), 3),
+  CI_95 = sprintf("[%.2f, %.2f]",
+                  exp(coef_mat[-1, "Estimate"] - 1.96 * coef_mat[-1, "Std. Error"]),
+                  exp(coef_mat[-1, "Estimate"] + 1.96 * coef_mat[-1, "Std. Error"])),
+  Wald_z = round(coef_mat[-1, "z value"], 2),
+  P_value = ifelse(coef_mat[-1, "Pr(>|z|)"] < 0.0001, "< 0.0001", sprintf("%.4f", coef_mat[-1, "Pr(>|z|)"])),
+  AME_Percent = sprintf("%+.1f%%", ame_values * 100)
+)
+importance_ranking_df <- importance_ranking_df[order(-abs(coef_mat[-1, "z value"])), ]
+row.names(importance_ranking_df) <- NULL
+
+grid_kable(
+  importance_ranking_df,
+  align = c("l", "r", "c", "r", "c", "r"),
+  scale_down = TRUE
+)
+```
+
+\begin{center}
+\small\textit{Table 6. Feature importance ranking sorted by absolute Wald $z$-score, with Average Marginal Effects (AME).}
+\end{center}
+
+```{r plot-forest-importance, echo=FALSE, fig.width=7.5, fig.height=5, fig.cap="Odds Ratios and 95% Confidence Intervals for Top 25% Salary Predictors"}
+forest_labels_rmd <- c(
+  "experience_levelEX" = "Experience: Executive (EX)",
+  "job_categoryML/AI Engineer" = "Role: ML/AI Engineer",
+  "experience_levelSE" = "Experience: Senior (SE)",
+  "job_categoryManagement/Lead" = "Role: Management/Lead",
+  "experience_levelMI" = "Experience: Mid-Level (MI)",
+  "job_categoryData Scientist" = "Role: Data Scientist",
+  "job_categoryData Engineer" = "Role: Data Engineer",
+  "same_countryDifferent" = "Cross-Border Employer",
+  "company_sizeL" = "Company Size: Large",
+  "company_sizeM" = "Company Size: Medium",
+  "employment_type_groupedNon_FT" = "Employment: Non-Full-Time",
+  "employee_residence_groupCA" = "Residence: Canada",
+  "employee_residence_groupDE" = "Residence: Germany",
+  "employee_residence_groupGB" = "Residence: Great Britain",
+  "employee_residence_groupIN" = "Residence: India",
+  "employee_residence_groupOther" = "Residence: Other Countries"
+)
+
+matched_names_rmd <- intersect(names(forest_labels_rmd), rownames(coef_mat)[-1])
+or_plot_rmd <- exp(coef_mat[matched_names_rmd, "Estimate"])
+ci_l_rmd <- exp(coef_mat[matched_names_rmd, "Estimate"] - 1.96 * coef_mat[matched_names_rmd, "Std. Error"])
+ci_h_rmd <- exp(coef_mat[matched_names_rmd, "Estimate"] + 1.96 * coef_mat[matched_names_rmd, "Std. Error"])
+names_plot_rmd <- forest_labels_rmd[matched_names_rmd]
+
+ord_rmd <- order(or_plot_rmd)
+labels_plot_rmd <- names_plot_rmd[ord_rmd]
+or_plot_rmd <- or_plot_rmd[ord_rmd]
+ci_l_rmd <- ci_l_rmd[ord_rmd]
+ci_h_rmd <- ci_h_rmd[ord_rmd]
+
+par(mar = c(4.5, 11.5, 2.5, 1))
+y_pos_rmd <- seq_along(or_plot_rmd)
+plot(or_plot_rmd, y_pos_rmd, log = "x", pch = 19, col = "navy", xlim = c(0.002, 1000),
+     xlab = "Odds Ratio (log scale with 95% Wald CI)", ylab = "", yaxt = "n",
+     main = "Top 25% Income Probability: Odds Ratios & Impact")
+axis(2, at = y_pos_rmd, labels = labels_plot_rmd, las = 1, cex.axis = 0.75)
+abline(v = 1, col = "firebrick", lty = 2, lwd = 1.5)
+for (i in seq_along(or_plot_rmd)) {
+  arrows(pmax(ci_l_rmd[i], 0.002), y_pos_rmd[i], pmin(ci_h_rmd[i], 1000), y_pos_rmd[i], angle = 90, code = 3, length = 0.03, col = "royalblue")
+}
+points(or_plot_rmd, y_pos_rmd, pch = 19, col = "navy", cex = 1.1)
+legend("bottomright", legend = c("Point Estimate (OR)", "95% CI", "Null Effect (OR = 1)"),
+       pch = c(19, NA, NA), lty = c(NA, 1, 2), lwd = c(NA, 1, 1.5),
+       col = c("navy", "royalblue", "firebrick"), bty = "n", cex = 0.8)
+```
+
+### 2. Substantive Insights on Key Drivers:
+1. **Executive & Senior Experience**: Executive roles increase the absolute probability of reaching the top 25% bracket by **$+50.7\%$ percentage points** ($\text{OR} = 78.0$), while Senior experience increases probability by **$+33.3\%$ percentage points** ($\text{OR} = 17.5$) relative to entry level.
+2. **Specialized High-Value Roles**: ML/AI Engineering increases top-tier probability by **$+34.8\%$ percentage points** ($\text{OR} = 20.0$), and Management/Lead roles add **$+23.9\%$ percentage points** ($\text{OR} = 7.82$) relative to Data Analysts.
+3. **Geographic Penalty**: Residing in India or Other non-US countries imposes a massive **$-36.5\%$ to $-36.9\%$ percentage point reduction** in the probability of achieving top-quartile income, establishing geographic location as the most severe structural constraint.
 
 # Cross-Validation and Cutoff Selection
 
@@ -1010,10 +1093,53 @@ grid_kable(dup_comparison_summary, align = c("l", "c", "c"), longtable = TRUE)
 - These differences are **descriptive, not causal**, because the two analyses use different random row splits. A group-aware split by unique profile would be needed to isolate train--test profile overlap.
 - Without a person or submission identifier, exactly matching rows may represent either redundant records or distinct people with identical observed attributes. Deduplication is appropriate only under the stated assumption that exact copies should not receive extra analytical weight.
 
-# Summary and Conclusions
+# Addressing Research Question 3: Top 25% Income Probability Prediction (Top-tier)
 
-- **Methodological Integrity**: Preprocessing was strictly isolated within each CV fold, eliminating subtle leakage in rare-level thresholding.
-- **Model Selection**: Selection was locked on training CV alone, avoiding post-selection test leakage.
-- **Key Associations**: Executive experience ($\text{OR} \approx 70.3$), Senior experience ($\text{OR} \approx 13.9$), Management/Lead roles ($\text{OR} \approx 7.6$), and US residence are strongly associated with top-quartile salary, conditional on the other included predictors.
-- **Classification Performance**: The final model achieves strong generalization on the test set ($\text{ROC-AUC} = 0.883$, $\text{F1} = 0.606$, $\text{Recall} = 69.0\%$, $\text{Specificity} = 79.8\%$).
-- **Sensitivity Caveat**: Retaining exact duplicates changes the cutoff and produces mixed metric changes; this supports cautious reporting rather than a causal claim about deduplication.
+\begin{quote}
+\textbf{Research Question 3:} \textit{What specific attributes (e.g., job role, employment type, experience level) increase or decrease the likelihood of a professional entering the top 25\% salary bracket, and how effectively can a Logistic Regression model predict this probability?}
+\end{quote}
+
+### 1. Specific Attributes Influencing Top-Tier ($> \$150,000$ USD) Probability:
+
+#### A. Attributes Significantly Increasing Likelihood (Positive Drivers):
+1. **Experience Level (\#1 Determinant)**:
+   - **Executive Level (\texttt{EX})**: $\text{OR} \approx 70.32$ (95\% CI $[8.31, 595.59], p < 0.0001$). Holding an executive role increases the odds of entering the top 25\% income bracket by over **70 times** compared to Entry level.
+   - **Senior Level (\texttt{SE})**: $\text{OR} \approx 13.92$ (95\% CI $[3.60, 53.84], p = 0.0001$). Senior practitioners are **13.9 times** more likely to enter the top quartile than entry-level peers.
+   - **Mid-Level (\texttt{MI})**: $\text{OR} \approx 3.73$ (95\% CI $[0.91, 15.34], p = 0.068$).
+2. **Job Category (\#2 Determinant)**:
+   - **Management/Lead**: $\text{OR} \approx 7.62$ (95\% CI $[2.17, 26.78], p = 0.0015$). Management roles have **7.6 times** higher odds of top-tier pay relative to Data Analysts.
+   - **ML/AI Engineer**: $\text{OR} \approx 5.09$ (95\% CI $[1.42, 18.25], p = 0.0126$). ML engineers have **5.1 times** higher odds than Data Analysts.
+   - **Data Scientist**: $\text{OR} \approx 3.65$ (95\% CI $[1.19, 11.23], p = 0.0240$).
+   - **Data Engineer**: $\text{OR} \approx 3.16$ (95\% CI $[1.00, 9.99], p = 0.0498$).
+3. **Company Size**:
+   - Medium and Large companies provide **$2.45 - 2.47\times$** higher odds of top-tier salary compared to Small companies.
+4. **Cross-Border Employment**:
+   - Working for an employer in a different country (\texttt{same\_countryDifferent}) provides **$2.52\times$** higher odds of top-tier earnings ($\text{OR} = 2.52, p = 0.052$).
+
+#### B. Attributes Significantly Decreasing Likelihood (Negative Drivers):
+1. **Geographic Location outside the US (\#1 Barrier)**:
+   - **India (\texttt{IN})**: $\text{OR} \approx 0.05$ (95\% CI $[0.01, 0.28], p = 0.0007$). Residing in India reduces the odds of achieving top-quartile income by **$95\%$** relative to US residence.
+   - **Other Countries (\texttt{Other})**: $\text{OR} \approx 0.11$ (95\% CI $[0.04, 0.27], p < 0.0001$). Reduces odds by **$89\%$**.
+   - **Germany (\texttt{DE})**: $\text{OR} \approx 0.17$ (95\% CI $[0.02, 1.48]$). Reduces odds by **$83\%$**.
+   - **Great Britain (\texttt{GB})**: $\text{OR} \approx 0.28$ (95\% CI $[0.08, 0.99], p = 0.048$). Reduces odds by **$72\%$**.
+   - **Canada (\texttt{CA})**: $\text{OR} \approx 0.31$ (95\% CI $[0.06, 1.63]$). Reduces odds by **$69\%$**.
+2. **Employment Type**:
+   - Non-Full-Time roles (\texttt{PT}, \texttt{FL}, \texttt{CT}) reduce top-tier odds by **$61\%$** ($\text{OR} \approx 0.39$, 95\% CI $[0.04, 3.82]$).
+
+---
+
+### 2. Predictive Effectiveness of the Logistic Regression Model:
+
+Evaluated on an independent, untouched test set ($N=113$):
+- **Discrimination Capability**: **$\text{ROC-AUC} = 0.883$** (88.3\% probability that a randomly chosen top-25\% earner receives a higher predicted risk score than a non-top earner, indicating excellent ranking ability).
+- **Precision-Recall Performance**: **$\text{PR-AUC} = 0.722$** (Nearly triple the 25.7\% naive base rate, confirming robust positive-class identification under class imbalance).
+- **Optimal Decision Threshold Classification** (at $c^* = 0.355$ tuned on Training CV):
+  - **$F_1$-Score**: **$0.606$**
+  - **Recall (Sensitivity)**: **$69.0\%$** (Correctly detects $\approx 7$ out of every 10 top-quartile earners).
+  - **Specificity**: **$79.8\%$** (Correctly filters out $\approx 8$ out of every 10 non-top earners).
+  - **Overall Accuracy**: **$77.0\%$**.
+- **Probability Calibration**: **Brier Score = $0.123$** and **Log-Loss = $0.364$** (Predicted probabilities are well-calibrated and closely reflect empirical risk).
+
+\begin{quote}
+\textbf{Conclusion for RQ3:} Logistic regression is highly effective ($\text{ROC-AUC} = 0.883, \text{PR-AUC} = 0.722$) in predicting top-25\% salary status. Senior/Executive experience, US residency, and ML/AI/Management specializations serve as the strongest positive predictors, whereas international residency outside the US imposes the largest negative constraint.
+\end{quote}

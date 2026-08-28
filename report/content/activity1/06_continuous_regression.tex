@@ -146,6 +146,38 @@ Table~\ref{tab:a1-final-model-params} presents the parameter estimates, standard
   \label{tab:a1-final-model-params}
 \end{table}
 
+\subsection{Feature Importance and Impact Analysis}
+To evaluate the relative explanatory power of the factors, we compute the Type II Analysis of Variance table and standardized coefficients ($\beta^*$).
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Categorical Factor} & \textbf{Sum of Squares} & \textbf{Df} & \textbf{$F$ value} & \textbf{$p$-value} \\
+    \midrule
+    \texttt{employee\_residence\_group} & 122,840.4 & 5 & 63.71 & $< 0.0001$ \\
+    \texttt{experience\_level}          & 35,527.1  & 3 & 30.71 & $< 0.0001$ \\
+    \texttt{job\_category}              & 16,851.0  & 4 & 10.92 & $< 0.0001$ \\
+    \texttt{same\_country}              & 2,408.3   & 1 & 6.25  & $0.0128$ \\
+    \texttt{company\_size}              & 4,756.4   & 2 & 6.17  & $0.0023$ \\
+    \midrule
+    Residuals                           & 168,142.0 & 436 & -- & -- \\
+    \bottomrule
+  \end{tabular}
+  \caption{Type II ANOVA Omnibus Tests for Factor Importance in Continuous Regression}
+  \label{tab:a1-anova-type2}
+\end{table}
+
+As shown in Table~\ref{tab:a1-anova-type2}, worker location ($F=63.71$) and experience level ($F=30.71$) explain the largest proportions of total sum of squares. Figure~\ref{fig:a1-continuous-importance} displays the standardized effect size $\beta^* = \hat{\beta}(s_x / s_y)$ ranking across all individual dummy predictors.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figures/activity1/continuous_feature_importance.pdf}
+  \caption{Standardized Feature Importance Ranking in Final Continuous Salary Regression Model}
+  \label{fig:a1-continuous-importance}
+\end{figure}
+
 \subsection{Independent Test-Set Performance}
 The locked Parsimonious Model was evaluated once on the untouched test set ($N=113$). Table~\ref{tab:a1-regression-comparison} summarizes test performance alongside candidate references.
 

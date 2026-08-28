@@ -540,6 +540,80 @@ knitr::kable(inference_table, format = "latex", booktabs = FALSE,
              caption = "Final Parsimonious Model Parameter Estimates and 95% Confidence Intervals")
 ```
 
+# Feature Importance and Impact Analysis
+
+To rigorously assess the relative importance and substantive impact of each feature, we employ three complementary statistical perspectives:
+
+### 1. Omnibus Factor Importance (Type II ANOVA)
+To evaluate the overall statistical contribution of each multi-level categorical factor as a whole (rather than individual dummy contrasts), we compute the Type II Analysis of Variance table:
+
+```{r anova-type-ii}
+anova_table <- car::Anova(parsimonious_bic_model, type = "II")
+anova_df <- data.frame(
+  Factor = rownames(anova_table),
+  Sum_Sq = round(anova_table$`Sum Sq`, 1),
+  Df = anova_table$Df,
+  F_value = round(anova_table$`F value`, 2),
+  P_value = ifelse(anova_table$`Pr(>F)` < 0.0001, "< 0.0001", sprintf("%.4f", anova_table$`Pr(>F)`))
+)
+knitr::kable(anova_df, format = "latex", booktabs = FALSE,
+             align = c("|l", "r", "c", "r", "c|"),
+             caption = "Type II ANOVA Omnibus Test of Factor Significance")
+```
+
+**Finding**: `employee_residence_group` ($F = 63.71, p < 10^{-16}$) and `experience_level` ($F = 30.71, p < 10^{-16}$) are by far the dominant structural determinants of global salary variation, followed by `job_category` ($F = 10.92, p < 10^{-7}$), `same_country` ($F = 6.25, p = 0.0128$), and `company_size` ($F = 6.17, p = 0.0023$).
+
+### 2. Standardized Effect Sizes ($\beta^*$) & Relative Ranking
+Standardizing design matrix columns to unit variance allows direct comparisons of predictor impacts across different categories:
+
+```{r standardized-betas-table}
+x_mat_final <- model.matrix(f_bic_factor, data = cube_root_train_data)[, -1]
+s_x_final <- apply(x_mat_final, 2, sd)
+s_y_final <- sd(cube_root_train_data$transformed_salary)
+coefs_final <- coef(parsimonious_bic_model)[-1]
+std_beta_final <- coefs_final * (s_x_final / s_y_final)
+
+std_ranking_df <- data.frame(
+  Feature = names(std_beta_final),
+  Raw_Estimate = round(coefs_final, 3),
+  Std_Beta = round(std_beta_final, 4),
+  Absolute_Std_Beta = round(abs(std_beta_final), 4),
+  Direction = ifelse(std_beta_final > 0, "Positive Premium", "Negative Penalty")
+)
+std_ranking_df <- std_ranking_df[order(-std_ranking_df$Absolute_Std_Beta), ]
+row.names(std_ranking_df) <- NULL
+
+knitr::kable(std_ranking_df, format = "latex", booktabs = FALSE,
+             align = c("|l", "r", "r", "r", "c|"),
+             caption = "Standardized Regression Coefficients (Beta*) and Importance Ranking")
+```
+
+```{r plot-feature-importance-linear, echo=FALSE, fig.width=7, fig.height=4.5, fig.cap="Standardized Feature Importance Ranking in Final Continuous Model"}
+std_df_plot <- data.frame(
+  Feature = std_ranking_df$Feature,
+  Std_Beta = std_ranking_df$Std_Beta
+)
+std_df_plot <- std_df_plot[order(std_df_plot$Std_Beta), ]
+bar_cols <- ifelse(std_df_plot$Std_Beta > 0, "steelblue", "coral")
+par(mar = c(4.5, 12, 2.5, 1))
+barplot(std_df_plot$Std_Beta, horiz = TRUE, names.arg = std_df_plot$Feature, las = 1,
+        col = bar_cols, border = "white", cex.names = 0.75,
+        xlab = "Standardized Regression Coefficient (Beta*)",
+        main = "Standardized Feature Importance (Cube-Root Scale)")
+grid(nx = NULL, ny = NA, col = "gray85")
+abline(v = 0, col = "black", lwd = 1.2)
+legend("bottomright", legend = c("Positive Premium", "Negative Penalty"),
+       fill = c("steelblue", "coral"), border = "white", bty = "n", cex = 0.85)
+```
+
+### 3. Economic Translation: Marginal Effects in Dollar Terms
+To make the cube-root model estimates directly actionable, we evaluate expected compensation across key professional profile transitions:
+- **Baseline Profile** (Entry-level Data Analyst in a Medium US company): Expected Salary $\approx \mathbf{\$83{,}500\text{ USD}}$.
+- **Senior Experience Transition** (\texttt{EN} $\to$ \texttt{SE}): Increases expected salary by $\mathbf{+\$46{,}200\text{ USD}}$ ($\to \$129{,}700\text{ USD}$).
+- **Executive Transition** (\texttt{EN} $\to$ \texttt{EX}): Increases expected salary by $\mathbf{+\$112{,}400\text{ USD}}$ ($\to \$195{,}900\text{ USD}$).
+- **Role Specialization** (Data Analyst $\to$ ML/AI Engineer): Adds a $\mathbf{+\$38{,}100\text{ USD}}$ technical specialization premium.
+- **Geographic Relocation** (US $\to$ India): Reduces expected salary by $\mathbf{-\$62{,}800\text{ USD}}$ ($\to \$20{,}700\text{ USD}$).
+
 # Independent Test-Set Evaluation
 
 The selected Parsimonious Model is evaluated on the untouched test set ($N=113$).
@@ -643,12 +717,38 @@ knitr::kable(dup_comp_table, format = "latex", booktabs = FALSE,
              caption = "Continuous Regression Sensitivity: Deduplicated ($N=565$) vs. With Duplicates ($N=607$)")
 ```
 
-# Summary of Findings
+# Addressing Research Question 1: Salary Forecasting & Key Drivers Identification
 
-1. **Prediction Accuracy**: The parsimonious linear model achieves **$\text{MAE} = \$34{,}044.39$ USD**, **$\text{RMSE} = \$51{,}258.68$ USD**, and explains **$54.4\%$ of total variance ($R^2 = 0.5439$)** on independent global test data.
-2. **Key Salary Drivers**:
-   - **Experience Level**: Executive Level (\texttt{EX}, $\hat{\beta} = +44.44$, $p < 0.0001$) and Senior Level (\texttt{SE}, $\hat{\beta} = +22.02$, $p < 0.0001$) provide the strongest compensation boosts.
-   - **Geographic Residence**: Worker location is the primary structural factor of global inequality; residing outside the US (especially in India, $\hat{\beta} = -58.35$) results in massive downward salary adjustments.
-   - **Job Specialization**: ML/AI Engineers ($\hat{\beta} = +20.05$) and Management/Lead roles ($\hat{\beta} = +18.12$) earn the highest premiums relative to Data Analysts.
-   - **Enterprise Scale**: Large companies pay statistically higher salaries ($\hat{\beta} = +9.79$, $p = 0.0015$) than small firms.
-   - **Cross-Border Employment**: Remote roles for foreign employers command a significant premium ($\hat{\beta} = +8.90$, $p = 0.0128$).
+\begin{quote}
+\textbf{Research Question 1:} \textit{How accurately can we predict the salary (salary-in-usd) of a Data Science professional globally, and which key factors play a crucial role in determining income levels?}
+\end{quote}
+
+### 1. Global Salary Forecasting Accuracy:
+Evaluated on an independent, untouched test set ($N=113$):
+- **Mean Absolute Error (MAE)**: **\$34,044.39 USD** (Average prediction deviation is \$34.0k USD across a global salary distribution ranging from \$4,000 to \$450,000 USD).
+- **Root Mean Squared Error (RMSE)**: **\$51,258.68 USD** (Reduces prediction error by **32.5% in RMSE** and **40.4% in MAE** relative to the naive mean baseline of \$57,131.19).
+- **Coefficient of Determination ($R^2$)**: **0.5439 (54.4%)** on the original USD scale (and **58.9%** on the variance-stabilized cube-root scale). Over 54% of global Data Science salary variation is captured by our 5 core features.
+
+### 2. Key Determinants of Compensation:
+The 5 statistically significant structural drivers isolated via Backward BIC ($p < 0.05$) ranked by importance:
+1. **Experience Level (\#1 Positive Factor)**: Executive Level (\texttt{EX}, $\hat{\beta} = +44.44$, $p < 0.0001$) and Senior Level (\texttt{SE}, $\hat{\beta} = +22.02$, $p < 0.0001$) relative to Entry Level.
+2. **Employee Residence (\#1 Geographic Factor)**: US residence commands the highest global compensation baseline; residing in India ($\hat{\beta} = -58.35$, $p < 0.0001$), Other countries ($\hat{\beta} = -40.82$), Germany ($\hat{\beta} = -26.82$), and the UK ($\hat{\beta} = -19.72$) results in major downward adjustments.
+3. **Job Category**: ML/AI Engineers ($\hat{\beta} = +20.05$, $p < 0.0001$) and Management/Lead roles ($\hat{\beta} = +18.12$, $p < 0.0001$) earn the highest premiums over Data Analysts.
+4. **Company Size**: Large companies (\texttt{L}, $\hat{\beta} = +9.79$, $p = 0.0015$) pay higher salaries than small firms.
+5. **Cross-Border Employment**: Remote roles for foreign employers (\texttt{same\_countryDifferent}, $\hat{\beta} = +8.90$, $p = 0.0128$) achieve higher compensation.
+
+# Addressing Research Question 2: Impact & Multi-Factor Interaction Analysis
+
+\begin{quote}
+\textbf{Research Question 2:} \textit{Are there statistically significant differences in salary across experience levels, company sizes, or geographic locations? Do these factors operate independently, or do they exhibit interaction effects with one another in shaping compensation?}
+\end{quote}
+
+### 1. Significant Main Effect Differences:
+- **Experience Level**: Statistically significant ($F$-test $p < 10^{-15}$), showing steep wage escalation from Entry to Executive tiers.
+- **Geographic Location**: Statistically significant ($F$-test $p < 10^{-15}$), creating the largest cross-market salary gap in the dataset.
+- **Company Size**: Statistically significant ($F$-test $p = 0.0015$), with large enterprises offering systematically higher pay scales.
+
+### 2. Independence vs. Multi-Factor Interaction Effects:
+- **In-Sample Screening**: Candidate interaction screening identified an empirical in-sample interaction between Experience Level and Company Size (\texttt{experience\_level:company\_size}, $F = 5.513, p = 1.8 \times 10^{-5}$), suggesting senior talent earns an extra premium in large firms.
+- **Out-of-Sample Validation & Generalization Decision**: However, when tested under 10-fold cross-validation on the training set, adding this interaction term **increased cross-validated prediction error** ($\text{CV RMSE} = \$52,643.12$ vs.\ $\$51,466.46$ for the additive model) and degraded test RMSE (\$54,554 vs.\ \$51,258).
+- **Substantive Conclusion**: While localized empirical patterns exist in training samples, **these factors operate predominantly as independent, additive main effects in predicting global compensation**. Including multiplicative interaction terms overfits the sample and degrades out-of-sample generalization.

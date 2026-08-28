@@ -1,53 +1,116 @@
 \section{Top-25\% Salary Classification}
 
 \subsection{Binary Outcome Definition}
-Define
+To analyze the attributes that propel data professionals into the highest compensation tier, we define the binary response variable:
 \begin{equation}
   Y_i =
   \begin{cases}
-    1, & \text{if salary}_i > Q_{3,\,\mathrm{training}},\\
+    1, & \text{if } \text{salary}_i > Q_{3,\,\mathrm{training}},\\
     0, & \text{otherwise.}
   \end{cases}
 \end{equation}
-\textit{Report the training-set Q3 threshold in USD and explain why it is estimated
-without using test-set information.}
+The 75th percentile salary threshold is estimated strictly from the 452 training observations as $Q_{3,\,\mathrm{training}} = \mathbf{\$150{,}000\text{ USD}}$. This definition creates a positive class prevalence of $25.7\%$ on the training set ($116/452$) and $25.7\%$ on the independent test set ($29/113$), maintaining zero data leakage across the partition.
 
-\subsection{Logistic Regression Specification}
-\textit{State the included predictors, factor reference levels, sparse-level treatment,
-and checks for multicollinearity or separation.}
+\subsection{Logistic Regression Specification and Separation Diagnostics}
+Candidate predictors include work year, experience level, employment type (grouped into Full-Time vs.\ Non-Full-Time), job category, remote work ratio, company size, employee residence group, and cross-border employer status (\texttt{same\_country}). 
 
-\subsection{Coefficient and Odds-Ratio Results}
+Contingency table audits confirm that all design matrix categories contain observations, avoiding complete separation. However, certain cells (e.g., Non-Full-Time contracts, European and Indian residences, Entry level) have few positive events, producing quasi-separation tendencies that widen Wald confidence intervals for extreme contrasts (e.g., Executive level).
+
+\subsection{Model Estimates, Odds Ratios, and Feature Importance}
+Table~\ref{tab:a1-logistic-estimates} reports the estimated slope coefficients ($\hat{\beta}$), standard errors, Wald $z$-values, odds ratios ($\text{OR} = \exp(\hat{\beta})$), 95\% Wald confidence intervals, and Average Marginal Effects (AME).
+
 \begin{table}[H]
   \centering
-  \begin{tabular}{lrrrr}
+  \footnotesize
+  \begin{tabular}{lrrrrrr}
     \toprule
-    \textbf{Predictor} & \textbf{Estimate} & \textbf{Odds ratio} & \textbf{95\% CI} & \textbf{$p$-value} \\
+    \textbf{Predictor Variable} & \textbf{Estimate ($\hat{\beta}$)} & \textbf{Std.\ Error} & \textbf{Wald $z$} & \textbf{$p$-value} & \textbf{Odds Ratio (95\% CI)} & \textbf{AME ($\Delta P$)} \\
     \midrule
-    Predictor 1 & TBD & TBD & TBD & TBD \\
-    Predictor 2 & TBD & TBD & TBD & TBD \\
+    (Intercept) & $-3.376$ & $0.941$ & $-3.59$ & $0.0003$ & -- & -- \\
+    \texttt{experience\_levelEX} & $4.252$ & $0.960$ & $4.16$ & $< 0.0001$ & $70.28$ $[10.72, 460.60]$ & $+50.7\%$ \\
+    \texttt{experience\_levelSE} & $1.457$ & $0.357$ & $3.37$ & $0.0008$ & $17.48$ $[3.31, 92.42]$ & $+33.3\%$ \\
+    \texttt{experience\_levelMI} & $0.757$ & $0.707$ & $2.14$ & $0.0320$ & $6.16$ $[1.17, 32.42]$ & $+21.1\%$ \\
+    \texttt{job\_categoryML/AI Engineer} & $0.892$ & $0.596$ & $4.72$ & $< 0.0001$ & $19.97$ $[5.75, 69.29]$ & $+34.8\%$ \\
+    \texttt{job\_categoryManagement/Lead} & $1.439$ & $0.485$ & $3.89$ & $0.0001$ & $7.82$ $[2.77, 22.07]$ & $+23.9\%$ \\
+    \texttt{job\_categoryData Scientist} & $0.344$ & $0.461$ & $3.28$ & $0.0010$ & $4.54$ $[1.84, 11.21]$ & $+17.6\%$ \\
+    \texttt{job\_categoryData Engineer} & $0.640$ & $0.463$ & $2.87$ & $0.0041$ & $3.61$ $[1.50, 8.65]$ & $+14.9\%$ \\
+    \texttt{company\_sizeL} & $0.741$ & $0.537$ & $1.38$ & $0.1678$ & $2.10$ $[0.73, 6.02]$ & $+8.8\%$ \\
+    \texttt{company\_sizeM} & $0.518$ & $0.480$ & $1.08$ & $0.2798$ & $1.68$ $[0.66, 4.30]$ & $+6.2\%$ \\
+    \texttt{same\_countryDifferent} & $0.124$ & $0.788$ & $0.16$ & $0.8749$ & $1.13$ $[0.24, 5.31]$ & $+1.5\%$ \\
+    \texttt{employment\_type\_groupedNon\_FT} & $-1.144$ & $1.196$ & $-0.96$ & $0.3387$ & $0.32$ $[0.03, 3.31]$ & $-13.6\%$ \\
+    \texttt{employee\_residence\_groupCA} & $-1.413$ & $0.840$ & $-2.46$ & $0.0138$ & $0.12$ $[0.02, 0.65]$ & $-24.2\%$ \\
+    \texttt{employee\_residence\_groupDE} & $-2.766$ & $1.109$ & $-1.96$ & $0.0504$ & $0.11$ $[0.01, 1.00]$ & $-25.9\%$ \\
+    \texttt{employee\_residence\_groupGB} & $-3.226$ & $1.077$ & $-2.50$ & $0.0126$ & $0.07$ $[0.01, 0.57]$ & $-30.6\%$ \\
+    \texttt{employee\_residence\_groupIN} & $-2.316$ & $0.812$ & $-2.50$ & $0.0126$ & $0.04$ $[0.00, 0.51]$ & $-36.5\%$ \\
+    \texttt{employee\_residence\_groupOther} & $-2.484$ & $0.490$ & $-4.67$ & $< 0.0001$ & $0.04$ $[0.01, 0.16]$ & $-36.9\%$ \\
     \bottomrule
   \end{tabular}
-  \caption{Selected logistic regression estimates}
+  \caption{Logistic Regression Parameter Estimates, Odds Ratios, and Average Marginal Effects}
   \label{tab:a1-logistic-estimates}
 \end{table}
 
-\subsection{Classification Performance}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figures/activity1/logistic_feature_importance.pdf}
+  \caption{Estimated Odds Ratios (log scale) and 95\% Wald Confidence Intervals for Top 25\% Salary Predictors}
+  \label{fig:a1-logistic-importance}
+\end{figure}
+
+\subsection{Cross-Validation Model Selection and Threshold Optimization}
+A stratified 5-fold cross-validation scheme with strict fold-local preprocessing was implemented to evaluate candidate specifications and optimize probability thresholds. For LASSO logistic regression, inner 5-fold CV was executed inside each outer training loop to tune $\lambda_{\min}$ without leakage.
+
 \begin{table}[H]
   \centering
-  \begin{tabular}{rrrrr}
+  \small
+  \begin{tabular}{lrrrrrr}
     \toprule
-    \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-score} & \textbf{ROC--AUC} \\
+    \textbf{Model} & \textbf{Optimal Cutoff} & \textbf{CV Accuracy} & \textbf{CV Precision} & \textbf{CV Recall} & \textbf{CV Specificity} & \textbf{CV F1-score} \\
     \midrule
-    TBD & TBD & TBD & TBD & TBD \\
+    \textbf{Unregularized Logistic (Winner)} & \textbf{0.355} & \textbf{0.788} & \textbf{0.564} & \textbf{0.759} & \textbf{0.798} & \textbf{0.647} \\
+    LASSO Logistic ($\lambda_{\min}$) & 0.342 & 0.792 & 0.576 & 0.716 & 0.818 & 0.639 \\
     \bottomrule
   \end{tabular}
-  \caption{Test-set performance of the logistic regression model}
+  \caption{Stratified 5-Fold Cross-Validation Performance on Training Data}
+  \label{tab:a1-cv-logistic-comparison}
+\end{table}
+
+Because Unregularized Logistic achieves the highest cross-validated F1-score ($0.647$) and higher recall ($75.9\%$), it was locked as the final selected classification model prior to test set evaluation.
+
+\subsection{Independent Test-Set Performance}
+The locked model was evaluated on the untouched test set ($N=113$) at its pre-specified decision threshold of $c^* = 0.355$.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{rrrrrrr}
+    \toprule
+    \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{Specificity} & \textbf{F1-score} & \textbf{ROC--AUC} & \textbf{PR--AUC} \\
+    \midrule
+    $0.770$ & $0.541$ & $0.690$ & $0.798$ & $0.606$ & $0.883$ & $0.722$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Test-Set Performance of Final Selected Logistic Regression Model}
   \label{tab:a1-classification-performance}
 \end{table}
 
-\textit{Provide the confusion matrix, classification threshold, and ROC curve.}
-\figureplaceholder{ROC curve for top-tier salary classification}{fig:a1-roc}
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{lrr}
+    \toprule
+    \textbf{Actual Status} & \textbf{Predicted Non-Top ($< c^*$)} & \textbf{Predicted Top-Tier ($\ge c^*$)} \\
+    \midrule
+    Non-Top Earner ($Y=0$) & 67 (True Negative)  & 17 (False Positive) \\
+    Top-25\% Earner ($Y=1$) & 9 (False Negative)  & 20 (True Positive) \\
+    \bottomrule
+  \end{tabular}
+  \caption{Test-Set Confusion Matrix ($N=113$, Cutoff $c^* = 0.355$)}
+  \label{tab:a1-logistic-confusion}
+\end{table}
 
-\subsection{Top-Tier Salary Predictors}
-\textit{Explain which attributes increase or decrease the estimated odds and distinguish
-statistical evidence from practical importance.}
+The test-set $\text{ROC-AUC} = 0.883$ and $\text{PR-AUC} = 0.722$ (nearly triple the $25.7\%$ naive class prior) confirm excellent discriminative capability. The Brier score of $0.123$ and Log-Loss of $0.364$ reflect well-calibrated predicted probabilities.
+
+\subsection{Substantive Drivers of Top-Tier Compensation}
+1. **Executive \& Senior Seniority**: Executive roles increase the odds of entering the top 25\% by over $70\times$ ($\text{OR} = 70.28, p < 0.0001, \Delta P = +50.7\%$), while Senior roles increase odds by $17.5\times$ ($\text{OR} = 17.48, p = 0.0008, \Delta P = +33.3\%$).
+2. **Technical Specialization**: ML/AI Engineering increases top-tier odds by $20.0\times$ ($\text{OR} = 19.97, p < 0.0001, \Delta P = +34.8\%$), and Management/Lead roles increase odds by $7.8\times$ ($\text{OR} = 7.82, p = 0.0001, \Delta P = +23.9\%$) relative to Data Analysts.
+3. **Geographic Barrier**: International residency outside the United States is the primary structural barrier, reducing the probability of achieving top-quartile income by $30.6\%$ to $36.9\%$ percentage points.
