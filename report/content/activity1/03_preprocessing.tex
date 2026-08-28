@@ -4,17 +4,19 @@
 
 The raw dataset contains 607 observations and 12 variables. Checks of missing values,
 categorical codes, remote-work ratios, and salary values found no missing or invalid records.
-The exported row-index variable was removed, followed by the identification of 42 exact
-duplicate profiles across the remaining fields. After removing one copy of each exact duplicate
-profile, 565 records remained for analysis.
+After removing the exported row-index variable, 42 rows were exact duplicates across all
+remaining fields. Because the dataset has no person or record identifier, these matches
+cannot be confirmed as erroneous duplicates and are not automatically removed during
+preprocessing. Both retained and deduplicated versions are provided so that each subsequent
+model can justify and apply the appropriate treatment.
 
 \subsection{Variable Selection and Outliers}
 
 Salary is analyzed using \texttt{salary\_in\_usd}, which provides a common currency across
 observations. The original \texttt{salary} and \texttt{salary\_currency} variables were
 removed because salaries in different currencies are not directly comparable and the information
-is already represented by the standardized response. The 1.5-IQR rule flags 10 unusually high salaries above the upper
-fence of \$283,864.50. These observations are positive and are not confirmed data errors, so
+is already represented by the common-currency response. The 1.5-IQR rule flags 10 unusually high salaries above the upper
+fence of \$280,911. These observations are positive and are not confirmed data errors, so
 they are retained for the primary analysis and examined further through model diagnostics and
 sensitivity checks.
 
@@ -31,5 +33,4 @@ For factorial ANOVA, categorical variables are used directly as factors, with th
 their coding internally. Manual dummy encoding and predictor scaling are therefore unnecessary
 for that analysis. For the predictive models, any dummy-variable structure, reference levels,
 centering, and scaling are learned from the training data only and then applied unchanged to the
-test data to prevent information leakage. After preprocessing, the final analytical dataset contained
-565 observations and 10 variables.
+test data to prevent information leakage.

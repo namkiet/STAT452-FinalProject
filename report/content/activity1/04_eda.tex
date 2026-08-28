@@ -1,6 +1,6 @@
 \section{Exploratory Data Analysis}
 
-This analysis uses the 565-record cleaned dataset. The comparisons below are descriptive:
+This analysis uses the retained 607-record cleaned dataset. The comparisons below are descriptive:
 they show distributions and associations, but do not establish causal effects or replace
 the formal tests and predictive models that follow. The complete calculations and figures
 are available in the supporting \href{../src/eda.Rmd}{EDA R Markdown file}.
@@ -13,7 +13,14 @@ statistics.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.95\textwidth]{salary_distributions.pdf}
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{salary_distribution_raw.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{salary_distribution_log.pdf}
+  \end{minipage}
   \caption{Raw and log-scale salary distributions}
   \label{fig:a1-salary-distributions}
 \end{figure}
@@ -28,8 +35,8 @@ statistics.
     \textbf{Q1} & \textbf{Q3} & \textbf{Max} & \textbf{Skewness} &
     \textbf{Log-Skew} & \textbf{Outliers} \\
     \midrule
-    \$110,610 & \$72,281 & \$100,000 & \$2,859 & \$60,757 & \$150,000 &
-    \$600,000 & 1.72 & $-1.19$ & 10 \\
+    \$112,298 & \$70,957 & \$101,570 & \$2,859 & \$62,726 & \$150,000 &
+    \$600,000 & 1.67 & $-1.26$ & 10 \\
     \bottomrule
   \end{tabular}
   \caption{Descriptive statistics for salary in USD}
@@ -81,7 +88,7 @@ the two largest job categories.
 \end{figure}
 
 Work arrangements are also highly concentrated (Figure~\ref{fig:a1-work-arrangements}). Fully
-remote roles account for 61.2\% of observations, while 96.6\% of employees are full-time, with
+remote roles account for 62.8\% of observations, while 96.9\% of employees are full-time, with
 only 4--10 observations in each alternative employment category. These distributions indicate
 substantial concentration in fully remote and full-time work, with particularly sparse
 representation of alternative employment types.
@@ -100,13 +107,14 @@ representation of alternative employment types.
   \label{fig:a1-work-arrangements}
 \end{figure}
 
-The sample is geographically concentrated as well. The United States accounts for 56.3\% of
-company locations and 52.2\% of employee residences. Given the large number of geographic
+The sample is geographically concentrated as well. The United States accounts for 58.5\% of
+company locations and 54.7\% of employee residences. Given the large number of geographic
 categories, their full distributions are reported in
 Appendix~\ref{sec:a1-app-geographic-distributions}. Overall, these imbalances
 warrant caution in subsequent subgroup comparisons, particularly when considering interactions
 involving sparsely represented categories.
 
+\clearpage
 \subsection{Salary across Individual Factors}
 
 Figure~\ref{fig:a1-salary-key-factors} compares salary distributions across the four primary
@@ -135,10 +143,10 @@ unadjusted comparisons highlight broad differences between groups before formal 
   \label{fig:a1-salary-key-factors}
 \end{figure}
 
-Experience level shows the clearest salary separation, making it a central factor for
-subsequent modeling. Differences are also visible across job category, company size, and work
-year, but substantial overlap and within-group variation remain. These comparisons do not
-account for differences in the other factors, so the apparent gaps should be evaluated jointly
+Experience level appears to show the clearest salary separation, making it a candidate central
+factor for subsequent modeling. Differences are also visible across job category, company size,
+and work year, but substantial overlap and within-group variation remain. These comparisons do
+not account for differences in the other factors, so the apparent gaps require formal evaluation
 in the factorial ANOVA. Additional salary distributions are provided in
 Appendix~\ref{sec:a1-app-geographic-salary}.
 
@@ -146,8 +154,8 @@ Appendix~\ref{sec:a1-app-geographic-salary}.
 \subsection{Categorical Associations and Joint Patterns}
 
 Employee residence and company location have the strongest pairwise association
-(Cram\'er's $V=0.86$). Employee residence and company location match in 514 of 565 records
-(91.0\%), indicating substantial geographic redundancy. Including both variables in the same
+(Cram\'er's $V=0.86$). Employee residence and company location match in 556 of 607 records
+(91.6\%), indicating substantial geographic redundancy. Including both variables in the same
 model may therefore add limited independent information unless their separate roles are
 substantively justified. The full association heatmap is provided in
 Appendix~\ref{sec:a1-app-categorical-associations}.

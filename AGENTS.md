@@ -6,3 +6,6 @@
 - After editing an `.Rmd` file, always re-knit it to verify and update its rendered output.
 - Always generate rendered analysis outputs in the `output/` folder.
 - In the LaTeX report, place table and figure captions below the content (never above).
+- Treat `report/main.tex` and `report/main.pdf` as the curated, submission-ready report. Keep this report concise, coherent, and focused on the research questions, selected methods, essential results, and defensible conclusions.
+- Treat rendered files in `output/`, source notebooks, and detailed `.Rmd` results as supporting material that documents code, experiments, diagnostics, sensitivity analyses, and reproducibility. They provide evidence for the curated report but are not themselves the main submission narrative.
+- Transfer results from supporting analyses into the main report selectively and verify that all reported numbers, tables, figures, and interpretations remain consistent with the current analysis outputs.

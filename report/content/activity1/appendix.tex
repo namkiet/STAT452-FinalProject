@@ -7,8 +7,9 @@
 
 The raw data contain 607 observations and 12 variables. No missing values were found, and
 all categorical codes, remote-work ratios, and salary values passed the validity checks.
-After removing the exported row index, 42 exact duplicate records were identified and removed,
-leaving 565 distinct observations.
+After removing the exported row index, 42 repeated rows were identified. Because the data do not
+contain person or record identifiers, they are retained in the primary cleaned dataset; a
+deduplicated version is also provided for model-specific use.
 
 \begin{table}[H]
   \centering
@@ -29,7 +30,7 @@ leaving 565 distinct observations.
     \hline
     Non-positive salary values & 0 \\
     \hline
-    Exact duplicate records & 42 \\
+    Repeated rows after index removal & 42 \\
     \hline
   \end{tabular}
   \caption{Summary of data-quality checks before analysis}
@@ -39,7 +40,7 @@ leaving 565 distinct observations.
 \subsubsection{Outlier Review}
 
 Potential salary outliers were identified using the 1.5-IQR rule. The upper fence is
-\$283,864.50, and 10 observations exceed this threshold; no observation falls below the lower
+\$280,911, and 10 observations exceed this threshold; no observation falls below the lower
 fence. The flagged salaries range from \$324,000 to \$600,000.
 
 \begin{table}[H]
@@ -109,21 +110,21 @@ Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist
     \item Finance Data Analyst, Financial Data Analyst
     \item Marketing Data Analyst, Principal Data Analyst
     \item Product Data Analyst
-  \end{itemize} & 110 \\
+  \end{itemize} & 125 \\
   \hline
   Data Engineer &
   \begin{itemize}[leftmargin=*,topsep=1pt,itemsep=0pt,parsep=0pt]
     \item Big Data Architect, Big Data Engineer, Cloud Data Engineer
     \item Data Architect, Data Engineer, Data Science Engineer
     \item ETL Developer, Principal Data Engineer
-  \end{itemize} & 150 \\
+  \end{itemize} & 162 \\
   \hline
   Data Scientist &
   \begin{itemize}[leftmargin=*,topsep=1pt,itemsep=0pt,parsep=0pt]
     \item AI Scientist, Applied Data Scientist, Data Science Consultant
     \item Data Scientist, Principal Data Scientist, Research Scientist
     \item Staff Data Scientist
-  \end{itemize} & 173 \\
+  \end{itemize} & 186 \\
   \hline
   Management/Lead &
   \begin{itemize}[leftmargin=*,topsep=1pt,itemsep=0pt,parsep=0pt]
@@ -142,7 +143,7 @@ Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist
     \item Machine Learning Developer, Machine Learning Engineer
     \item Machine Learning Infrastructure Engineer
     \item Machine Learning Scientist, ML Engineer, NLP Engineer
-  \end{itemize} & 74 \\
+  \end{itemize} & 76 \\
 \end{longtable}
 \normalsize
 
