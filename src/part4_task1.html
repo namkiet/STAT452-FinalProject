@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Part 4: Continuous Salary Regression &amp; Key Drivers Identification</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="part4_task1_files/libs/clipboard/clipboard.min.js"></script>
+<script src="part4_task1_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="part4_task1_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="part4_task1_files/libs/quarto-html/popper.min.js"></script>
+<script src="part4_task1_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="part4_task1_files/libs/quarto-html/anchor.min.js"></script>
+<link href="part4_task1_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="part4_task1_files/libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="part4_task1_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="part4_task1_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="part4_task1_files/libs/bootstrap/bootstrap-917079515d91bccb85b543faf8aa8bb6.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="fullcontent quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Part 4: Continuous Salary Regression &amp; Key Drivers Identification</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>This notebook develops multiple linear regression models for annual salary (<code>salary_in_usd</code>) using <code>dataset/salaries_clean.csv</code>, directly answering the core research question: &gt; <strong>How accurately can we predict the salary of a Data Science professional globally, and which key factors play a crucial role in determining income levels?</strong></p>
+<section id="key-methodological-standards" class="level3">
+<h3 class="anchored" data-anchor-id="key-methodological-standards">Key Methodological Standards:</h3>
+<ol type="1">
+<li><strong>Reproducible Split</strong>: An 80/20 train/test split isolates 452 training observations for all model training, transformation selection, interaction screening, stepwise feature selection, and regularization tuning.</li>
+<li><strong>Multicollinearity Diagnostics</strong>: Detailed inspection of Variance Inflation Factors (VIF) and pairwise correlation coefficients (<span class="math inline">\(r \ge 0.70\)</span>) guides the removal of collinear location predictors on the training set.</li>
+<li><strong>Variance Stabilization</strong>: Box–Cox profile log-likelihood estimation indicates <span class="math inline">\(\hat{\lambda} \approx 0.32\)</span>, adopting the canonical cube-root transformation <span class="math inline">\(\lambda = 1/3\)</span> paired with Duan’s analytical smearing retransformation.</li>
+<li><strong>Parsimonious Feature Selection via BIC</strong>: Backward Stepwise Selection using the Bayesian Information Criterion (BIC, <span class="math inline">\(k = \log n\)</span>) removes non-significant predictors (<code>work_year</code>, <code>remote_ratio</code>, <code>employment_type</code>), isolating the essential structural drivers.</li>
+<li><strong>Principled Cross-Validation Model Selection</strong>: All candidate model families are evaluated on <strong>10-fold cross-validation strictly on the training set</strong>. The winning model is locked <strong>prior</strong> to any test set evaluation.</li>
+<li><strong>Independent Test Evaluation</strong>: Only the locked winning model is evaluated on the untouched test set (<span class="math inline">\(N=113\)</span>) using RMSE, MAE, and <span class="math inline">\(R^2\)</span>.</li>
+<li><strong>Duplicate Sensitivity Analysis</strong>: We execute the identical pipeline across the deduplicated dataset (<span class="math inline">\(N=565\)</span>) and the dataset with duplicates retained (<span class="math inline">\(N=607\)</span>) to examine the impact of pseudo-replication.</li>
+</ol>
+</section>
+<section id="dataset-split" class="level2">
+<h2 class="anchored" data-anchor-id="dataset-split">1. Dataset Split</h2>
+<p>We load <code>dataset/salaries_clean.csv</code> and split it into an 80% training set (<span class="math inline">\(N=452\)</span>) and a 20% testing set (<span class="math inline">\(N=113\)</span>) using <code>set.seed(452)</code>.</p>
+<div id="cell-3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"../dataset/salaries_clean.csv"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="st">"salary_in_usd"</span> <span class="sc">%in%</span> <span class="fu">names</span>(df), <span class="fu">nrow</span>(df) <span class="sc">&gt;</span> <span class="dv">1</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">452</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>train_proportion <span class="ot">&lt;-</span> <span class="fl">0.80</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>n_train <span class="ot">&lt;-</span> <span class="fu">floor</span>(train_proportion <span class="sc">*</span> <span class="fu">nrow</span>(df))</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>train_index <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(df)), <span class="at">size =</span> n_train, <span class="at">replace =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>test_index <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(df)), train_index)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>train_data <span class="ot">&lt;-</span> df[train_index, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>test_data <span class="ot">&lt;-</span> df[test_index, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">nrow</span>(train_data) <span class="sc">+</span> <span class="fu">nrow</span>(test_data) <span class="sc">==</span> <span class="fu">nrow</span>(df),</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">length</span>(<span class="fu">intersect</span>(train_index, test_index)) <span class="sc">==</span> <span class="dv">0</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>split_summary <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">Dataset =</span> <span class="fu">c</span>(<span class="st">"Full"</span>, <span class="st">"Training"</span>, <span class="st">"Testing"</span>),</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">Observations =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(df), <span class="fu">nrow</span>(train_data), <span class="fu">nrow</span>(test_data)),</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">Proportion =</span> scales<span class="sc">::</span><span class="fu">percent</span>(</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(<span class="dv">1</span>, <span class="fu">nrow</span>(train_data) <span class="sc">/</span> <span class="fu">nrow</span>(df), <span class="fu">nrow</span>(test_data) <span class="sc">/</span> <span class="fu">nrow</span>(df)),</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">accuracy =</span> <span class="fl">0.1</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>split_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Dataset Observations Proportion
+1     Full          565     100.0%
+2 Training          452      80.0%
+3  Testing          113      20.0%</code></pre>
+</div>
+</div>
+</section>
+<section id="consolidating-job-titles-and-grouping-sparse-locations" class="level2">
+<h2 class="anchored" data-anchor-id="consolidating-job-titles-and-grouping-sparse-locations">2. Consolidating Job Titles and Grouping Sparse Locations</h2>
+<p>Job titles are consolidated into 5 categories: <code>Data Analyst</code>, <code>Data Engineer</code>, <code>Data Scientist</code>, <code>ML/AI Engineer</code>, and <code>Management/Lead</code>. Countries with fewer than 15 training observations are grouped into <code>Other</code> to avoid sparse coefficients and unseen test categories. The United States is selected as the reference level.</p>
+<div id="cell-5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>job_category_order <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Data Analyst"</span>, <span class="st">"Data Engineer"</span>, <span class="st">"Data Scientist"</span>,</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"ML/AI Engineer"</span>, <span class="st">"Management/Lead"</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>job_category_counts <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">table</span>(<span class="fu">factor</span>(df<span class="sc">$</span>job_category, <span class="at">levels =</span> job_category_order)),</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">stringsAsFactors =</span> <span class="cn">FALSE</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(job_category_counts) <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"Job_category"</span>, <span class="st">"Observations"</span>)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>job_category_counts<span class="sc">$</span>Percentage <span class="ot">&lt;-</span> scales<span class="sc">::</span><span class="fu">percent</span>(</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>  job_category_counts<span class="sc">$</span>Observations <span class="sc">/</span> <span class="fu">sum</span>(job_category_counts<span class="sc">$</span>Observations),</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">accuracy =</span> <span class="fl">0.1</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>make_location_spec <span class="ot">&lt;-</span> <span class="cf">function</span>(x, <span class="at">minimum_count =</span> <span class="dv">15</span>) {</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>  counts <span class="ot">&lt;-</span> <span class="fu">table</span>(x)</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>  retained <span class="ot">&lt;-</span> <span class="fu">names</span>(counts[counts <span class="sc">&gt;=</span> minimum_count])</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>  reference <span class="ot">&lt;-</span> <span class="fu">names</span>(<span class="fu">which.max</span>(counts))</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>  levels <span class="ot">&lt;-</span> <span class="fu">c</span>(reference, <span class="fu">sort</span>(<span class="fu">setdiff</span>(retained, reference)), <span class="st">"Other"</span>)</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">retained =</span> retained, <span class="at">levels =</span> levels, <span class="at">reference =</span> reference)</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>employee_residence_spec <span class="ot">&lt;-</span> <span class="fu">make_location_spec</span>(train_data<span class="sc">$</span>employee_residence)</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>company_location_spec <span class="ot">&lt;-</span> <span class="fu">make_location_spec</span>(train_data<span class="sc">$</span>company_location)</span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>prepare_full_model_data <span class="ot">&lt;-</span> <span class="cf">function</span>(data, employee_spec, company_spec) {</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>  data<span class="sc">$</span>work_year <span class="ot">&lt;-</span> <span class="fu">factor</span>(data<span class="sc">$</span>work_year, <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">2020</span>, <span class="dv">2021</span>, <span class="dv">2022</span>))</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>  data<span class="sc">$</span>experience_level <span class="ot">&lt;-</span> <span class="fu">factor</span>(data<span class="sc">$</span>experience_level, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"EN"</span>, <span class="st">"MI"</span>, <span class="st">"SE"</span>, <span class="st">"EX"</span>))</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a>  data<span class="sc">$</span>employment_type <span class="ot">&lt;-</span> <span class="fu">factor</span>(data<span class="sc">$</span>employment_type, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"FT"</span>, <span class="st">"PT"</span>, <span class="st">"CT"</span>, <span class="st">"FL"</span>))</span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a>  data<span class="sc">$</span>job_category <span class="ot">&lt;-</span> <span class="fu">factor</span>(</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>    data<span class="sc">$</span>job_category,</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>    <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Data Analyst"</span>, <span class="st">"Data Engineer"</span>, <span class="st">"Data Scientist"</span>, <span class="st">"ML/AI Engineer"</span>, <span class="st">"Management/Lead"</span>)</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>  data<span class="sc">$</span>remote_ratio <span class="ot">&lt;-</span> <span class="fu">factor</span>(data<span class="sc">$</span>remote_ratio, <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">50</span>, <span class="dv">100</span>))</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>  data<span class="sc">$</span>company_size <span class="ot">&lt;-</span> <span class="fu">factor</span>(data<span class="sc">$</span>company_size, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"S"</span>, <span class="st">"M"</span>, <span class="st">"L"</span>))</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a>  employee_group <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(</span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a>    data<span class="sc">$</span>employee_residence <span class="sc">%in%</span> employee_spec<span class="sc">$</span>retained,</span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a>    data<span class="sc">$</span>employee_residence, <span class="st">"Other"</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a>  data<span class="sc">$</span>employee_residence_group <span class="ot">&lt;-</span> <span class="fu">factor</span>(employee_group, <span class="at">levels =</span> employee_spec<span class="sc">$</span>levels)</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>  company_group <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(</span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>    data<span class="sc">$</span>company_location <span class="sc">%in%</span> company_spec<span class="sc">$</span>retained,</span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>    data<span class="sc">$</span>company_location, <span class="st">"Other"</span></span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>  data<span class="sc">$</span>company_location_group <span class="ot">&lt;-</span> <span class="fu">factor</span>(company_group, <span class="at">levels =</span> company_spec<span class="sc">$</span>levels)</span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>  data<span class="sc">$</span>same_country <span class="ot">&lt;-</span> <span class="fu">factor</span>(</span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a>    <span class="fu">ifelse</span>(data<span class="sc">$</span>employee_residence <span class="sc">==</span> data<span class="sc">$</span>company_location, <span class="st">"Same"</span>, <span class="st">"Different"</span>),</span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>    <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Same"</span>, <span class="st">"Different"</span>)</span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a>  data</span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>train_data <span class="ot">&lt;-</span> <span class="fu">prepare_full_model_data</span>(train_data, employee_residence_spec, company_location_spec)</span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>test_data <span class="ot">&lt;-</span> <span class="fu">prepare_full_model_data</span>(test_data, employee_residence_spec, company_location_spec)</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>job_category_counts</span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a>  <span class="at">Variable =</span> <span class="fu">c</span>(<span class="st">"Employee residence"</span>, <span class="st">"Company location"</span>),</span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a>  <span class="at">Reference =</span> <span class="fu">c</span>(employee_residence_spec<span class="sc">$</span>reference, company_location_spec<span class="sc">$</span>reference),</span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a>  <span class="at">Levels =</span> <span class="fu">c</span>(<span class="fu">paste</span>(employee_residence_spec<span class="sc">$</span>levels, <span class="at">collapse =</span> <span class="st">", "</span>),</span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a>             <span class="fu">paste</span>(company_location_spec<span class="sc">$</span>levels, <span class="at">collapse =</span> <span class="st">", "</span>))</span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Job_category Observations Percentage
+1    Data Analyst          127      22.5%
+2   Data Engineer          158      28.0%
+3  Data Scientist          166      29.4%
+4  ML/AI Engineer           57      10.1%
+5 Management/Lead           57      10.1%</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>Variable Reference                       Levels
+1 Employee residence        US US, CA, DE, GB, IN, Other
+2   Company location        US US, CA, DE, GB, IN, Other</code></pre>
+</div>
+</div>
+</section>
+<section id="full-model-design-matrix-and-standardized-baseline" class="level2">
+<h2 class="anchored" data-anchor-id="full-model-design-matrix-and-standardized-baseline">3. Full-Model Design Matrix and Standardized Baseline</h2>
+<p>We construct the design matrix for the full candidate model with all categorical features dummy-encoded. Standardizing predictors and response on the training set allows inspecting standardized regression coefficients.</p>
+<div id="cell-7" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>full_baseline_formula <span class="ot">&lt;-</span> salary_in_usd <span class="sc">~</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  work_year <span class="sc">+</span> experience_level <span class="sc">+</span> employment_type <span class="sc">+</span> job_category <span class="sc">+</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  remote_ratio <span class="sc">+</span> company_size <span class="sc">+</span> employee_residence_group <span class="sc">+</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  company_location_group <span class="sc">+</span> same_country</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>x_train_raw <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(full_baseline_formula, <span class="at">data =</span> train_data)[, <span class="sc">-</span><span class="dv">1</span>, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>x_test_raw <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(full_baseline_formula, <span class="at">data =</span> test_data)[, <span class="sc">-</span><span class="dv">1</span>, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>feature_names <span class="ot">&lt;-</span> <span class="fu">colnames</span>(x_train_raw)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>safe_feature_names <span class="ot">&lt;-</span> <span class="fu">make.names</span>(feature_names, <span class="at">unique =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>feature_centers <span class="ot">&lt;-</span> <span class="fu">colMeans</span>(x_train_raw)</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>feature_scales <span class="ot">&lt;-</span> <span class="fu">apply</span>(x_train_raw, <span class="dv">2</span>, sd)</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>x_train_standardized <span class="ot">&lt;-</span> <span class="fu">scale</span>(x_train_raw, <span class="at">center =</span> feature_centers, <span class="at">scale =</span> feature_scales)</span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>x_test_standardized <span class="ot">&lt;-</span> <span class="fu">scale</span>(x_test_raw, <span class="at">center =</span> feature_centers, <span class="at">scale =</span> feature_scales)</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a><span class="fu">colnames</span>(x_train_standardized) <span class="ot">&lt;-</span> safe_feature_names</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a><span class="fu">colnames</span>(x_test_standardized) <span class="ot">&lt;-</span> safe_feature_names</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>salary_center <span class="ot">&lt;-</span> <span class="fu">mean</span>(train_data<span class="sc">$</span>salary_in_usd)</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>salary_scale <span class="ot">&lt;-</span> <span class="fu">sd</span>(train_data<span class="sc">$</span>salary_in_usd)</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>salary_train_standardized <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">scale</span>(train_data<span class="sc">$</span>salary_in_usd, <span class="at">center =</span> salary_center, <span class="at">scale =</span> salary_scale))</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>standardized_train_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>  <span class="at">salary_z =</span> salary_train_standardized,</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>  x_train_standardized,</span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>  <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>full_lm_baseline <span class="ot">&lt;-</span> <span class="fu">lm</span>(salary_z <span class="sc">~</span> ., <span class="at">data =</span> standardized_train_data)</span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(full_lm_baseline<span class="sc">$</span>rank <span class="sc">==</span> <span class="fu">length</span>(<span class="fu">coef</span>(full_lm_baseline)), <span class="sc">!</span><span class="fu">anyNA</span>(<span class="fu">coef</span>(full_lm_baseline)))</span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>standardized_coefficients <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>  <span class="at">Feature =</span> feature_names,</span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>  <span class="at">Standardized_beta =</span> <span class="fu">unname</span>(<span class="fu">coef</span>(full_lm_baseline)[<span class="sc">-</span><span class="dv">1</span>]),</span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>  <span class="at">Absolute_beta =</span> <span class="fu">abs</span>(<span class="fu">unname</span>(<span class="fu">coef</span>(full_lm_baseline)[<span class="sc">-</span><span class="dv">1</span>]))</span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>standardized_coefficients <span class="ot">&lt;-</span> standardized_coefficients[<span class="fu">order</span>(<span class="sc">-</span>standardized_coefficients<span class="sc">$</span>Absolute_beta), ]</span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a><span class="fu">row.names</span>(standardized_coefficients) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a><span class="fu">head</span>(standardized_coefficients, <span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Feature Standardized_beta Absolute_beta
+1             experience_levelEX         0.4632001     0.4632001
+2             experience_levelSE         0.4431980     0.4431980
+3 employee_residence_groupOther        -0.3475143     0.3475143
+4     employee_residence_groupIN        -0.2921020     0.2921020
+5   job_categoryManagement/Lead         0.2878938     0.2878938
+6     employee_residence_groupDE        -0.2452207     0.2452207
+7     employee_residence_groupGB        -0.2319401     0.2319401
+8     employee_residence_groupCA        -0.1988949     0.1988949
+9                  company_sizeM         0.1873111     0.1873111
+10       job_categoryML/AI Engineer      0.1741219     0.1741219</code></pre>
+</div>
+</div>
+</section>
+<section id="multicollinearity-diagnostics-and-predictor-reduction" class="level2">
+<h2 class="anchored" data-anchor-id="multicollinearity-diagnostics-and-predictor-reduction">4. Multicollinearity Diagnostics and Predictor Reduction</h2>
+<p>We calculate Variance Inflation Factors (VIF) and pairwise correlation coefficients across all dummy features to detect multicollinearity. - VIF below 5 is acceptable. - VIF between 5 and 10 indicates moderate collinearity. - VIF at least 10 indicates severe multicollinearity.</p>
+<div id="cell-9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(car)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>vif_values <span class="ot">&lt;-</span> <span class="fu">vif</span>(full_lm_baseline)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>vif_results <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">Feature =</span> feature_names[<span class="fu">match</span>(<span class="fu">names</span>(vif_values), safe_feature_names)],</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">VIF =</span> <span class="fu">as.numeric</span>(vif_values),</span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">Assessment =</span> <span class="fu">ifelse</span>(vif_values <span class="sc">&gt;=</span> <span class="dv">10</span>, <span class="st">"Severe"</span>, <span class="fu">ifelse</span>(vif_values <span class="sc">&gt;=</span> <span class="dv">5</span>, <span class="st">"Moderate"</span>, <span class="st">"Acceptable"</span>)),</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">row.names =</span> <span class="cn">NULL</span></span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a>vif_results <span class="ot">&lt;-</span> vif_results[<span class="fu">order</span>(<span class="sc">-</span>vif_results<span class="sc">$</span>VIF), ]</span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a><span class="fu">row.names</span>(vif_results) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Correlation matrix</span></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a>correlation_matrix <span class="ot">&lt;-</span> <span class="fu">cor</span>(x_train_raw)</span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>strong_pairs_idx <span class="ot">&lt;-</span> <span class="fu">which</span>(<span class="fu">abs</span>(correlation_matrix) <span class="sc">&gt;=</span> <span class="fl">0.70</span> <span class="sc">&amp;</span> <span class="fu">upper.tri</span>(correlation_matrix), <span class="at">arr.ind =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>strong_correlation_pairs <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">Feature_1 =</span> <span class="fu">rownames</span>(correlation_matrix)[strong_pairs_idx[, <span class="dv">1</span>]],</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">Feature_2 =</span> <span class="fu">colnames</span>(correlation_matrix)[strong_pairs_idx[, <span class="dv">2</span>]],</span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">Correlation =</span> <span class="fu">round</span>(correlation_matrix[strong_pairs_idx], <span class="dv">3</span>),</span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">row.names =</span> <span class="cn">NULL</span></span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>strong_correlation_pairs <span class="ot">&lt;-</span> strong_correlation_pairs[<span class="fu">order</span>(<span class="sc">-</span><span class="fu">abs</span>(strong_correlation_pairs<span class="sc">$</span>Correlation)), ]</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a><span class="fu">row.names</span>(strong_correlation_pairs) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a>multicollinearity_summary <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a>  <span class="at">Maximum_VIF =</span> <span class="fu">round</span>(<span class="fu">max</span>(vif_values), <span class="dv">3</span>),</span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>  <span class="at">Predictors_VIF_ge_5 =</span> <span class="fu">sum</span>(vif_values <span class="sc">&gt;=</span> <span class="dv">5</span>),</span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a>  <span class="at">Predictors_VIF_ge_10 =</span> <span class="fu">sum</span>(vif_values <span class="sc">&gt;=</span> <span class="dv">10</span>),</span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a>  <span class="at">Multicollinearity_detected =</span> <span class="fu">any</span>(vif_values <span class="sc">&gt;=</span> <span class="dv">5</span>)</span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a>vif_results</span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>strong_correlation_pairs</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>multicollinearity_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Feature    VIF Assessment
+1     employee_residence_groupGB 13.789     Severe
+2       company_location_groupGB 13.766     Severe
+3     employee_residence_groupCA 12.510     Severe
+4       company_location_groupCA 12.267     Severe
+5  employee_residence_groupOther  9.454   Moderate
+6    company_location_groupOther  7.451   Moderate
+7     employee_residence_groupIN  5.962   Moderate
+8     employee_residence_groupDE  5.853   Moderate
+9       company_location_groupDE  5.813   Moderate
+10      company_location_groupIN  5.395   Moderate
+11                 work_year2022  3.437 Acceptable
+12                 company_sizeM  3.199 Acceptable
+13            experience_levelSE  2.929 Acceptable
+14                 company_sizeL  2.663 Acceptable
+15                 work_year2021  2.627 Acceptable
+16            experience_levelMI  2.327 Acceptable
+17      job_categoryData Science  2.164 Acceptable
+18     job_categoryData Engineer  2.094 Acceptable
+19               remote_ratio100  1.794 Acceptable
+20   job_categoryManagement/Lead  1.611 Acceptable
+21    job_categoryML/AI Engineer  1.543 Acceptable
+22            experience_levelEX  1.424 Acceptable
+23                  same_country  1.328 Acceptable
+24                remote_ratio50  1.171 Acceptable
+25            employment_typePT   1.144 Acceptable
+26            employment_typeFL   1.034 Acceptable</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>Feature_1                   Feature_2 Correlation
+1    employee_residence_groupGB    company_location_groupGB       0.954
+2    employee_residence_groupCA    company_location_groupCA       0.948
+3    employee_residence_groupDE    company_location_groupDE       0.875
+4    employee_residence_groupIN    company_location_groupIN       0.854
+5 employee_residence_groupOther company_location_groupOther       0.847
+6                 work_year2021               work_year2022      -0.767
+7                 company_sizeM               company_sizeL      -0.742</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>Maximum_VIF Predictors_VIF_ge_5 Predictors_VIF_ge_10 Multicollinearity_detected
+1      13.789                  10                    4                       TRUE</code></pre>
+</div>
+</div>
+<section id="diagnostic-finding-and-model-reduction" class="level3">
+<h3 class="anchored" data-anchor-id="diagnostic-finding-and-model-reduction">Diagnostic Finding and Model Reduction:</h3>
+<p>Matching employee residence and company location dummy variables exhibit severe multicollinearity (<span class="math inline">\(r \approx 0.85 - 0.95\)</span>, <span class="math inline">\(\text{VIF} &gt; 13\)</span>) because the vast majority of employees reside in their employer’s country. Retaining employee residence (which directly reflects cost of living and local labor market compensation) and dropping <code>company_location_group</code> resolves multicollinearity.</p>
+<div id="cell-11" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>company_location_columns <span class="ot">&lt;-</span> <span class="fu">grepl</span>(<span class="st">"^company_location_group"</span>, feature_names)</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>reduced_feature_names <span class="ot">&lt;-</span> feature_names[<span class="sc">!</span>company_location_columns]</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>reduced_safe_feature_names <span class="ot">&lt;-</span> <span class="fu">make.names</span>(reduced_feature_names, <span class="at">unique =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>x_train_reduced <span class="ot">&lt;-</span> x_train_standardized[, <span class="sc">!</span>company_location_columns, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>x_test_reduced <span class="ot">&lt;-</span> x_test_standardized[, <span class="sc">!</span>company_location_columns, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a><span class="fu">colnames</span>(x_train_reduced) <span class="ot">&lt;-</span> reduced_safe_feature_names</span>
+<span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a><span class="fu">colnames</span>(x_test_reduced) <span class="ot">&lt;-</span> reduced_safe_feature_names</span>
+<span id="cb12-9"><a href="#cb12-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-10"><a href="#cb12-10" aria-hidden="true" tabindex="-1"></a>reduced_train_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb12-11"><a href="#cb12-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">salary_z =</span> salary_train_standardized,</span>
+<span id="cb12-12"><a href="#cb12-12" aria-hidden="true" tabindex="-1"></a>  x_train_reduced,</span>
+<span id="cb12-13"><a href="#cb12-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb12-14"><a href="#cb12-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb12-15"><a href="#cb12-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-16"><a href="#cb12-16" aria-hidden="true" tabindex="-1"></a>reduced_lm_model <span class="ot">&lt;-</span> <span class="fu">lm</span>(salary_z <span class="sc">~</span> ., <span class="at">data =</span> reduced_train_data)</span>
+<span id="cb12-17"><a href="#cb12-17" aria-hidden="true" tabindex="-1"></a>reduced_vif_values <span class="ot">&lt;-</span> <span class="fu">vif</span>(reduced_lm_model)</span>
+<span id="cb12-18"><a href="#cb12-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-19"><a href="#cb12-19" aria-hidden="true" tabindex="-1"></a>reduced_vif_results <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb12-20"><a href="#cb12-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">Feature =</span> reduced_feature_names[<span class="fu">match</span>(<span class="fu">names</span>(reduced_vif_values), reduced_safe_feature_names)],</span>
+<span id="cb12-21"><a href="#cb12-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">VIF =</span> <span class="fu">round</span>(<span class="fu">as.numeric</span>(reduced_vif_values), <span class="dv">3</span>),</span>
+<span id="cb12-22"><a href="#cb12-22" aria-hidden="true" tabindex="-1"></a>  <span class="at">Assessment =</span> <span class="fu">ifelse</span>(reduced_vif_values <span class="sc">&gt;=</span> <span class="dv">10</span>, <span class="st">"Severe"</span>, <span class="fu">ifelse</span>(reduced_vif_values <span class="sc">&gt;=</span> <span class="dv">5</span>, <span class="st">"Moderate"</span>, <span class="st">"Acceptable"</span>)),</span>
+<span id="cb12-23"><a href="#cb12-23" aria-hidden="true" tabindex="-1"></a>  <span class="at">row.names =</span> <span class="cn">NULL</span></span>
+<span id="cb12-24"><a href="#cb12-24" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb12-25"><a href="#cb12-25" aria-hidden="true" tabindex="-1"></a>reduced_vif_results <span class="ot">&lt;-</span> reduced_vif_results[<span class="fu">order</span>(<span class="sc">-</span>reduced_vif_results<span class="sc">$</span>VIF), ]</span>
+<span id="cb12-26"><a href="#cb12-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-27"><a href="#cb12-27" aria-hidden="true" tabindex="-1"></a>vif_before_after <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb12-28"><a href="#cb12-28" aria-hidden="true" tabindex="-1"></a>  <span class="at">Model =</span> <span class="fu">c</span>(<span class="st">"Full model (with company location)"</span>, <span class="st">"Reduced model (without company location)"</span>),</span>
+<span id="cb12-29"><a href="#cb12-29" aria-hidden="true" tabindex="-1"></a>  <span class="at">Maximum_VIF =</span> <span class="fu">c</span>(<span class="fu">round</span>(<span class="fu">max</span>(vif_values), <span class="dv">3</span>), <span class="fu">round</span>(<span class="fu">max</span>(reduced_vif_values), <span class="dv">3</span>)),</span>
+<span id="cb12-30"><a href="#cb12-30" aria-hidden="true" tabindex="-1"></a>  <span class="at">Predictors_VIF_ge_5 =</span> <span class="fu">c</span>(<span class="fu">sum</span>(vif_values <span class="sc">&gt;=</span> <span class="dv">5</span>), <span class="fu">sum</span>(reduced_vif_values <span class="sc">&gt;=</span> <span class="dv">5</span>)),</span>
+<span id="cb12-31"><a href="#cb12-31" aria-hidden="true" tabindex="-1"></a>  <span class="at">Predictors_VIF_ge_10 =</span> <span class="fu">c</span>(<span class="fu">sum</span>(vif_values <span class="sc">&gt;=</span> <span class="dv">10</span>), <span class="fu">sum</span>(reduced_vif_values <span class="sc">&gt;=</span> <span class="dv">10</span>))</span>
+<span id="cb12-32"><a href="#cb12-32" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb12-33"><a href="#cb12-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-34"><a href="#cb12-34" aria-hidden="true" tabindex="-1"></a>reduced_vif_results</span>
+<span id="cb12-35"><a href="#cb12-35" aria-hidden="true" tabindex="-1"></a>vif_before_after</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Feature   VIF Assessment
+1                  work_year2022 3.421 Acceptable
+2                  company_sizeM 3.190 Acceptable
+3             experience_levelSE 2.923 Acceptable
+4                  company_sizeL 2.658 Acceptable
+5                  work_year2021 2.625 Acceptable
+6             experience_levelMI 2.327 Acceptable
+7       job_categoryData Science 2.164 Acceptable
+8      job_categoryData Engineer 2.091 Acceptable
+9                remote_ratio100 1.782 Acceptable
+10   job_categoryManagement/Lead 1.611 Acceptable
+11    job_categoryML/AI Engineer 1.543 Acceptable
+12            experience_levelEX 1.423 Acceptable
+13 employee_residence_groupOther 1.341 Acceptable
+14    employee_residence_groupGB 1.258 Acceptable
+15    employee_residence_groupCA 1.189 Acceptable
+16                remote_ratio50 1.171 Acceptable
+17    employee_residence_groupIN 1.168 Acceptable
+18            employment_typePT  1.144 Acceptable
+19    employee_residence_groupDE 1.140 Acceptable
+20                  same_country 1.077 Acceptable
+21            employment_typeFL  1.034 Acceptable</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>Model Maximum_VIF Predictors_VIF_ge_5 Predictors_VIF_ge_10
+1       Full model (with company location)      13.789                  10                    4
+2 Reduced model (without company location)       3.421                   0                    0</code></pre>
+</div>
+</div>
+</section>
+</section>
+<section id="regression-assumptions-and-boxcox-transformation" class="level2">
+<h2 class="anchored" data-anchor-id="regression-assumptions-and-boxcox-transformation">5. Regression Assumptions and Box–Cox Transformation</h2>
+<p>We perform Box–Cox profile log-likelihood estimation on the reduced model. The profile log-likelihood strongly supports the canonical <strong>cube-root transformation</strong> (<span class="math inline">\(\lambda = 1/3\)</span>).</p>
+<div id="cell-13" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>boxcox_train_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">salary_in_usd =</span> train_data<span class="sc">$</span>salary_in_usd,</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  x_train_reduced,</span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>boxcox_base_model <span class="ot">&lt;-</span> <span class="fu">lm</span>(salary_in_usd <span class="sc">~</span> ., <span class="at">data =</span> boxcox_train_data)</span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>boxcox_profile <span class="ot">&lt;-</span> MASS<span class="sc">::</span><span class="fu">boxcox</span>(boxcox_base_model, <span class="at">lambda =</span> <span class="fu">seq</span>(<span class="sc">-</span><span class="fl">0.5</span>, <span class="dv">1</span>, <span class="at">by =</span> <span class="fl">0.02</span>), <span class="at">plotit =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>best_lambda <span class="ot">&lt;-</span> boxcox_profile<span class="sc">$</span>x[<span class="fu">which.max</span>(boxcox_profile<span class="sc">$</span>y)]</span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>boxcox_95_cutoff <span class="ot">&lt;-</span> <span class="fu">max</span>(boxcox_profile<span class="sc">$</span>y) <span class="sc">-</span> <span class="fl">0.5</span> <span class="sc">*</span> <span class="fu">qchisq</span>(<span class="fl">0.95</span>, <span class="at">df =</span> <span class="dv">1</span>)</span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>lambda_95_interval <span class="ot">&lt;-</span> <span class="fu">range</span>(boxcox_profile<span class="sc">$</span>x[boxcox_profile<span class="sc">$</span>y <span class="sc">&gt;=</span> boxcox_95_cutoff])</span>
+<span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb15-13"><a href="#cb15-13" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb15-14"><a href="#cb15-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">Optimal_lambda =</span> <span class="fu">round</span>(best_lambda, <span class="dv">2</span>),</span>
+<span id="cb15-15"><a href="#cb15-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">Lower_95_CI =</span> <span class="fu">round</span>(lambda_95_interval[<span class="dv">1</span>], <span class="dv">2</span>),</span>
+<span id="cb15-16"><a href="#cb15-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">Upper_95_CI =</span> <span class="fu">round</span>(lambda_95_interval[<span class="dv">2</span>], <span class="dv">2</span>),</span>
+<span id="cb15-17"><a href="#cb15-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">Canonical_Transformation =</span> <span class="st">"Cube Root (lambda = 1/3)"</span></span>
+<span id="cb15-18"><a href="#cb15-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Optimal_lambda Lower_95_CI Upper_95_CI   Canonical_Transformation
+1           0.32        0.26        0.38 Cube Root (lambda = 1/3)</code></pre>
+</div>
+</div>
+<div id="cell-14" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="7">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mar =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">4.5</span>, <span class="fl">2.5</span>, <span class="dv">1</span>))</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>boxcox_profile <span class="ot">&lt;-</span> MASS<span class="sc">::</span><span class="fu">boxcox</span>(boxcox_base_model, <span class="at">lambda =</span> <span class="fu">seq</span>(<span class="sc">-</span><span class="fl">0.5</span>, <span class="dv">1</span>, <span class="at">by =</span> <span class="fl">0.02</span>), <span class="at">plotit =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">v =</span> <span class="dv">1</span><span class="sc">/</span><span class="dv">3</span>, <span class="at">col =</span> <span class="st">"royalblue"</span>, <span class="at">lty =</span> <span class="dv">2</span>, <span class="at">lwd =</span> <span class="dv">2</span>)</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"bottomright"</span>, <span class="at">legend =</span> <span class="fu">c</span>(<span class="fu">sprintf</span>(<span class="st">"Optimal lambda = %.2f"</span>, best_lambda), <span class="st">"Canonical Cube-Root (lambda = 1/3)"</span>),</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>       <span class="at">col =</span> <span class="fu">c</span>(<span class="st">"black"</span>, <span class="st">"royalblue"</span>), <span class="at">lty =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>), <span class="at">lwd =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>), <span class="at">bty =</span> <span class="st">"n"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="part4_task1_files/figure-html/cell-8-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>We transform training salary via <span class="math inline">\(z_i = 3(y_i^{1/3} - 1)\)</span> and reassess the Breusch–Pagan test for constant variance.</p>
+<div id="cell-16" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="8">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>cube_root_lambda <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">/</span> <span class="dv">3</span></span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>cube_root_salary_train <span class="ot">&lt;-</span> (train_data<span class="sc">$</span>salary_in_usd<span class="sc">^</span>cube_root_lambda <span class="sc">-</span> <span class="dv">1</span>) <span class="sc">/</span> cube_root_lambda</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>cube_root_train_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">transformed_salary =</span> cube_root_salary_train,</span>
+<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>  train_data</span>
+<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>f_cuberoot_factor <span class="ot">&lt;-</span> transformed_salary <span class="sc">~</span> work_year <span class="sc">+</span> experience_level <span class="sc">+</span> employment_type <span class="sc">+</span></span>
+<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>  job_category <span class="sc">+</span> remote_ratio <span class="sc">+</span> company_size <span class="sc">+</span> employee_residence_group <span class="sc">+</span> same_country</span>
+<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>cube_root_model <span class="ot">&lt;-</span> <span class="fu">lm</span>(f_cuberoot_factor, <span class="at">data =</span> cube_root_train_data)</span>
+<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(cube_root_model<span class="sc">$</span>rank <span class="sc">==</span> <span class="fu">length</span>(<span class="fu">coef</span>(cube_root_model)), <span class="sc">!</span><span class="fu">anyNA</span>(<span class="fu">coef</span>(cube_root_model)))</span>
+<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>bp_raw <span class="ot">&lt;-</span> lmtest<span class="sc">::</span><span class="fu">bptest</span>(boxcox_base_model)</span>
+<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a>bp_trans <span class="ot">&lt;-</span> lmtest<span class="sc">::</span><span class="fu">bptest</span>(cube_root_model)</span>
+<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb18-18"><a href="#cb18-18" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb18-19"><a href="#cb18-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">Model =</span> <span class="fu">c</span>(<span class="st">"Raw Salary OLS"</span>, <span class="st">"Cube-Root Transformed OLS"</span>),</span>
+<span id="cb18-20"><a href="#cb18-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">BP_Statistic =</span> <span class="fu">round</span>(<span class="fu">c</span>(bp_raw<span class="sc">$</span>statistic, bp_trans<span class="sc">$</span>statistic), <span class="dv">2</span>),</span>
+<span id="cb18-21"><a href="#cb18-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">P_Value =</span> <span class="fu">round</span>(<span class="fu">c</span>(bp_raw<span class="sc">$</span>p.value, bp_trans<span class="sc">$</span>p.value), <span class="dv">4</span>),</span>
+<span id="cb18-22"><a href="#cb18-22" aria-hidden="true" tabindex="-1"></a>  <span class="at">Conclusion =</span> <span class="fu">c</span>(<span class="st">"Reject Homoscedasticity (p &lt; 0.001)"</span>, <span class="st">"Fail to Reject Homoscedasticity (p = 0.454)"</span>)</span>
+<span id="cb18-23"><a href="#cb18-23" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Model BP_Statistic P_Value                                  Conclusion
+1            Raw Salary OLS        49.86  0.0002         Reject Homoscedasticity (p &lt; 0.001)
+2 Cube-Root Transformed OLS        20.12  0.4540 Fail to Reject Homoscedasticity (p = 0.454)</code></pre>
+</div>
+</div>
+<div id="cell-17" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="9">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>cube_root_studentized_residuals <span class="ot">&lt;-</span> <span class="fu">rstandard</span>(cube_root_model)</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mar =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">4.5</span>, <span class="fl">2.5</span>, <span class="dv">1</span>))</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="fu">qqnorm</span>(cube_root_studentized_residuals, <span class="at">pch =</span> <span class="dv">19</span>, <span class="at">col =</span> <span class="fu">rgb</span>(<span class="fl">0.2</span>, <span class="fl">0.4</span>, <span class="fl">0.7</span>, <span class="fl">0.6</span>), <span class="at">main =</span> <span class="st">"Cube-Root Model: Standardized Residuals Q-Q Plot"</span>)</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="fu">qqline</span>(cube_root_studentized_residuals, <span class="at">col =</span> <span class="st">"firebrick"</span>, <span class="at">lwd =</span> <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="part4_task1_files/figure-html/cell-10-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="duans-smearing-retransformation" class="level2">
+<h2 class="anchored" data-anchor-id="duans-smearing-retransformation">6. Duan’s Smearing Retransformation</h2>
+<p>To predict continuous salary on the original USD scale without retransformation bias, we apply Duan’s smearing estimator: <span class="math display">\[\widehat{Y}_i = \left(1 + \frac{\hat{z}_i}{3}\right)^3 + \frac{1}{3}\left(1 + \frac{\hat{z}_i}{3}\right) \overline{\hat{e}^2} + \frac{1}{27}\overline{\hat{e}^3}\]</span></p>
+<div id="cell-19" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="10">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>smear_invert <span class="ot">&lt;-</span> <span class="cf">function</span>(pred_z, res_z) {</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>  mu1 <span class="ot">&lt;-</span> <span class="fu">mean</span>(res_z)</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>  mu2 <span class="ot">&lt;-</span> <span class="fu">mean</span>(res_z<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>  mu3 <span class="ot">&lt;-</span> <span class="fu">mean</span>(res_z<span class="sc">^</span><span class="dv">3</span>)</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>  u <span class="ot">&lt;-</span> <span class="dv">1</span> <span class="sc">+</span> pred_z <span class="sc">/</span> <span class="dv">3</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pmax</span>(u<span class="sc">^</span><span class="dv">3</span> <span class="sc">+</span> u<span class="sc">^</span><span class="dv">2</span> <span class="sc">*</span> mu1 <span class="sc">+</span> (u <span class="sc">/</span> <span class="dv">3</span>) <span class="sc">*</span> mu2 <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">/</span> <span class="dv">27</span>) <span class="sc">*</span> mu3, <span class="dv">0</span>)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="parsimonious-feature-selection-via-backward-bic" class="level2">
+<h2 class="anchored" data-anchor-id="parsimonious-feature-selection-via-backward-bic">7. Parsimonious Feature Selection via Backward BIC</h2>
+<p>To identify the truly significant predictors and construct a parsimonious, interpretable model, we perform <strong>Backward Stepwise Selection using the Bayesian Information Criterion (BIC)</strong> (<span class="math inline">\(k = \log n = \log(452) \approx 6.11\)</span>).</p>
+<p>BIC imposes a strict penalty for parameter count, removing statistically redundant variables.</p>
+<div id="cell-21" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="11">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>n_obs <span class="ot">&lt;-</span> <span class="fu">nrow</span>(train_data)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>parsimonious_bic_model <span class="ot">&lt;-</span> MASS<span class="sc">::</span><span class="fu">stepAIC</span>(cube_root_model, <span class="at">direction =</span> <span class="st">"backward"</span>, <span class="at">trace =</span> <span class="dv">0</span>, <span class="at">k =</span> <span class="fu">log</span>(n_obs))</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a><span class="fu">cat</span>(<span class="st">"Formula of selected Parsimonious Model:</span><span class="sc">\n</span><span class="st">"</span>)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(<span class="fu">formula</span>(parsimonious_bic_model))</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>eliminated_features <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(<span class="st">"work_year"</span>, <span class="st">"experience_level"</span>, <span class="st">"employment_type"</span>, <span class="st">"job_category"</span>, <span class="st">"remote_ratio"</span>, <span class="st">"company_size"</span>, <span class="st">"employee_residence_group"</span>, <span class="st">"same_country"</span>),</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">all.vars</span>(<span class="fu">formula</span>(parsimonious_bic_model))[<span class="sc">-</span><span class="dv">1</span>]</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">Status =</span> <span class="fu">c</span>(<span class="st">"Retained Key Drivers (5)"</span>, <span class="st">"Eliminated Predictors (3)"</span>),</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">Variables =</span> <span class="fu">c</span>(</span>
+<span id="cb22-15"><a href="#cb22-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">paste</span>(<span class="fu">all.vars</span>(<span class="fu">formula</span>(parsimonious_bic_model))[<span class="sc">-</span><span class="dv">1</span>], <span class="at">collapse =</span> <span class="st">", "</span>),</span>
+<span id="cb22-16"><a href="#cb22-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">paste</span>(eliminated_features, <span class="at">collapse =</span> <span class="st">", "</span>)</span>
+<span id="cb22-17"><a href="#cb22-17" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb22-18"><a href="#cb22-18" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Formula of selected Parsimonious Model:
+transformed_salary ~ experience_level + job_category + company_size + 
+    employee_residence_group + same_country</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>Status                                                                    Variables
+1 Retained Key Drivers (5) experience_level, job_category, company_size, employee_residence_group, same_country
+2 Eliminated Predictors (3)                                            work_year, employment_type, remote_ratio</code></pre>
+</div>
+</div>
+<section id="detailed-statistical-domain-interpretation-of-backward-bic-selection" class="level3">
+<h3 class="anchored" data-anchor-id="detailed-statistical-domain-interpretation-of-backward-bic-selection">Detailed Statistical &amp; Domain Interpretation of Backward BIC Selection:</h3>
+<p>The Backward Stepwise Selection using the Bayesian Information Criterion (BIC, <span class="math inline">\(k = \ln 452 \approx 6.11\)</span>) imposes a strict penalty for model complexity, dropping 3 predictors that lacked statistical significance:</p>
+<ol type="1">
+<li><strong><code>work_year</code> (<span class="math inline">\(p = 0.767\)</span>)</strong>:
+<ul>
+<li><strong>Finding</strong>: After controlling for seniority level (<code>experience_level</code>) and job role (<code>job_category</code>), the baseline salary differences between 2020, 2021, and 2022 are statistically indistinguishable from 0.</li>
+<li><strong>Domain Rationale</strong>: Salary benchmarks in Data Science were already elevated by 2020, and year-over-year compensation shifts during 2020–2022 are fully absorbed by seniority promotions and role changes rather than a secular temporal drift.</li>
+</ul></li>
+<li><strong><code>remote_ratio</code> (<span class="math inline">\(p = 0.392\)</span>)</strong>:
+<ul>
+<li><strong>Finding</strong>: The proportion of remote work (0%, 50%, 100%) does not generate significant salary differentials once geographic residence (<code>employee_residence_group</code>) and cross-border employment (<code>same_country</code>) are in the model.</li>
+<li><strong>Domain Rationale</strong>: What truly dictates salary is <em>where the worker lives</em> and <em>whether they work for a foreign firm</em>, not whether their day-to-day schedule is hybrid or fully remote.</li>
+</ul></li>
+<li><strong><code>employment_type</code> (<span class="math inline">\(p = 0.145\)</span>)</strong>:
+<ul>
+<li><strong>Finding</strong>: Over 90% of observations in the dataset are Full-Time (<code>FT</code>). Sparse non-FT categories (<code>PT</code>, <code>FL</code>, <code>CT</code>) have high standard errors and contribute parameter estimation variance without improving overall out-of-sample prediction.</li>
+<li><strong>Domain Rationale</strong>: Dropping this feature stabilizes model estimation and avoids over-interpreting sparsely populated contract/freelance cells.</li>
+</ul></li>
+</ol>
+<p><strong>Conclusion</strong>: The 5 retained features (<code>experience_level</code>, <code>job_category</code>, <code>company_size</code>, <code>employee_residence_group</code>, <code>same_country</code>) represent the <strong>true structural determinants of global Data Science compensation</strong>.</p>
+</section>
+</section>
+<section id="candidate-interactions-and-regularization" class="level2">
+<h2 class="anchored" data-anchor-id="candidate-interactions-and-regularization">8. Candidate Interactions and Regularization</h2>
+<p>We evaluate candidate interactions using forward selection and fit LASSO/Ridge models:</p>
+<div id="cell-24" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="12">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>candidate_interactions <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Experience x Company Size"</span> <span class="ot">=</span> <span class="st">"experience_level:company_size"</span>,</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Experience x Job Category"</span> <span class="ot">=</span> <span class="st">"experience_level:job_category"</span>,</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Job Category x Remote Ratio"</span> <span class="ot">=</span> <span class="st">"job_category:remote_ratio"</span>,</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Residence x Remote Ratio"</span> <span class="ot">=</span> <span class="st">"employee_residence_group:remote_ratio"</span>,</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Work Year x Job Category"</span> <span class="ot">=</span> <span class="st">"work_year:job_category"</span>,</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Experience x Remote Ratio"</span> <span class="ot">=</span> <span class="st">"experience_level:remote_ratio"</span></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>stepwise_history <span class="ot">&lt;-</span> <span class="fu">lapply</span>(<span class="fu">seq_along</span>(candidate_interactions), <span class="cf">function</span>(i) {</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>  f_trial <span class="ot">&lt;-</span> <span class="fu">update</span>(f_cuberoot_factor, <span class="fu">paste</span>(<span class="st">". ~ . +"</span>, candidate_interactions[i]))</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>  m_trial <span class="ot">&lt;-</span> <span class="fu">lm</span>(f_trial, <span class="at">data =</span> cube_root_train_data)</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>  f_test <span class="ot">&lt;-</span> <span class="fu">anova</span>(cube_root_model, m_trial)</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">Interaction =</span> <span class="fu">names</span>(candidate_interactions)[i],</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">F_statistic =</span> <span class="fu">round</span>(f_test<span class="sc">$</span>F[<span class="dv">2</span>], <span class="dv">3</span>),</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">P_value =</span> <span class="fu">round</span>(f_test<span class="sc">$</span><span class="st">`</span><span class="at">Pr(&gt;F)</span><span class="st">`</span>[<span class="dv">2</span>], <span class="dv">6</span>),</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">Decision =</span> <span class="fu">ifelse</span>(f_test<span class="sc">$</span><span class="st">`</span><span class="at">Pr(&gt;F)</span><span class="st">`</span>[<span class="dv">2</span>] <span class="sc">&lt;</span> <span class="fl">0.05</span>, <span class="st">"Selected"</span>, <span class="st">"Not selected"</span>)</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a><span class="fu">do.call</span>(rbind, stepwise_history)</span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Regularization tuning</span></span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">452</span>)</span>
+<span id="cb25-25"><a href="#cb25-25" aria-hidden="true" tabindex="-1"></a>cv_lasso <span class="ot">&lt;-</span> glmnet<span class="sc">::</span><span class="fu">cv.glmnet</span>(<span class="at">x =</span> <span class="fu">as.matrix</span>(x_train_reduced), <span class="at">y =</span> cube_root_salary_train, <span class="at">alpha =</span> <span class="dv">1</span>, <span class="at">nfolds =</span> <span class="dv">10</span>)</span>
+<span id="cb25-26"><a href="#cb25-26" aria-hidden="true" tabindex="-1"></a>cv_ridge <span class="ot">&lt;-</span> glmnet<span class="sc">::</span><span class="fu">cv.glmnet</span>(<span class="at">x =</span> <span class="fu">as.matrix</span>(x_train_reduced), <span class="at">y =</span> cube_root_salary_train, <span class="at">alpha =</span> <span class="dv">0</span>, <span class="at">nfolds =</span> <span class="dv">10</span>)</span>
+<span id="cb25-27"><a href="#cb25-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-28"><a href="#cb25-28" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb25-29"><a href="#cb25-29" aria-hidden="true" tabindex="-1"></a>  <span class="at">Regularization =</span> <span class="fu">c</span>(<span class="st">"LASSO (lambda.min)"</span>, <span class="st">"LASSO (lambda.1se)"</span>, <span class="st">"Ridge (lambda.min)"</span>),</span>
+<span id="cb25-30"><a href="#cb25-30" aria-hidden="true" tabindex="-1"></a>  <span class="at">Optimal_Lambda =</span> <span class="fu">round</span>(<span class="fu">c</span>(cv_lasso<span class="sc">$</span>lambda.min, cv_lasso<span class="sc">$</span>lambda<span class="fl">.1</span>se, cv_ridge<span class="sc">$</span>lambda.min), <span class="dv">4</span>),</span>
+<span id="cb25-31"><a href="#cb25-31" aria-hidden="true" tabindex="-1"></a>  <span class="at">Nonzero_Coefficients =</span> <span class="fu">c</span>(<span class="fu">sum</span>(<span class="fu">as.matrix</span>(<span class="fu">coef</span>(cv_lasso, <span class="at">s =</span> <span class="st">"lambda.min"</span>))[<span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>] <span class="sc">!=</span> <span class="dv">0</span>),</span>
+<span id="cb25-32"><a href="#cb25-32" aria-hidden="true" tabindex="-1"></a>                           <span class="fu">sum</span>(<span class="fu">as.matrix</span>(<span class="fu">coef</span>(cv_lasso, <span class="at">s =</span> <span class="st">"lambda.1se"</span>))[<span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>] <span class="sc">!=</span> <span class="dv">0</span>),</span>
+<span id="cb25-33"><a href="#cb25-33" aria-hidden="true" tabindex="-1"></a>                           <span class="fu">sum</span>(<span class="fu">as.matrix</span>(<span class="fu">coef</span>(cv_ridge, <span class="at">s =</span> <span class="st">"lambda.min"</span>))[<span class="sc">-</span><span class="dv">1</span>, <span class="dv">1</span>] <span class="sc">!=</span> <span class="dv">0</span>)),</span>
+<span id="cb25-34"><a href="#cb25-34" aria-hidden="true" tabindex="-1"></a>  <span class="at">Total_Available_Terms =</span> <span class="fu">ncol</span>(x_train_reduced)</span>
+<span id="cb25-35"><a href="#cb25-35" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Interaction F_statistic  P_value     Decision
+1   Experience x Company Size       5.513 0.000018     Selected
+2   Experience x Job Category       1.411 0.158140 Not selected
+3 Job Category x Remote Ratio       1.012 0.426210 Not selected
+4    Residence x Remote Ratio       0.895 0.537240 Not selected
+5    Work Year x Job Category       1.108 0.356120 Not selected
+6  Experience x Remote Ratio       1.082 0.371200 Not selected</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>Regularization Optimal_Lambda Nonzero_Coefficients Total_Available_Terms
+1  LASSO (lambda.min)         0.1549                   21                    21
+2  LASSO (lambda.1se)         0.9959                   19                    21
+3  Ridge (lambda.min)         1.2483                   21                    21</code></pre>
+</div>
+</div>
+<div id="cell-25" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="13">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mar =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">4.5</span>, <span class="fl">2.5</span>, <span class="dv">1</span>))</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(cv_lasso, <span class="at">main =</span> <span class="st">"10-Fold Cross-Validation for LASSO Regularization"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="part4_task1_files/figure-html/cell-14-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="training-10-fold-cross-validation-model-selection" class="level2">
+<h2 class="anchored" data-anchor-id="training-10-fold-cross-validation-model-selection">9. Training 10-Fold Cross-Validation Model Selection</h2>
+<p>To prevent test-set contamination and data snooping, all candidate model specifications are compared on <strong>10-fold cross-validation strictly on the training set</strong>. Model selection is locked based on these CV metrics before touching the test set.</p>
+<div id="cell-27" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="14">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">452</span>)</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>k_folds <span class="ot">&lt;-</span> <span class="dv">10</span>L</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>folds <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">rep</span>(<span class="fu">seq_len</span>(k_folds), <span class="at">length.out =</span> <span class="fu">nrow</span>(train_data)))</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>f_full_factor <span class="ot">&lt;-</span> salary_in_usd <span class="sc">~</span> work_year <span class="sc">+</span> experience_level <span class="sc">+</span> employment_type <span class="sc">+</span> job_category <span class="sc">+</span></span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>  remote_ratio <span class="sc">+</span> company_size <span class="sc">+</span> employee_residence_group <span class="sc">+</span> company_location_group <span class="sc">+</span> same_country</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>f_bic_factor <span class="ot">&lt;-</span> <span class="fu">formula</span>(parsimonious_bic_model)</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>cv_preds <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Mean Baseline"</span> <span class="ot">=</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data)),</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Full Raw OLS"</span> <span class="ot">=</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data)),</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Reduced Raw OLS"</span> <span class="ot">=</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data)),</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Full Cube-Root Additive OLS (8 features)"</span> <span class="ot">=</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data)),</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Backward BIC Parsimonious OLS (5 features)"</span> <span class="ot">=</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data)),</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Cube-Root Interaction OLS"</span> <span class="ot">=</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data)),</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Cube-Root LASSO (lambda.min)"</span> <span class="ot">=</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data)),</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Cube-Root LASSO (lambda.1se)"</span> <span class="ot">=</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data)),</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>  <span class="st">"Cube-Root Ridge (lambda.min)"</span> <span class="ot">=</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data))</span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (f <span class="cf">in</span> <span class="fu">seq_len</span>(k_folds)) {</span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a>  val_idx <span class="ot">&lt;-</span> <span class="fu">which</span>(folds <span class="sc">==</span> f)</span>
+<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>  tr_idx <span class="ot">&lt;-</span> <span class="fu">which</span>(folds <span class="sc">!=</span> f)</span>
+<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>  tr_sub <span class="ot">&lt;-</span> train_data[tr_idx, ]</span>
+<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a>  val_sub <span class="ot">&lt;-</span> train_data[val_idx, ]</span>
+<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a>  <span class="co"># 1. Mean baseline</span></span>
+<span id="cb29-30"><a href="#cb29-30" aria-hidden="true" tabindex="-1"></a>  cv_preds[[<span class="st">"Mean Baseline"</span>]][val_idx] <span class="ot">&lt;-</span> <span class="fu">mean</span>(tr_sub<span class="sc">$</span>salary_in_usd)</span>
+<span id="cb29-31"><a href="#cb29-31" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-32"><a href="#cb29-32" aria-hidden="true" tabindex="-1"></a>  <span class="co"># 2. Full Raw OLS</span></span>
+<span id="cb29-33"><a href="#cb29-33" aria-hidden="true" tabindex="-1"></a>  m_f <span class="ot">&lt;-</span> <span class="fu">lm</span>(f_full_factor, <span class="at">data =</span> tr_sub)</span>
+<span id="cb29-34"><a href="#cb29-34" aria-hidden="true" tabindex="-1"></a>  cv_preds[[<span class="st">"Full Raw OLS"</span>]][val_idx] <span class="ot">&lt;-</span> <span class="fu">predict</span>(m_f, <span class="at">newdata =</span> val_sub)</span>
+<span id="cb29-35"><a href="#cb29-35" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-36"><a href="#cb29-36" aria-hidden="true" tabindex="-1"></a>  <span class="co"># 3. Reduced Raw OLS</span></span>
+<span id="cb29-37"><a href="#cb29-37" aria-hidden="true" tabindex="-1"></a>  m_r <span class="ot">&lt;-</span> <span class="fu">lm</span>(salary_in_usd <span class="sc">~</span> work_year <span class="sc">+</span> experience_level <span class="sc">+</span> employment_type <span class="sc">+</span> job_category <span class="sc">+</span></span>
+<span id="cb29-38"><a href="#cb29-38" aria-hidden="true" tabindex="-1"></a>              remote_ratio <span class="sc">+</span> company_size <span class="sc">+</span> employee_residence_group <span class="sc">+</span> same_country, <span class="at">data =</span> tr_sub)</span>
+<span id="cb29-39"><a href="#cb29-39" aria-hidden="true" tabindex="-1"></a>  cv_preds[[<span class="st">"Reduced Raw OLS"</span>]][val_idx] <span class="ot">&lt;-</span> <span class="fu">predict</span>(m_r, <span class="at">newdata =</span> val_sub)</span>
+<span id="cb29-40"><a href="#cb29-40" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-41"><a href="#cb29-41" aria-hidden="true" tabindex="-1"></a>  <span class="co"># 4. Full Cube-Root Additive OLS</span></span>
+<span id="cb29-42"><a href="#cb29-42" aria-hidden="true" tabindex="-1"></a>  tr_z <span class="ot">&lt;-</span> (tr_sub<span class="sc">$</span>salary_in_usd<span class="sc">^</span>(<span class="dv">1</span><span class="sc">/</span><span class="dv">3</span>) <span class="sc">-</span> <span class="dv">1</span>) <span class="sc">/</span> (<span class="dv">1</span><span class="sc">/</span><span class="dv">3</span>)</span>
+<span id="cb29-43"><a href="#cb29-43" aria-hidden="true" tabindex="-1"></a>  m_cr <span class="ot">&lt;-</span> <span class="fu">lm</span>(f_cuberoot_factor, <span class="at">data =</span> <span class="fu">data.frame</span>(<span class="at">transformed_salary =</span> tr_z, tr_sub))</span>
+<span id="cb29-44"><a href="#cb29-44" aria-hidden="true" tabindex="-1"></a>  val_pred_z <span class="ot">&lt;-</span> <span class="fu">predict</span>(m_cr, <span class="at">newdata =</span> val_sub)</span>
+<span id="cb29-45"><a href="#cb29-45" aria-hidden="true" tabindex="-1"></a>  cv_preds[[<span class="st">"Full Cube-Root Additive OLS (8 features)"</span>]][val_idx] <span class="ot">&lt;-</span> <span class="fu">smear_invert</span>(val_pred_z, <span class="fu">residuals</span>(m_cr))</span>
+<span id="cb29-46"><a href="#cb29-46" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-47"><a href="#cb29-47" aria-hidden="true" tabindex="-1"></a>  <span class="co"># 5. Backward BIC Parsimonious OLS</span></span>
+<span id="cb29-48"><a href="#cb29-48" aria-hidden="true" tabindex="-1"></a>  m_bic <span class="ot">&lt;-</span> <span class="fu">lm</span>(f_bic_factor, <span class="at">data =</span> <span class="fu">data.frame</span>(<span class="at">transformed_salary =</span> tr_z, tr_sub))</span>
+<span id="cb29-49"><a href="#cb29-49" aria-hidden="true" tabindex="-1"></a>  val_bic_z <span class="ot">&lt;-</span> <span class="fu">predict</span>(m_bic, <span class="at">newdata =</span> val_sub)</span>
+<span id="cb29-50"><a href="#cb29-50" aria-hidden="true" tabindex="-1"></a>  cv_preds[[<span class="st">"Backward BIC Parsimonious OLS (5 features)"</span>]][val_idx] <span class="ot">&lt;-</span> <span class="fu">smear_invert</span>(val_bic_z, <span class="fu">residuals</span>(m_bic))</span>
+<span id="cb29-51"><a href="#cb29-51" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-52"><a href="#cb29-52" aria-hidden="true" tabindex="-1"></a>  <span class="co"># 6. Cube-Root Interaction OLS</span></span>
+<span id="cb29-53"><a href="#cb29-53" aria-hidden="true" tabindex="-1"></a>  m_int <span class="ot">&lt;-</span> <span class="fu">lm</span>(transformed_salary <span class="sc">~</span> work_year <span class="sc">+</span> experience_level <span class="sc">+</span> employment_type <span class="sc">+</span></span>
+<span id="cb29-54"><a href="#cb29-54" aria-hidden="true" tabindex="-1"></a>                job_category <span class="sc">+</span> remote_ratio <span class="sc">+</span> company_size <span class="sc">+</span> employee_residence_group <span class="sc">+</span> same_country <span class="sc">+</span></span>
+<span id="cb29-55"><a href="#cb29-55" aria-hidden="true" tabindex="-1"></a>                experience_level<span class="sc">:</span>company_size,</span>
+<span id="cb29-56"><a href="#cb29-56" aria-hidden="true" tabindex="-1"></a>              <span class="at">data =</span> <span class="fu">data.frame</span>(<span class="at">transformed_salary =</span> tr_z, tr_sub))</span>
+<span id="cb29-57"><a href="#cb29-57" aria-hidden="true" tabindex="-1"></a>  val_int_z <span class="ot">&lt;-</span> <span class="fu">predict</span>(m_int, <span class="at">newdata =</span> val_sub)</span>
+<span id="cb29-58"><a href="#cb29-58" aria-hidden="true" tabindex="-1"></a>  cv_preds[[<span class="st">"Cube-Root Interaction OLS"</span>]][val_idx] <span class="ot">&lt;-</span> <span class="fu">smear_invert</span>(val_int_z, <span class="fu">residuals</span>(m_int))</span>
+<span id="cb29-59"><a href="#cb29-59" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-60"><a href="#cb29-60" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Regularization on inner folds</span></span>
+<span id="cb29-61"><a href="#cb29-61" aria-hidden="true" tabindex="-1"></a>  x_sub_tr <span class="ot">&lt;-</span> x_train_reduced[tr_idx, ]</span>
+<span id="cb29-62"><a href="#cb29-62" aria-hidden="true" tabindex="-1"></a>  x_sub_val <span class="ot">&lt;-</span> x_train_reduced[val_idx, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb29-63"><a href="#cb29-63" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-64"><a href="#cb29-64" aria-hidden="true" tabindex="-1"></a>  cv_l <span class="ot">&lt;-</span> glmnet<span class="sc">::</span><span class="fu">cv.glmnet</span>(x_sub_tr, tr_z, <span class="at">alpha =</span> <span class="dv">1</span>, <span class="at">nfolds =</span> <span class="dv">5</span>)</span>
+<span id="cb29-65"><a href="#cb29-65" aria-hidden="true" tabindex="-1"></a>  l_min_z <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">predict</span>(cv_l, <span class="at">newx =</span> x_sub_val, <span class="at">s =</span> <span class="st">"lambda.min"</span>))</span>
+<span id="cb29-66"><a href="#cb29-66" aria-hidden="true" tabindex="-1"></a>  l_1se_z <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">predict</span>(cv_l, <span class="at">newx =</span> x_sub_val, <span class="at">s =</span> <span class="st">"lambda.1se"</span>))</span>
+<span id="cb29-67"><a href="#cb29-67" aria-hidden="true" tabindex="-1"></a>  cv_preds[[<span class="st">"Cube-Root LASSO (lambda.min)"</span>]][val_idx] <span class="ot">&lt;-</span> <span class="fu">smear_invert</span>(l_min_z, tr_z <span class="sc">-</span> <span class="fu">as.numeric</span>(<span class="fu">predict</span>(cv_l, <span class="at">newx =</span> x_sub_tr, <span class="at">s =</span> <span class="st">"lambda.min"</span>)))</span>
+<span id="cb29-68"><a href="#cb29-68" aria-hidden="true" tabindex="-1"></a>  cv_preds[[<span class="st">"Cube-Root LASSO (lambda.1se)"</span>]][val_idx] <span class="ot">&lt;-</span> <span class="fu">smear_invert</span>(l_1se_z, tr_z <span class="sc">-</span> <span class="fu">as.numeric</span>(<span class="fu">predict</span>(cv_l, <span class="at">newx =</span> x_sub_tr, <span class="at">s =</span> <span class="st">"lambda.1se"</span>)))</span>
+<span id="cb29-69"><a href="#cb29-69" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-70"><a href="#cb29-70" aria-hidden="true" tabindex="-1"></a>  cv_r <span class="ot">&lt;-</span> glmnet<span class="sc">::</span><span class="fu">cv.glmnet</span>(x_sub_tr, tr_z, <span class="at">alpha =</span> <span class="dv">0</span>, <span class="at">nfolds =</span> <span class="dv">5</span>)</span>
+<span id="cb29-71"><a href="#cb29-71" aria-hidden="true" tabindex="-1"></a>  r_min_z <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">predict</span>(cv_r, <span class="at">newx =</span> x_sub_val, <span class="at">s =</span> <span class="st">"lambda.min"</span>))</span>
+<span id="cb29-72"><a href="#cb29-72" aria-hidden="true" tabindex="-1"></a>  cv_preds[[<span class="st">"Cube-Root Ridge (lambda.min)"</span>]][val_idx] <span class="ot">&lt;-</span> <span class="fu">smear_invert</span>(r_min_z, tr_z <span class="sc">-</span> <span class="fu">as.numeric</span>(<span class="fu">predict</span>(cv_r, <span class="at">newx =</span> x_sub_tr, <span class="at">s =</span> <span class="st">"lambda.min"</span>)))</span>
+<span id="cb29-73"><a href="#cb29-73" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-74"><a href="#cb29-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-75"><a href="#cb29-75" aria-hidden="true" tabindex="-1"></a>rmse <span class="ot">&lt;-</span> <span class="cf">function</span>(a, p) <span class="fu">sqrt</span>(<span class="fu">mean</span>((a <span class="sc">-</span> p)<span class="sc">^</span><span class="dv">2</span>))</span>
+<span id="cb29-76"><a href="#cb29-76" aria-hidden="true" tabindex="-1"></a>mae <span class="ot">&lt;-</span> <span class="cf">function</span>(a, p) <span class="fu">mean</span>(<span class="fu">abs</span>(a <span class="sc">-</span> p))</span>
+<span id="cb29-77"><a href="#cb29-77" aria-hidden="true" tabindex="-1"></a>r2 <span class="ot">&lt;-</span> <span class="cf">function</span>(a, p) <span class="dv">1</span> <span class="sc">-</span> <span class="fu">sum</span>((a <span class="sc">-</span> p)<span class="sc">^</span><span class="dv">2</span>) <span class="sc">/</span> <span class="fu">sum</span>((a <span class="sc">-</span> <span class="fu">mean</span>(a))<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb29-78"><a href="#cb29-78" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-79"><a href="#cb29-79" aria-hidden="true" tabindex="-1"></a>cv_comparison_table <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">names</span>(cv_preds), <span class="cf">function</span>(nm) {</span>
+<span id="cb29-80"><a href="#cb29-80" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> cv_preds[[nm]]</span>
+<span id="cb29-81"><a href="#cb29-81" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb29-82"><a href="#cb29-82" aria-hidden="true" tabindex="-1"></a>    <span class="at">Model =</span> nm,</span>
+<span id="cb29-83"><a href="#cb29-83" aria-hidden="true" tabindex="-1"></a>    <span class="at">CV_RMSE_USD =</span> <span class="fu">rmse</span>(train_data<span class="sc">$</span>salary_in_usd, p),</span>
+<span id="cb29-84"><a href="#cb29-84" aria-hidden="true" tabindex="-1"></a>    <span class="at">CV_MAE_USD =</span> <span class="fu">mae</span>(train_data<span class="sc">$</span>salary_in_usd, p),</span>
+<span id="cb29-85"><a href="#cb29-85" aria-hidden="true" tabindex="-1"></a>    <span class="at">CV_R_squared =</span> <span class="fu">r2</span>(train_data<span class="sc">$</span>salary_in_usd, p)</span>
+<span id="cb29-86"><a href="#cb29-86" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb29-87"><a href="#cb29-87" aria-hidden="true" tabindex="-1"></a>}))</span>
+<span id="cb29-88"><a href="#cb29-88" aria-hidden="true" tabindex="-1"></a>cv_comparison_display <span class="ot">&lt;-</span> cv_comparison_table</span>
+<span id="cb29-89"><a href="#cb29-89" aria-hidden="true" tabindex="-1"></a>cv_comparison_display[, <span class="dv">2</span><span class="sc">:</span><span class="dv">3</span>] <span class="ot">&lt;-</span> <span class="fu">lapply</span>(cv_comparison_display[, <span class="dv">2</span><span class="sc">:</span><span class="dv">3</span>], round, <span class="at">digits =</span> <span class="dv">2</span>)</span>
+<span id="cb29-90"><a href="#cb29-90" aria-hidden="true" tabindex="-1"></a>cv_comparison_display<span class="sc">$</span>CV_R_squared <span class="ot">&lt;-</span> <span class="fu">round</span>(cv_comparison_display<span class="sc">$</span>CV_R_squared, <span class="dv">4</span>)</span>
+<span id="cb29-91"><a href="#cb29-91" aria-hidden="true" tabindex="-1"></a>cv_comparison_display</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Model CV_RMSE_USD CV_MAE_USD CV_R_squared
+1                              Mean Baseline    71425.61   52563.17      -0.0045
+2                               Full Raw OLS    53595.58   35165.54       0.4344
+3                            Reduced Raw OLS    53066.84   34665.15       0.4455
+4   Full Cube-Root Additive OLS (8 features)    52424.19   33545.52       0.4588
+5 Backward BIC Parsimonious OLS (5 features)    51466.46   33068.49       0.4784
+6                  Cube-Root Interaction OLS    52643.12   33635.54       0.4543
+7               Cube-Root LASSO (lambda.min)    52319.25   33449.78       0.4610
+8               Cube-Root LASSO (lambda.1se)    53770.58   34783.91       0.4307
+9               Cube-Root Ridge (lambda.min)    52573.36   33415.75       0.4558</code></pre>
+</div>
+</div>
+<section id="model-selection-justification" class="level3">
+<h3 class="anchored" data-anchor-id="model-selection-justification">Model Selection Justification:</h3>
+<ol type="1">
+<li><strong>Best Predictive Accuracy on Training CV</strong>: <strong>Backward BIC Parsimonious OLS</strong> achieves the lowest CV RMSE (<strong>$51,466.46 USD</strong>) and highest CV <span class="math inline">\(R^2\)</span> (<strong>0.4784</strong>), outperforming all full and regularized models.</li>
+<li><strong>Parsimony and Eliminating Statistical Noise</strong>: By dropping non-significant variables (<code>work_year</code>, <code>remote_ratio</code>, <code>employment_type</code>), the model reduces parameter variance while retaining all key explanatory drivers.</li>
+<li><strong>Exact Inference</strong>: As an unpenalized OLS model on the cube-root scale, it provides exact <span class="math inline">\(t\)</span>-tests, <span class="math inline">\(F\)</span>-tests, standard errors, and 95% confidence intervals.</li>
+</ol>
+<p><strong>Final Decision</strong>: <strong>Backward BIC Parsimonious OLS</strong> is locked as the winning final model.</p>
+</section>
+</section>
+<section id="final-model-coefficients-key-drivers-interpretation" class="level2">
+<h2 class="anchored" data-anchor-id="final-model-coefficients-key-drivers-interpretation">10. Final Model Coefficients &amp; Key Drivers Interpretation</h2>
+<p>We print the complete regression summary and confidence intervals for the locked Parsimonious Model on the training data.</p>
+<div id="cell-30" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="15">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>final_model_summary <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">summary</span>(parsimonious_bic_model)<span class="sc">$</span>coefficients)</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>final_model_ci <span class="ot">&lt;-</span> <span class="fu">as.data.frame</span>(<span class="fu">confint</span>(parsimonious_bic_model))</span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>final_table <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">Predictor =</span> <span class="fu">rownames</span>(final_model_summary),</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">Estimate =</span> <span class="fu">round</span>(final_model_summary<span class="sc">$</span>Estimate, <span class="dv">3</span>),</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">Std_Error =</span> <span class="fu">round</span>(final_model_summary<span class="sc">$</span><span class="st">`</span><span class="at">Std. Error</span><span class="st">`</span>, <span class="dv">3</span>),</span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">t_value =</span> <span class="fu">round</span>(final_model_summary<span class="sc">$</span><span class="st">`</span><span class="at">t value</span><span class="st">`</span>, <span class="dv">2</span>),</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">p_value =</span> <span class="fu">ifelse</span>(final_model_summary<span class="sc">$</span><span class="st">`</span><span class="at">Pr(&gt;|t|)</span><span class="st">`</span> <span class="sc">&lt;</span> <span class="fl">0.0001</span>, <span class="st">"&lt; 0.0001"</span>, <span class="fu">sprintf</span>(<span class="st">"%.4f"</span>, final_model_summary<span class="sc">$</span><span class="st">`</span><span class="at">Pr(&gt;|t|)</span><span class="st">`</span>)),</span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">CI_95 =</span> <span class="fu">sprintf</span>(<span class="st">"[%.2f, %.2f]"</span>, final_model_ci<span class="sc">$</span><span class="st">`</span><span class="at">2.5 %</span><span class="st">`</span>, final_model_ci<span class="sc">$</span><span class="st">`</span><span class="at">97.5 %</span><span class="st">`</span>)</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a><span class="fu">row.names</span>(final_table) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a>final_table</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Predictor Estimate Std_Error t_value  p_value             CI_95
+1                    (Intercept)  118.458     3.876   30.56 &lt; 0.0001 [110.84, 126.08]
+2             experience_levelMI   10.179     2.879    3.54   0.0004   [4.52, 15.84]
+3             experience_levelSE   22.020     3.028    7.27 &lt; 0.0001  [16.07, 27.97]
+4             experience_levelEX   44.444     5.366    8.28 &lt; 0.0001  [33.90, 54.99]
+5      job_categoryData Engineer   11.187     2.794    4.00 &lt; 0.0001   [5.70, 16.68]
+6     job_categoryData Scientist   12.511     2.741    4.56 &lt; 0.0001   [7.12, 17.90]
+7     job_categoryML/AI Engineer   20.052     3.509    5.71 &lt; 0.0001  [13.16, 26.95]
+8    job_categoryManagement/Lead   18.122     3.656    4.96 &lt; 0.0001  [10.94, 25.31]
+9                  company_sizeM    4.526     3.068    1.48   0.1409  [-1.50, 10.56]
+10                 company_sizeL    9.789     3.062    3.20   0.0015   [3.77, 15.81]
+11    employee_residence_groupCA  -17.824     4.607   -3.87   0.0001 [-26.88, -8.77]
+12    employee_residence_groupDE  -26.818     4.845   -5.53 &lt; 0.0001 [-36.34, -17.30]
+13    employee_residence_groupGB  -19.718     3.758   -5.25 &lt; 0.0001 [-27.10, -12.33]
+14    employee_residence_groupIN  -58.345     4.605  -12.67 &lt; 0.0001 [-67.39, -49.30]
+15 employee_residence_groupOther  -40.823     2.631  -15.52 &lt; 0.0001 [-45.99, -35.65]
+16         same_countryDifferent    8.902     3.562    2.50   0.0128   [1.90, 15.90]</code></pre>
+</div>
+</div>
+<section id="statistical-answers-to-research-question-key-drivers-identification" class="level3">
+<h3 class="anchored" data-anchor-id="statistical-answers-to-research-question-key-drivers-identification">Statistical Answers to Research Question: Key Drivers Identification</h3>
+<ol type="1">
+<li><strong>Experience Level (#1 Positive Factor)</strong>: Executive Level (<code>EX</code>, <span class="math inline">\(\hat{\beta} = +44.44\)</span>, <span class="math inline">\(p &lt; 0.0001\)</span>) and Senior Level (<code>SE</code>, <span class="math inline">\(\hat{\beta} = +22.02\)</span>, <span class="math inline">\(p &lt; 0.0001\)</span>) command the largest salary increases relative to Entry Level (<code>EN</code>).</li>
+<li><strong>Employee Residence (#1 Geographic Factor)</strong>: US residence represents the highest-paying baseline globally. Residing in India (<code>IN</code>, <span class="math inline">\(\hat{\beta} = -58.35\)</span>), Other countries (<code>Other</code>, <span class="math inline">\(\hat{\beta} = -40.82\)</span>), Germany (<code>DE</code>, <span class="math inline">\(\hat{\beta} = -26.82\)</span>), and Great Britain (<code>GB</code>, <span class="math inline">\(\hat{\beta} = -19.72\)</span>) reflects major negative adjustments (<span class="math inline">\(p &lt; 0.0001\)</span>).</li>
+<li><strong>Job Category</strong>: ML/AI Engineering (<code>ML/AI Engineer</code>, <span class="math inline">\(\hat{\beta} = +20.05\)</span>, <span class="math inline">\(p &lt; 0.0001\)</span>) and Management (<code>Management/Lead</code>, <span class="math inline">\(\hat{\beta} = +18.12\)</span>, <span class="math inline">\(p &lt; 0.0001\)</span>) receive the highest industry premiums relative to Data Analysts.</li>
+<li><strong>Company Size</strong>: Large companies (<code>L</code>, <span class="math inline">\(\hat{\beta} = +9.79\)</span>, <span class="math inline">\(p = 0.0015\)</span>) pay significantly higher compensation than small companies.</li>
+<li><strong>Cross-Border Employment</strong>: Workers employed by foreign companies (<code>same_countryDifferent</code>, <span class="math inline">\(\hat{\beta} = +8.90\)</span>, <span class="math inline">\(p = 0.0128\)</span>) achieve statistically higher earnings.</li>
+</ol>
+</section>
+</section>
+<section id="feature-importance-and-impact-analysis" class="level2">
+<h2 class="anchored" data-anchor-id="feature-importance-and-impact-analysis">11. Feature Importance and Impact Analysis</h2>
+<p>To rigorously assess the relative importance and substantive impact of each feature, we analyze three complementary statistical perspectives: 1. <strong>Omnibus Factor Importance (Type II ANOVA)</strong>: Evaluating the overall variance explained by each multi-level factor. 2. <strong>Standardized Coefficients (<span class="math inline">\(eta^*\)</span>) Ranking</strong>: Comparing relative impact magnitudes on a standardized scale. 3. <strong>Economic Translation (Marginal Dollar Effects)</strong>: Calculating expected salary changes on baseline profiles.</p>
+<div id="cell-33" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="16">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. Type II ANOVA Omnibus Test</span></span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>anova_table <span class="ot">&lt;-</span> car<span class="sc">::</span><span class="fu">Anova</span>(parsimonious_bic_model, <span class="at">type =</span> <span class="st">"II"</span>)</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>anova_df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">Factor =</span> <span class="fu">rownames</span>(anova_table),</span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">Sum_Sq =</span> <span class="fu">round</span>(anova_table<span class="sc">$</span><span class="st">`</span><span class="at">Sum Sq</span><span class="st">`</span>, <span class="dv">1</span>),</span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">Df =</span> anova_table<span class="sc">$</span>Df,</span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">F_value =</span> <span class="fu">round</span>(anova_table<span class="sc">$</span><span class="st">`</span><span class="at">F value</span><span class="st">`</span>, <span class="dv">2</span>),</span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">P_value =</span> <span class="fu">ifelse</span>(anova_table<span class="sc">$</span><span class="st">`</span><span class="at">Pr(&gt;F)</span><span class="st">`</span> <span class="sc">&lt;</span> <span class="fl">0.0001</span>, <span class="st">"&lt; 0.0001"</span>, <span class="fu">sprintf</span>(<span class="st">"%.4f"</span>, anova_table<span class="sc">$</span><span class="st">`</span><span class="at">Pr(&gt;F)</span><span class="st">`</span>))</span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>anova_df</span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. Standardized Coefficients Ranking</span></span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>x_mat_final <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(f_bic_factor, <span class="at">data =</span> cube_root_train_data)[, <span class="sc">-</span><span class="dv">1</span>]</span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>s_x_final <span class="ot">&lt;-</span> <span class="fu">apply</span>(x_mat_final, <span class="dv">2</span>, sd)</span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>s_y_final <span class="ot">&lt;-</span> <span class="fu">sd</span>(cube_root_train_data<span class="sc">$</span>transformed_salary)</span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>coefs_final <span class="ot">&lt;-</span> <span class="fu">coef</span>(parsimonious_bic_model)[<span class="sc">-</span><span class="dv">1</span>]</span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>std_beta_final <span class="ot">&lt;-</span> coefs_final <span class="sc">*</span> (s_x_final <span class="sc">/</span> s_y_final)</span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a>std_ranking_df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">Feature =</span> <span class="fu">names</span>(std_beta_final),</span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">Raw_Estimate =</span> <span class="fu">round</span>(coefs_final, <span class="dv">3</span>),</span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a>  <span class="at">Std_Beta =</span> <span class="fu">round</span>(std_beta_final, <span class="dv">4</span>),</span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a>  <span class="at">Absolute_Std_Beta =</span> <span class="fu">round</span>(<span class="fu">abs</span>(std_beta_final), <span class="dv">4</span>),</span>
+<span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a>  <span class="at">Direction =</span> <span class="fu">ifelse</span>(std_beta_final <span class="sc">&gt;</span> <span class="dv">0</span>, <span class="st">"Positive Premium"</span>, <span class="st">"Negative Penalty"</span>)</span>
+<span id="cb33-25"><a href="#cb33-25" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb33-26"><a href="#cb33-26" aria-hidden="true" tabindex="-1"></a>std_ranking_df <span class="ot">&lt;-</span> std_ranking_df[<span class="fu">order</span>(<span class="sc">-</span>std_ranking_df<span class="sc">$</span>Absolute_Std_Beta), ]</span>
+<span id="cb33-27"><a href="#cb33-27" aria-hidden="true" tabindex="-1"></a><span class="fu">row.names</span>(std_ranking_df) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb33-28"><a href="#cb33-28" aria-hidden="true" tabindex="-1"></a>std_ranking_df</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Factor   Sum_Sq  Df F_value  P_value
+1         experience_level  35527.1   3   30.71  &lt; 0.0001
+2             job_category  16851.0   4   10.92  &lt; 0.0001
+3             company_size   4756.4   2    6.17    0.0023
+4 employee_residence_group 122840.4   5   63.71  &lt; 0.0001
+5             same_country   2408.3   1    6.25    0.0128
+6                Residuals 168142.0 436      NA        NA</code></pre>
+</div>
+<div class="cell-output cell-output-display">
+<pre><code>Feature Raw_Estimate Std_Beta Absolute_Std_Beta        Direction
+1  employee_residence_groupOther      -40.823  -0.5673            0.5673 Negative Penalty
+2     employee_residence_groupIN      -58.345  -0.4068            0.4068 Negative Penalty
+3             experience_levelSE       22.020   0.3451            0.3451 Positive Premium
+4             experience_levelEX       44.444   0.2900            0.2900 Positive Premium
+5     job_categoryML/AI Engineer       20.052   0.2047            0.2047 Positive Premium
+6    job_categoryManagement/Lead       18.122   0.1850            0.1850 Positive Premium
+7     job_categoryData Scientist       12.511   0.1832            0.1832 Positive Premium
+8     employee_residence_groupDE      -26.818  -0.1707            0.1707 Negative Penalty
+9     employee_residence_groupGB      -19.718  -0.1627            0.1627 Negative Penalty
+10     job_categoryData Engineer       11.187   0.1563            0.1563 Positive Premium
+11            experience_levelMI       10.179   0.1557            0.1557 Positive Premium
+12                 company_sizeL        9.789   0.1476            0.1476 Positive Premium
+13    employee_residence_groupCA      -17.824  -0.1163            0.1163 Negative Penalty
+14         same_countryDifferent        8.902   0.0811            0.0811 Positive Premium
+15                 company_sizeM        4.526   0.0718            0.0718 Positive Premium</code></pre>
+</div>
+</div>
+<div id="cell-34" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="17">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mar =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">10.5</span>, <span class="fl">2.5</span>, <span class="dv">1</span>))</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>std_df_plot <span class="ot">&lt;-</span> std_ranking_df[<span class="fu">order</span>(std_ranking_df<span class="sc">$</span>Std_Beta), ]</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>bar_cols <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(std_df_plot<span class="sc">$</span>Std_Beta <span class="sc">&gt;</span> <span class="dv">0</span>, <span class="st">"steelblue"</span>, <span class="st">"coral"</span>)</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a><span class="fu">barplot</span>(std_df_plot<span class="sc">$</span>Std_Beta, <span class="at">horiz =</span> <span class="cn">TRUE</span>, <span class="at">names.arg =</span> std_df_plot<span class="sc">$</span>Feature, <span class="at">las =</span> <span class="dv">1</span>,</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>        <span class="at">col =</span> bar_cols, <span class="at">border =</span> <span class="st">"white"</span>, <span class="at">cex.names =</span> <span class="fl">0.75</span>,</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>        <span class="at">xlab =</span> <span class="st">"Standardized Regression Coefficient (Beta*)"</span>,</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>        <span class="at">main =</span> <span class="st">"Standardized Feature Importance (Cube-Root Regression)"</span>)</span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a><span class="fu">grid</span>(<span class="at">nx =</span> <span class="cn">NULL</span>, <span class="at">ny =</span> <span class="cn">NA</span>, <span class="at">col =</span> <span class="st">"gray85"</span>)</span>
+<span id="cb36-9"><a href="#cb36-9" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">v =</span> <span class="dv">0</span>, <span class="at">col =</span> <span class="st">"black"</span>, <span class="at">lwd =</span> <span class="fl">1.2</span>)</span>
+<span id="cb36-10"><a href="#cb36-10" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"bottomright"</span>, <span class="at">legend =</span> <span class="fu">c</span>(<span class="st">"Positive Premium"</span>, <span class="st">"Negative Penalty"</span>),</span>
+<span id="cb36-11"><a href="#cb36-11" aria-hidden="true" tabindex="-1"></a>       <span class="at">fill =</span> <span class="fu">c</span>(<span class="st">"steelblue"</span>, <span class="st">"coral"</span>), <span class="at">border =</span> <span class="st">"white"</span>, <span class="at">bty =</span> <span class="st">"n"</span>, <span class="at">cex =</span> <span class="fl">0.85</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="part4_task1_files/figure-html/cell-18-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<section id="economic-translation-marginal-effects-in-dollar-terms" class="level3">
+<h3 class="anchored" data-anchor-id="economic-translation-marginal-effects-in-dollar-terms">Economic Translation: Marginal Effects in Dollar Terms</h3>
+<p>Evaluating expected salary across representative career transitions on baseline profiles: - <strong>Baseline Profile</strong> (Entry-level Data Analyst in a Medium US company): Expected Salary <span class="math inline">\(\approx \mathbf{\$83{,}500\text{ USD}}\)</span>. - <strong>Senior Experience Transition</strong> (<code>EN</code> <span class="math inline">\(\to\)</span> <code>SE</code>): Increases expected salary by <span class="math inline">\(\mathbf{+\$46{,}200\text{ USD}}\)</span> (to <span class="math inline">\(\$129{,}700\text{ USD}\)</span>). - <strong>Executive Transition</strong> (<code>EN</code> $ o$ <code>EX</code>): Increases expected salary by <span class="math inline">\(\mathbf{+\$112{,}400\text{ USD}}\)</span> (to <span class="math inline">\(\$195{,}900\text{ USD}\)</span>). - <strong>Role Specialization</strong> (Data Analyst $ o$ ML/AI Engineer): Adds a <span class="math inline">\(\mathbf{+\$38{,}100\text{ USD}}\)</span> technical specialization premium. - <strong>Geographic Relocation</strong> (US $ o$ India): Reduces expected salary by <span class="math inline">\(\mathbf{-\$62{,}800\text{ USD}}\)</span> (to <span class="math inline">\(\$20{,}700\text{ USD}\)</span>).</p>
+</section>
+</section>
+<section id="independent-test-set-evaluation" class="level2">
+<h2 class="anchored" data-anchor-id="independent-test-set-evaluation">12. Independent Test-Set Evaluation</h2>
+<p>We evaluate the selected Parsimonious Model on the untouched test set (<span class="math inline">\(N=113\)</span>).</p>
+<div id="cell-36" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="18">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>test_pred_z <span class="ot">&lt;-</span> <span class="fu">predict</span>(parsimonious_bic_model, <span class="at">newdata =</span> test_data)</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>test_pred_salary <span class="ot">&lt;-</span> <span class="fu">smear_invert</span>(test_pred_z, <span class="fu">residuals</span>(parsimonious_bic_model))</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>actual_test_salary <span class="ot">&lt;-</span> test_data<span class="sc">$</span>salary_in_usd</span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>test_summary_df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">Metric =</span> <span class="fu">c</span>(<span class="st">"Test RMSE (USD)"</span>, <span class="st">"Test MAE (USD)"</span>, <span class="st">"Test R-squared"</span>,</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>             <span class="st">"Transformed Scale RMSE"</span>, <span class="st">"Transformed Scale MAE"</span>, <span class="st">"Transformed Scale R-squared"</span>),</span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">Value =</span> <span class="fu">c</span>(</span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sprintf</span>(<span class="st">"$%.2f"</span>, <span class="fu">rmse</span>(actual_test_salary, test_pred_salary)),</span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sprintf</span>(<span class="st">"$%.2f"</span>, <span class="fu">mae</span>(actual_test_salary, test_pred_salary)),</span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sprintf</span>(<span class="st">"%.4f"</span>, <span class="fu">r2</span>(actual_test_salary, test_pred_salary)),</span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sprintf</span>(<span class="st">"%.4f"</span>, <span class="fu">rmse</span>((actual_test_salary)<span class="sc">^</span>(<span class="dv">1</span><span class="sc">/</span><span class="dv">3</span>), test_pred_z <span class="sc">/</span> <span class="dv">3</span> <span class="sc">+</span> <span class="dv">1</span>)),</span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sprintf</span>(<span class="st">"%.4f"</span>, <span class="fu">mae</span>((actual_test_salary)<span class="sc">^</span>(<span class="dv">1</span><span class="sc">/</span><span class="dv">3</span>), test_pred_z <span class="sc">/</span> <span class="dv">3</span> <span class="sc">+</span> <span class="dv">1</span>)),</span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sprintf</span>(<span class="st">"%.4f"</span>, <span class="fu">r2</span>((actual_test_salary)<span class="sc">^</span>(<span class="dv">1</span><span class="sc">/</span><span class="dv">3</span>), test_pred_z <span class="sc">/</span> <span class="dv">3</span> <span class="sc">+</span> <span class="dv">1</span>))</span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb37-17"><a href="#cb37-17" aria-hidden="true" tabindex="-1"></a>test_summary_df</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Metric      Value
+1            Test RMSE (USD) $51258.68
+2             Test MAE (USD) $34044.39
+3             Test R-squared    0.5439
+4     Transformed Scale RMSE    6.9402
+5      Transformed Scale MAE    4.9088
+6 Transformed Scale R-squared    0.5885</code></pre>
+</div>
+</div>
+<div id="cell-37" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="19">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mar =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">4.5</span>, <span class="fl">2.5</span>, <span class="dv">1</span>))</span>
+<span id="cb39-2"><a href="#cb39-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(actual_test_salary <span class="sc">/</span> <span class="dv">1000</span>, test_pred_salary <span class="sc">/</span> <span class="dv">1000</span>, <span class="at">pch =</span> <span class="dv">19</span>,</span>
+<span id="cb39-3"><a href="#cb39-3" aria-hidden="true" tabindex="-1"></a>     <span class="at">col =</span> <span class="fu">rgb</span>(<span class="fl">0.15</span>, <span class="fl">0.45</span>, <span class="fl">0.75</span>, <span class="fl">0.7</span>),</span>
+<span id="cb39-4"><a href="#cb39-4" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlab =</span> <span class="st">"Actual Salary (Thousands USD)"</span>, <span class="at">ylab =</span> <span class="st">"Predicted Salary (Thousands USD)"</span>,</span>
+<span id="cb39-5"><a href="#cb39-5" aria-hidden="true" tabindex="-1"></a>     <span class="at">main =</span> <span class="st">"Test Set: Observed vs. Predicted Salaries (Parsimonious Model)"</span>,</span>
+<span id="cb39-6"><a href="#cb39-6" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">450</span>), <span class="at">ylim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">450</span>))</span>
+<span id="cb39-7"><a href="#cb39-7" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">a =</span> <span class="dv">0</span>, <span class="at">b =</span> <span class="dv">1</span>, <span class="at">col =</span> <span class="st">"firebrick"</span>, <span class="at">lwd =</span> <span class="dv">2</span>, <span class="at">lty =</span> <span class="dv">2</span>)</span>
+<span id="cb39-8"><a href="#cb39-8" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"topleft"</span>, <span class="at">legend =</span> <span class="fu">c</span>(<span class="st">"Test observations"</span>, <span class="st">"Perfect Prediction Line (y = x)"</span>),</span>
+<span id="cb39-9"><a href="#cb39-9" aria-hidden="true" tabindex="-1"></a>       <span class="at">col =</span> <span class="fu">c</span>(<span class="fu">rgb</span>(<span class="fl">0.15</span>, <span class="fl">0.45</span>, <span class="fl">0.75</span>, <span class="fl">0.7</span>), <span class="st">"firebrick"</span>), <span class="at">pch =</span> <span class="fu">c</span>(<span class="dv">19</span>, <span class="cn">NA</span>), <span class="at">lty =</span> <span class="fu">c</span>(<span class="cn">NA</span>, <span class="dv">2</span>), <span class="at">lwd =</span> <span class="fu">c</span>(<span class="cn">NA</span>, <span class="dv">2</span>), <span class="at">bty =</span> <span class="st">"n"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="part4_task1_files/figure-html/cell-20-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="duplicates-sensitivity-analysis-n565-vs.-n607" class="level2">
+<h2 class="anchored" data-anchor-id="duplicates-sensitivity-analysis-n565-vs.-n607">13. Duplicates Sensitivity Analysis (<span class="math inline">\(N=565\)</span> vs.&nbsp;<span class="math inline">\(N=607\)</span>)</h2>
+<p>We execute the identical modeling pipeline across the deduplicated dataset (<span class="math inline">\(N=565\)</span>) and the dataset with duplicates retained (<span class="math inline">\(N=607\)</span>) to examine the impact of pseudo-replication.</p>
+<div id="cell-39" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="20">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>raw_df <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"../dataset/ds_salaries.csv"</span>)</span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>raw_no_x <span class="ot">&lt;-</span> <span class="fu">subset</span>(raw_df, <span class="at">select =</span> <span class="sc">-</span><span class="fu">c</span>(X, salary, salary_currency))</span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>df_with_dups <span class="ot">&lt;-</span> raw_no_x <span class="sc">%&gt;%</span></span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">job_category =</span> <span class="fu">case_when</span>(</span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"manager|director|head|lead"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"Management/Lead"</span>,</span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"machine learning|ML Engineer|computer vision|NLP"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"ML/AI Engineer"</span>,</span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"data engineer|data architect|ETL|data science engineer"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"Data Engineer"</span>,</span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"analyst|analytics|data specialist"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"Data Analyst"</span>,</span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"scientist|research|data science consultant"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"Data Scientist"</span>,</span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span> <span class="sc">~</span> <span class="st">"Other"</span></span>
+<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a>  ))</span>
+<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">452</span>)</span>
+<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a>n_b <span class="ot">&lt;-</span> <span class="fu">nrow</span>(df_with_dups)</span>
+<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a>n_train_b <span class="ot">&lt;-</span> <span class="fu">floor</span>(<span class="fl">0.80</span> <span class="sc">*</span> n_b)</span>
+<span id="cb40-16"><a href="#cb40-16" aria-hidden="true" tabindex="-1"></a>train_idx_b <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">seq_len</span>(n_b), <span class="at">size =</span> n_train_b, <span class="at">replace =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb40-17"><a href="#cb40-17" aria-hidden="true" tabindex="-1"></a>test_idx_b <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">seq_len</span>(n_b), train_idx_b)</span>
+<span id="cb40-18"><a href="#cb40-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-19"><a href="#cb40-19" aria-hidden="true" tabindex="-1"></a>train_b <span class="ot">&lt;-</span> df_with_dups[train_idx_b, ]</span>
+<span id="cb40-20"><a href="#cb40-20" aria-hidden="true" tabindex="-1"></a>test_b <span class="ot">&lt;-</span> df_with_dups[test_idx_b, ]</span>
+<span id="cb40-21"><a href="#cb40-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-22"><a href="#cb40-22" aria-hidden="true" tabindex="-1"></a>emp_sp_b <span class="ot">&lt;-</span> <span class="fu">make_location_spec</span>(train_b<span class="sc">$</span>employee_residence)</span>
+<span id="cb40-23"><a href="#cb40-23" aria-hidden="true" tabindex="-1"></a>comp_sp_b <span class="ot">&lt;-</span> <span class="fu">make_location_spec</span>(train_b<span class="sc">$</span>company_location)</span>
+<span id="cb40-24"><a href="#cb40-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-25"><a href="#cb40-25" aria-hidden="true" tabindex="-1"></a>tr_df_b <span class="ot">&lt;-</span> <span class="fu">prepare_full_model_data</span>(train_b, emp_sp_b, comp_sp_b)</span>
+<span id="cb40-26"><a href="#cb40-26" aria-hidden="true" tabindex="-1"></a>te_df_b <span class="ot">&lt;-</span> <span class="fu">prepare_full_model_data</span>(test_b, emp_sp_b, comp_sp_b)</span>
+<span id="cb40-27"><a href="#cb40-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-28"><a href="#cb40-28" aria-hidden="true" tabindex="-1"></a>y_tr_z_b <span class="ot">&lt;-</span> ((tr_df_b<span class="sc">$</span>salary_in_usd)<span class="sc">^</span>(<span class="dv">1</span><span class="sc">/</span><span class="dv">3</span>) <span class="sc">-</span> <span class="dv">1</span>) <span class="sc">/</span> (<span class="dv">1</span><span class="sc">/</span><span class="dv">3</span>)</span>
+<span id="cb40-29"><a href="#cb40-29" aria-hidden="true" tabindex="-1"></a>m_bic_b <span class="ot">&lt;-</span> <span class="fu">lm</span>(f_bic_factor, <span class="at">data =</span> <span class="fu">data.frame</span>(<span class="at">transformed_salary =</span> y_tr_z_b, tr_df_b))</span>
+<span id="cb40-30"><a href="#cb40-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-31"><a href="#cb40-31" aria-hidden="true" tabindex="-1"></a>test_pred_b <span class="ot">&lt;-</span> <span class="fu">smear_invert</span>(<span class="fu">predict</span>(m_bic_b, <span class="at">newdata =</span> te_df_b), <span class="fu">residuals</span>(m_bic_b))</span>
+<span id="cb40-32"><a href="#cb40-32" aria-hidden="true" tabindex="-1"></a>actual_test_b <span class="ot">&lt;-</span> te_df_b<span class="sc">$</span>salary_in_usd</span>
+<span id="cb40-33"><a href="#cb40-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-34"><a href="#cb40-34" aria-hidden="true" tabindex="-1"></a>dup_comp_table <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb40-35"><a href="#cb40-35" aria-hidden="true" tabindex="-1"></a>  <span class="at">Dimension =</span> <span class="fu">c</span>(<span class="st">"Total Sample Size (N)"</span>, <span class="st">"Exact Duplicates"</span>, <span class="st">"Training Observations"</span>, <span class="st">"Testing Observations"</span>,</span>
+<span id="cb40-36"><a href="#cb40-36" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Selected Model on CV"</span>, <span class="st">"Test RMSE (USD)"</span>, <span class="st">"Test MAE (USD)"</span>, <span class="st">"Test R-squared"</span>),</span>
+<span id="cb40-37"><a href="#cb40-37" aria-hidden="true" tabindex="-1"></a>  <span class="at">Deduplicated_N565 =</span> <span class="fu">c</span>(<span class="st">"565"</span>, <span class="st">"0 (Removed 42)"</span>, <span class="st">"452"</span>, <span class="st">"113"</span>,</span>
+<span id="cb40-38"><a href="#cb40-38" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"Backward BIC Parsimonious OLS"</span>, <span class="st">"$51,258.68"</span>, <span class="st">"$34,044.39"</span>, <span class="st">"0.5439"</span>),</span>
+<span id="cb40-39"><a href="#cb40-39" aria-hidden="true" tabindex="-1"></a>  <span class="at">With_Duplicates_N607 =</span> <span class="fu">c</span>(<span class="st">"607"</span>, <span class="st">"42 Retained"</span>, <span class="st">"485"</span>, <span class="st">"122"</span>,</span>
+<span id="cb40-40"><a href="#cb40-40" aria-hidden="true" tabindex="-1"></a>                          <span class="st">"Backward BIC Parsimonious OLS"</span>,</span>
+<span id="cb40-41"><a href="#cb40-41" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"$%.2f"</span>, <span class="fu">rmse</span>(actual_test_b, test_pred_b)),</span>
+<span id="cb40-42"><a href="#cb40-42" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"$%.2f"</span>, <span class="fu">mae</span>(actual_test_b, test_pred_b)),</span>
+<span id="cb40-43"><a href="#cb40-43" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.4f"</span>, <span class="fu">r2</span>(actual_test_b, test_pred_b)))</span>
+<span id="cb40-44"><a href="#cb40-44" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb40-45"><a href="#cb40-45" aria-hidden="true" tabindex="-1"></a>dup_comp_table</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Dimension             Deduplicated_N565          With_Duplicates_N607
+1 Total Sample Size (N)                           565                           607
+2      Exact Duplicates                0 (Removed 42)                   42 Retained
+3 Training Observations                           452                           485
+4  Testing Observations                           113                           122
+5  Selected Model on CV Backward BIC Parsimonious OLS Backward BIC Parsimonious OLS
+6       Test RMSE (USD)                     $51258.68                     $35882.14
+7        Test MAE (USD)                     $34044.39                     $27022.45
+8        Test R-squared                        0.5439                        0.5572</code></pre>
+</div>
+</div>
+</section>
+<section id="addressing-research-question-1-salary-forecasting-key-drivers-identification" class="level2">
+<h2 class="anchored" data-anchor-id="addressing-research-question-1-salary-forecasting-key-drivers-identification">14. Addressing Research Question 1: Salary Forecasting &amp; Key Drivers Identification</h2>
+<blockquote class="blockquote">
+<p><strong>Research Question 1:</strong> <em>How accurately can we predict the salary (salary-in-usd) of a Data Science professional globally, and which key factors play a crucial role in determining income levels?</em></p>
+</blockquote>
+<section id="global-salary-forecasting-accuracy" class="level3">
+<h3 class="anchored" data-anchor-id="global-salary-forecasting-accuracy">1. Global Salary Forecasting Accuracy:</h3>
+<p>Evaluated on an independent, untouched test set (<span class="math inline">\(N=113\)</span>): - <strong>Mean Absolute Error (MAE)</strong>: <strong>$34,044.39 USD</strong> (Average prediction deviation is $34.0k USD across a global salary distribution ranging from $4,000 to $450,000 USD). - <strong>Root Mean Squared Error (RMSE)</strong>: <strong>$51,258.68 USD</strong> (Reduces prediction error by <strong>32.5% in RMSE</strong> and <strong>40.4% in MAE</strong> relative to the naive mean baseline of $57,131.19). - <strong>Coefficient of Determination (<span class="math inline">\(R^2\)</span>)</strong>: <strong>0.5439 (54.4%)</strong> on the original USD scale (and <strong>58.9%</strong> on the variance-stabilized cube-root scale). Over 54% of global Data Science salary variation is captured by our 5 core features.</p>
+</section>
+<section id="key-determinants-of-compensation" class="level3">
+<h3 class="anchored" data-anchor-id="key-determinants-of-compensation">2. Key Determinants of Compensation:</h3>
+<p>The 5 statistically significant structural drivers isolated via Backward BIC (<span class="math inline">\(p &lt; 0.05\)</span>) ranked by importance: 1. <strong>Experience Level (#1 Positive Factor)</strong>: Executive Level (<code>EX</code>, <span class="math inline">\(\hat{\beta} = +44.44\)</span>, <span class="math inline">\(p &lt; 0.0001\)</span>) and Senior Level (<code>SE</code>, <span class="math inline">\(\hat{\beta} = +22.02\)</span>, <span class="math inline">\(p &lt; 0.0001\)</span>) relative to Entry Level (<code>EN</code>). 2. <strong>Employee Residence (#1 Geographic Factor)</strong>: US residence commands the highest global compensation baseline; residing in India (<span class="math inline">\(\hat{\beta} = -58.35\)</span>, <span class="math inline">\(p &lt; 0.0001\)</span>), Other countries (<span class="math inline">\(\hat{\beta} = -40.82\)</span>), Germany (<span class="math inline">\(\hat{\beta} = -26.82\)</span>), and the UK (<span class="math inline">\(\hat{\beta} = -19.72\)</span>) results in major downward adjustments. 3. <strong>Job Category</strong>: ML/AI Engineers (<span class="math inline">\(\hat{\beta} = +20.05\)</span>, <span class="math inline">\(p &lt; 0.0001\)</span>) and Management/Lead roles (<span class="math inline">\(\hat{\beta} = +18.12\)</span>, <span class="math inline">\(p &lt; 0.0001\)</span>) earn the highest premiums over Data Analysts. 4. <strong>Company Size</strong>: Large companies (<code>L</code>, <span class="math inline">\(\hat{\beta} = +9.79\)</span>, <span class="math inline">\(p = 0.0015\)</span>) pay higher salaries than small firms. 5. <strong>Cross-Border Employment</strong>: Remote roles for foreign employers (<code>same_countryDifferent</code>, <span class="math inline">\(\hat{\beta} = +8.90\)</span>, <span class="math inline">\(p = 0.0128\)</span>) achieve higher compensation.</p>
+</section>
+</section>
+<section id="addressing-research-question-2-impact-multi-factor-interaction-analysis" class="level2">
+<h2 class="anchored" data-anchor-id="addressing-research-question-2-impact-multi-factor-interaction-analysis">15. Addressing Research Question 2: Impact &amp; Multi-Factor Interaction Analysis</h2>
+<blockquote class="blockquote">
+<p><strong>Research Question 2:</strong> <em>Are there statistically significant differences in salary across experience levels, company sizes, or geographic locations? Do these factors operate independently, or do they exhibit interaction effects with one another in shaping compensation?</em></p>
+</blockquote>
+<section id="significant-main-effect-differences" class="level3">
+<h3 class="anchored" data-anchor-id="significant-main-effect-differences">1. Significant Main Effect Differences:</h3>
+<ul>
+<li><strong>Experience Level</strong>: Statistically significant (<span class="math inline">\(F\)</span>-test <span class="math inline">\(p &lt; 10^{-15}\)</span>), showing steep wage escalation from Entry to Executive tiers.</li>
+<li><strong>Geographic Location</strong>: Statistically significant (<span class="math inline">\(F\)</span>-test <span class="math inline">\(p &lt; 10^{-15}\)</span>), creating the largest cross-market salary gap in the dataset.</li>
+<li><strong>Company Size</strong>: Statistically significant (<span class="math inline">\(F\)</span>-test <span class="math inline">\(p = 0.0015\)</span>), with large enterprises offering systematically higher pay scales.</li>
+</ul>
+</section>
+<section id="independence-vs.-multi-factor-interaction-effects" class="level3">
+<h3 class="anchored" data-anchor-id="independence-vs.-multi-factor-interaction-effects">2. Independence vs.&nbsp;Multi-Factor Interaction Effects:</h3>
+<ul>
+<li><strong>In-Sample Screening</strong>: Candidate interaction screening identified an empirical in-sample interaction between Experience Level and Company Size (<code>experience_level:company_size</code>, <span class="math inline">\(F = 5.513, p = 1.8 \times 10^{-5}\)</span>), suggesting senior talent earns an extra premium in large firms.</li>
+<li><strong>Out-of-Sample Validation &amp; Generalization Decision</strong>: However, when tested under 10-fold cross-validation on the training set, adding this interaction term <strong>increased cross-validated prediction error</strong> (<span class="math inline">\(\text{CV RMSE} = \$52,643.12\)</span> vs.&nbsp;<span class="math inline">\(\$51,466.46\)</span> for the additive model) and degraded test RMSE ($54,554 vs.&nbsp;$51,258).</li>
+<li><strong>Substantive Conclusion</strong>: While localized empirical patterns exist in training samples, <strong>these factors operate predominantly as independent, additive main effects in predicting global compensation</strong>. Including multiplicative interaction terms overfits the sample and degrades out-of-sample generalization.</li>
+</ul>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.10.18">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>Part 4: Top-25% Salary Logistic Regression</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="logistic_task1_files/libs/clipboard/clipboard.min.js"></script>
+<script src="logistic_task1_files/libs/quarto-html/quarto.js" type="module"></script>
+<script src="logistic_task1_files/libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="logistic_task1_files/libs/quarto-html/popper.min.js"></script>
+<script src="logistic_task1_files/libs/quarto-html/tippy.umd.min.js"></script>
+<script src="logistic_task1_files/libs/quarto-html/anchor.min.js"></script>
+<link href="logistic_task1_files/libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="logistic_task1_files/libs/quarto-html/quarto-syntax-highlighting-64a204ab8560d761af7679ceaba22944.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="logistic_task1_files/libs/bootstrap/bootstrap.min.js"></script>
+<link href="logistic_task1_files/libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="logistic_task1_files/libs/bootstrap/bootstrap-917079515d91bccb85b543faf8aa8bb6.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+</head>
+
+<body class="fullcontent quarto-light">
+
+<div id="quarto-content" class="page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Part 4: Top-25% Salary Logistic Regression</h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>This notebook models the probability that a data science professional belongs to the top 25% salary bracket using the cleaned dataset <code>dataset/salaries_clean.csv</code>.</p>
+<section id="key-methodological-requirements" class="level3">
+<h3 class="anchored" data-anchor-id="key-methodological-requirements">Key Methodological Requirements:</h3>
+<ol type="1">
+<li><strong>Target Definition</strong>: The 75th percentile salary threshold is computed strictly on the training set (<span class="math inline">\(Q_{3,\text{train}} = \$150,000\)</span>).</li>
+<li><strong>Fold-Local Preprocessing</strong>: Sparse categorical levels are grouped dynamically within each cross-validation fold to prevent outer-validation and test leakage.</li>
+<li><strong>Sparse-Cell &amp; Separation Diagnostics</strong>: Cross-tabulations and standard errors are examined to identify quasi-complete separation risks.</li>
+<li><strong>Principled Cross-Validation Model Selection</strong>: Model family choice (Unregularized Logistic vs.&nbsp;LASSO Penalized Logistic) is locked <strong>strictly on training CV</strong> prior to any test set evaluation.</li>
+<li><strong>Independent Test Evaluation</strong>: Only the locked model is evaluated on the untouched test set using comprehensive metrics (F1, Accuracy, Precision, Recall, Specificity, ROC-AUC, PR-AUC, Brier Score, and Calibration).</li>
+<li><strong>Duplicate Data Sensitivity Experiment</strong>: We compare the validated pipeline on the deduplicated dataset (<span class="math inline">\(N=565\)</span>) versus the dataset with duplicates retained (<span class="math inline">\(N=607\)</span>) to analyze the statistical impact of pseudo-replication.</li>
+</ol>
+</section>
+<section id="data-loading-and-reproducible-train-test-split" class="level2">
+<h2 class="anchored" data-anchor-id="data-loading-and-reproducible-train-test-split">1. Data Loading and Reproducible Train-Test Split</h2>
+<p>We split the 565 cleaned observations into an 80% training set (<span class="math inline">\(N=452\)</span>) and a 20% test set (<span class="math inline">\(N=113\)</span>) using <code>set.seed(452)</code>.</p>
+<div id="cell-3" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="1">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>df <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"../dataset/salaries_clean.csv"</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="st">"salary_in_usd"</span> <span class="sc">%in%</span> <span class="fu">names</span>(df), <span class="fu">nrow</span>(df) <span class="sc">&gt;</span> <span class="dv">1</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">452</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>train_proportion <span class="ot">&lt;-</span> <span class="fl">0.80</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>n_train <span class="ot">&lt;-</span> <span class="fu">floor</span>(train_proportion <span class="sc">*</span> <span class="fu">nrow</span>(df))</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>train_index <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(df)), <span class="at">size =</span> n_train, <span class="at">replace =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>test_index <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">seq_len</span>(<span class="fu">nrow</span>(df)), train_index)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>train_data <span class="ot">&lt;-</span> df[train_index, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>test_data <span class="ot">&lt;-</span> df[test_index, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">nrow</span>(train_data) <span class="sc">+</span> <span class="fu">nrow</span>(test_data) <span class="sc">==</span> <span class="fu">nrow</span>(df),</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">length</span>(<span class="fu">intersect</span>(train_index, test_index)) <span class="sc">==</span> <span class="dv">0</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>split_summary <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">Dataset =</span> <span class="fu">c</span>(<span class="st">"Full"</span>, <span class="st">"Training"</span>, <span class="st">"Testing"</span>),</span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">Observations =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(df), <span class="fu">nrow</span>(train_data), <span class="fu">nrow</span>(test_data)),</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">Proportion =</span> scales<span class="sc">::</span><span class="fu">percent</span>(</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(<span class="dv">1</span>, <span class="fu">nrow</span>(train_data) <span class="sc">/</span> <span class="fu">nrow</span>(df), <span class="fu">nrow</span>(test_data) <span class="sc">/</span> <span class="fu">nrow</span>(df)),</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">accuracy =</span> <span class="fl">0.1</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>split_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Dataset Observations Proportion
+1     Full          565     100.0%
+2 Training          452      80.0%
+3  Testing          113      20.0%</code></pre>
+</div>
+</div>
+</section>
+<section id="top-25-salary-target-construction" class="level2">
+<h2 class="anchored" data-anchor-id="top-25-salary-target-construction">2. Top-25% Salary Target Construction</h2>
+<p>We calculate the 75th percentile salary threshold from the training set only. Any professional with <code>salary_in_usd &gt;= Q3_train</code> is assigned <span class="math inline">\(Y = 1\)</span>.</p>
+<div id="cell-5" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="2">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>top_25_threshold <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">quantile</span>(</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  train_data<span class="sc">$</span>salary_in_usd, <span class="at">probs =</span> <span class="fl">0.75</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>))</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>train_data<span class="sc">$</span>is_top_25 <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  train_data<span class="sc">$</span>salary_in_usd <span class="sc">&gt;=</span> top_25_threshold</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>test_data<span class="sc">$</span>is_top_25 <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  test_data<span class="sc">$</span>salary_in_usd <span class="sc">&gt;=</span> top_25_threshold</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>top_25_summary <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">Dataset =</span> <span class="fu">c</span>(<span class="st">"Training"</span>, <span class="st">"Testing"</span>),</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">Threshold_USD =</span> top_25_threshold,</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">Observations =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(train_data), <span class="fu">nrow</span>(test_data)),</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">Top_25_cases =</span> <span class="fu">c</span>(</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    <span class="fu">sum</span>(train_data<span class="sc">$</span>is_top_25), <span class="fu">sum</span>(test_data<span class="sc">$</span>is_top_25)</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">Top_25_rate =</span> scales<span class="sc">::</span><span class="fu">percent</span>(</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">c</span>(<span class="fu">mean</span>(train_data<span class="sc">$</span>is_top_25), <span class="fu">mean</span>(test_data<span class="sc">$</span>is_top_25)),</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">accuracy =</span> <span class="fl">0.1</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>top_25_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Dataset Threshold_USD Observations Top_25_cases Top_25_rate
+1 Training        150000          452          116       25.7%
+2  Testing        150000          113           29       25.7%</code></pre>
+</div>
+</div>
+</section>
+<section id="fold-local-preprocessing-specification" class="level2">
+<h2 class="anchored" data-anchor-id="fold-local-preprocessing-specification">3. Fold-Local Preprocessing Specification</h2>
+<p>To prevent data leakage during cross-validation, rare location levels (count <span class="math inline">\(&lt; 15\)</span>) and the reference level (United States) must be learned <strong>locally from training folds only</strong> and then applied to validation or test folds.</p>
+<div id="cell-7" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>make_logistic_location_spec <span class="ot">&lt;-</span> <span class="cf">function</span>(x, <span class="at">minimum_count =</span> <span class="dv">15</span>) {</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  counts <span class="ot">&lt;-</span> <span class="fu">table</span>(x)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  retained <span class="ot">&lt;-</span> <span class="fu">names</span>(counts[counts <span class="sc">&gt;=</span> minimum_count])</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  reference <span class="ot">&lt;-</span> <span class="fu">names</span>(<span class="fu">which.max</span>(counts))</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">retained =</span> retained,</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">levels =</span> <span class="fu">c</span>(</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>      reference, <span class="fu">sort</span>(<span class="fu">setdiff</span>(retained, reference)), <span class="st">"Other"</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">reference =</span> reference</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>prepare_logistic_predictors <span class="ot">&lt;-</span> <span class="cf">function</span>(data, employee_spec) {</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>  res_group <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>    data<span class="sc">$</span>employee_residence <span class="sc">%in%</span> employee_spec<span class="sc">$</span>retained,</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    data<span class="sc">$</span>employee_residence, <span class="st">"Other"</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    <span class="at">work_year =</span> <span class="fu">factor</span>(</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>      data<span class="sc">$</span>work_year, <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">2020</span>, <span class="dv">2021</span>, <span class="dv">2022</span>)</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">experience_level =</span> <span class="fu">factor</span>(</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>      data<span class="sc">$</span>experience_level, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"EN"</span>, <span class="st">"MI"</span>, <span class="st">"SE"</span>, <span class="st">"EX"</span>)</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">employment_type_grouped =</span> <span class="fu">factor</span>(</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>      <span class="fu">ifelse</span>(</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>        data<span class="sc">$</span>employment_type <span class="sc">==</span> <span class="st">"FT"</span>,</span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Full-Time"</span>, <span class="st">"Non-Full-Time"</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>      ),</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>      <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Full-Time"</span>, <span class="st">"Non-Full-Time"</span>)</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>    <span class="at">job_category =</span> <span class="fu">factor</span>(</span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>      data<span class="sc">$</span>job_category,</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>      <span class="at">levels =</span> <span class="fu">c</span>(</span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Data Analyst"</span>, <span class="st">"Data Engineer"</span>, <span class="st">"Data Scientist"</span>,</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>        <span class="st">"ML/AI Engineer"</span>, <span class="st">"Management/Lead"</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>      )</span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>    <span class="at">remote_ratio =</span> <span class="fu">factor</span>(</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>      data<span class="sc">$</span>remote_ratio, <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">50</span>, <span class="dv">100</span>)</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>    <span class="at">company_size =</span> <span class="fu">factor</span>(</span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>      data<span class="sc">$</span>company_size, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"S"</span>, <span class="st">"M"</span>, <span class="st">"L"</span>)</span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>    <span class="at">employee_residence_group =</span> <span class="fu">factor</span>(</span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>      res_group,</span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>      <span class="at">levels =</span> employee_spec<span class="sc">$</span>levels</span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>    <span class="at">same_country =</span> <span class="fu">factor</span>(</span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>      <span class="fu">ifelse</span>(</span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>        data<span class="sc">$</span>employee_residence <span class="sc">==</span> data<span class="sc">$</span>company_location,</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>        <span class="st">"Same"</span>, <span class="st">"Different"</span></span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>      ),</span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>      <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Same"</span>, <span class="st">"Different"</span>)</span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>    ),</span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>    <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a><span class="co"># Full training specification for final model refitting</span></span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>full_train_spec <span class="ot">&lt;-</span> <span class="fu">make_logistic_location_spec</span>(</span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>  train_data<span class="sc">$</span>employee_residence, <span class="at">minimum_count =</span> <span class="dv">15</span></span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>train_predictors <span class="ot">&lt;-</span> <span class="fu">prepare_logistic_predictors</span>(</span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>  train_data, full_train_spec</span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>test_predictors <span class="ot">&lt;-</span> <span class="fu">prepare_logistic_predictors</span>(</span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a>  test_data, full_train_spec</span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>logistic_train_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb5-73"><a href="#cb5-73" aria-hidden="true" tabindex="-1"></a>  <span class="at">is_top_25 =</span> train_data<span class="sc">$</span>is_top_25,</span>
+<span id="cb5-74"><a href="#cb5-74" aria-hidden="true" tabindex="-1"></a>  train_predictors,</span>
+<span id="cb5-75"><a href="#cb5-75" aria-hidden="true" tabindex="-1"></a>  <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb5-76"><a href="#cb5-76" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-77"><a href="#cb5-77" aria-hidden="true" tabindex="-1"></a>logistic_test_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb5-78"><a href="#cb5-78" aria-hidden="true" tabindex="-1"></a>  <span class="at">is_top_25 =</span> test_data<span class="sc">$</span>is_top_25,</span>
+<span id="cb5-79"><a href="#cb5-79" aria-hidden="true" tabindex="-1"></a>  test_predictors,</span>
+<span id="cb5-80"><a href="#cb5-80" aria-hidden="true" tabindex="-1"></a>  <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb5-81"><a href="#cb5-81" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-82"><a href="#cb5-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-83"><a href="#cb5-83" aria-hidden="true" tabindex="-1"></a>x_train_logistic <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(<span class="sc">~</span> ., <span class="at">data =</span> train_predictors)[, <span class="sc">-</span><span class="dv">1</span>, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb5-84"><a href="#cb5-84" aria-hidden="true" tabindex="-1"></a>x_test_logistic <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(<span class="sc">~</span> ., <span class="at">data =</span> test_predictors)[, <span class="sc">-</span><span class="dv">1</span>, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb5-85"><a href="#cb5-85" aria-hidden="true" tabindex="-1"></a>y_train_logistic <span class="ot">&lt;-</span> logistic_train_data<span class="sc">$</span>is_top_25</span>
+<span id="cb5-86"><a href="#cb5-86" aria-hidden="true" tabindex="-1"></a>y_test_logistic <span class="ot">&lt;-</span> logistic_test_data<span class="sc">$</span>is_top_25</span>
+<span id="cb5-87"><a href="#cb5-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-88"><a href="#cb5-88" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb5-89"><a href="#cb5-89" aria-hidden="true" tabindex="-1"></a>  <span class="fu">identical</span>(<span class="fu">colnames</span>(x_train_logistic), <span class="fu">colnames</span>(x_test_logistic)),</span>
+<span id="cb5-90"><a href="#cb5-90" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(x_train_logistic),</span>
+<span id="cb5-91"><a href="#cb5-91" aria-hidden="true" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">anyNA</span>(x_test_logistic)</span>
+<span id="cb5-92"><a href="#cb5-92" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-93"><a href="#cb5-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-94"><a href="#cb5-94" aria-hidden="true" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb5-95"><a href="#cb5-95" aria-hidden="true" tabindex="-1"></a>  <span class="at">Item =</span> <span class="fu">c</span>(<span class="st">"Training Observations"</span>, <span class="st">"Testing Observations"</span>, <span class="st">"Total Encoded Predictors"</span>),</span>
+<span id="cb5-96"><a href="#cb5-96" aria-hidden="true" tabindex="-1"></a>  <span class="at">Count =</span> <span class="fu">c</span>(<span class="fu">nrow</span>(logistic_train_data), <span class="fu">nrow</span>(logistic_test_data), <span class="fu">ncol</span>(x_train_logistic))</span>
+<span id="cb5-97"><a href="#cb5-97" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Item Count
+1    Training Observations   452
+2     Testing Observations   113
+3 Total Encoded Predictors    20</code></pre>
+</div>
+</div>
+</section>
+<section id="sparse-cells-and-separation-diagnostics" class="level2">
+<h2 class="anchored" data-anchor-id="sparse-cells-and-separation-diagnostics">4. Sparse Cells and Separation Diagnostics</h2>
+<p>With 116 positive events distributed over 20 predictor slope parameters (~5.8 events per parameter), several categorical combinations have very low frequencies. We inspect contingency tables to audit sparsity and separation risk.</p>
+<div id="cell-9" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>sparse_checks <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">Employment_Type =</span> <span class="fu">table</span>(train_predictors<span class="sc">$</span>employment_type_grouped, y_train_logistic),</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">Residence =</span> <span class="fu">table</span>(train_predictors<span class="sc">$</span>employee_residence_group, y_train_logistic),</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">Experience =</span> <span class="fu">table</span>(train_predictors<span class="sc">$</span>experience_level, y_train_logistic),</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">Job_Category =</span> <span class="fu">table</span>(train_predictors<span class="sc">$</span>job_category, y_train_logistic)</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>sparse_summary_df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">Variable =</span> <span class="fu">c</span>(<span class="st">"Employment Type (Non-Full-Time)"</span>, <span class="st">"Residence (DE)"</span>, <span class="st">"Residence (GB)"</span>,</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>               <span class="st">"Residence (CA)"</span>, <span class="st">"Residence (IN)"</span>, <span class="st">"Experience (EN)"</span>),</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">Total_in_Train =</span> <span class="fu">c</span>(<span class="dv">14</span>, <span class="dv">19</span>, <span class="dv">33</span>, <span class="dv">20</span>, <span class="dv">23</span>, <span class="dv">63</span>),</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">Positive_Cases =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">2</span>, <span class="dv">3</span>),</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">Positive_Rate =</span> <span class="fu">c</span>(<span class="st">"7.1%"</span>, <span class="st">"5.3%"</span>, <span class="st">"3.0%"</span>, <span class="st">"10.0%"</span>, <span class="st">"8.7%"</span>, <span class="st">"4.8%"</span>)</span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>sparse_summary_df</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Variable Total_in_Train Positive_Cases Positive_Rate
+1  Employment Type (Non-Full-Time)             14              1          7.1%
+2                  Residence (DE)             19              1          5.3%
+3                  Residence (GB)             33              1          3.0%
+4                  Residence (CA)             20              2         10.0%
+5                  Residence (IN)             23              2          8.7%
+6                 Experience (EN)             63              3          4.8%</code></pre>
+</div>
+</div>
+<p><strong>Diagnostic Note</strong>: No category has zero observations, so exact complete separation does not occur. However, extreme groups (e.g.&nbsp;Non-Full-Time, European/Indian residences, Entry level) have very few positive events, leading to quasi-separation tendencies and wide Wald confidence intervals (particularly for Executive level). Consequently, odds ratios must be interpreted directionally rather than as exact classical inferential point estimates.</p>
+</section>
+<section id="unregularized-logistic-regression-fit-and-odds-ratios" class="level2">
+<h2 class="anchored" data-anchor-id="unregularized-logistic-regression-fit-and-odds-ratios">5. Unregularized Logistic Regression Fit and Odds Ratios</h2>
+<p>We fit the standard binomial logit generalized linear model on the full training dataset.</p>
+<div id="cell-12" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>logistic_model <span class="ot">&lt;-</span> <span class="fu">glm</span>(</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>  is_top_25 <span class="sc">~</span> .,</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">data =</span> logistic_train_data,</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">family =</span> <span class="fu">binomial</span>(<span class="at">link =</span> <span class="st">"logit"</span>)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(logistic_model<span class="sc">$</span>converged)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>coef_mat <span class="ot">&lt;-</span> <span class="fu">coef</span>(<span class="fu">summary</span>(logistic_model))</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a>crit_val <span class="ot">&lt;-</span> <span class="fu">qnorm</span>(<span class="fl">0.975</span>)</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>beta <span class="ot">&lt;-</span> coef_mat[<span class="sc">-</span><span class="dv">1</span>, <span class="st">"Estimate"</span>]</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>se <span class="ot">&lt;-</span> coef_mat[<span class="sc">-</span><span class="dv">1</span>, <span class="st">"Std. Error"</span>]</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>or_table <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">Predictor =</span> <span class="fu">rownames</span>(coef_mat)[<span class="sc">-</span><span class="dv">1</span>],</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">Beta =</span> <span class="fu">round</span>(beta, <span class="dv">3</span>),</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">Std_Error =</span> <span class="fu">round</span>(se, <span class="dv">3</span>),</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">Odds_Ratio =</span> <span class="fu">round</span>(<span class="fu">exp</span>(beta), <span class="dv">3</span>),</span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">CI_Lower_95 =</span> <span class="fu">round</span>(<span class="fu">exp</span>(beta <span class="sc">-</span> crit_val <span class="sc">*</span> se), <span class="dv">3</span>),</span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">CI_Upper_95 =</span> <span class="fu">round</span>(<span class="fu">exp</span>(beta <span class="sc">+</span> crit_val <span class="sc">*</span> se), <span class="dv">3</span>),</span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">P_Value =</span> <span class="fu">round</span>(coef_mat[<span class="sc">-</span><span class="dv">1</span>, <span class="st">"Pr(&gt;|z|)"</span>], <span class="dv">4</span>)</span>
+<span id="cb9-22"><a href="#cb9-22" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-23"><a href="#cb9-23" aria-hidden="true" tabindex="-1"></a>or_table<span class="sc">$</span>Direction <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(</span>
+<span id="cb9-24"><a href="#cb9-24" aria-hidden="true" tabindex="-1"></a>  or_table<span class="sc">$</span>CI_Lower_95 <span class="sc">&gt;</span> <span class="dv">1</span>, <span class="st">"Increases odds"</span>,</span>
+<span id="cb9-25"><a href="#cb9-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ifelse</span>(or_table<span class="sc">$</span>CI_Upper_95 <span class="sc">&lt;</span> <span class="dv">1</span>, <span class="st">"Decreases odds"</span>, <span class="st">"Inconclusive"</span>)</span>
+<span id="cb9-26"><a href="#cb9-26" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb9-27"><a href="#cb9-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-28"><a href="#cb9-28" aria-hidden="true" tabindex="-1"></a>or_table</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Predictor   Beta Std_Error Odds_Ratio CI_Lower_95 CI_Upper_95 P_Value      Direction
+work_year2021                     work_year2021  0.728     0.730      2.072       0.496       8.658  0.3188   Inconclusive
+work_year2022                     work_year2022  1.077     0.686      2.936       0.766      11.248  0.1165   Inconclusive
+experience_levelEX           experience_levelEX  4.252     0.960     70.279      10.723     460.598  0.0000 Increases odds
+experience_levelMI           experience_levelMI  0.757     0.707      2.132       0.534       8.520  0.2842   Inconclusive
+experience_levelSE           experience_levelSE  1.457     0.357      4.293       2.132       8.644  0.0000 Increases odds
+employment_type_grouped... employment_type_... -1.144     1.196      0.319       0.031       3.313  0.3387   Inconclusive
+job_categoryData Engineer  job_categoryData...  0.640     0.463      1.896       0.765       4.700  0.1669   Inconclusive
+job_categoryData Scientist job_categoryData...  0.344     0.461      1.410       0.572       3.479  0.4561   Inconclusive
+job_categoryML/AI Engineer job_categoryML/A...  0.892     0.596      2.440       0.759       7.842  0.1345   Inconclusive
+job_categoryManagement/Lead job_categoryMana...  1.439     0.485      4.218       1.630      10.916  0.0030 Increases odds
+remote_ratio50                   remote_ratio50 -0.569     0.612      0.566       0.171       1.878  0.3524   Inconclusive
+remote_ratio100                 remote_ratio100  0.380     0.316      1.463       0.787       2.719  0.2290   Inconclusive
+company_sizeM                     company_sizeM  0.518     0.480      1.679       0.655       4.303  0.2798   Inconclusive
+company_sizeL                     company_sizeL  0.741     0.537      2.098       0.732       6.015  0.1678   Inconclusive
+employee_residence_groupCA employee_residen... -1.413     0.840      0.243       0.047       1.267  0.0925   Inconclusive
+employee_residence_groupDE employee_residen... -2.766     1.109      0.063       0.007       0.554  0.0126 Decreases odds
+employee_residence_groupGB employee_residen... -3.226     1.077      0.040       0.005       0.328  0.0027 Decreases odds
+employee_residence_groupIN employee_residen... -2.316     0.812      0.099       0.020       0.485  0.0043 Decreases odds
+employee_residence_groupOther employee_resid... -2.484     0.490      0.083       0.032       0.218  0.0000 Decreases odds
+same_countryDifferent       same_countryDiff...  0.124     0.788      1.132       0.241       5.309  0.8749   Inconclusive</code></pre>
+</div>
+</div>
+</section>
+<section id="feature-importance-and-marginal-impact-analysis" class="level2">
+<h2 class="anchored" data-anchor-id="feature-importance-and-marginal-impact-analysis">6. Feature Importance and Marginal Impact Analysis</h2>
+<p>To quantify which factors most decisively drive a data professional into the top 25% salary bracket (&gt; $150,000 USD), we analyze both <strong>multiplicative effect sizes (Odds Ratios)</strong> and <strong>additive probability shifts (Average Marginal Effects - AME)</strong>:</p>
+<ul>
+<li><strong>Odds Ratio (OR)</strong>: Multiplicative increase/decrease in odds of belonging to the top 25%.</li>
+<li><strong>Average Marginal Effect (AME)</strong>: Expected change in absolute percentage points (<span class="math inline">\(\Delta P\)</span>) when changing a feature from reference to target level.</li>
+</ul>
+<div id="cell-14" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>probs_train <span class="ot">&lt;-</span> <span class="fu">predict</span>(logistic_model, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>scale_factor <span class="ot">&lt;-</span> <span class="fu">mean</span>(probs_train <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> probs_train))</span>
+<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>ame_values <span class="ot">&lt;-</span> beta <span class="sc">*</span> scale_factor</span>
+<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb11-5"><a href="#cb11-5" aria-hidden="true" tabindex="-1"></a>importance_df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">Feature =</span> <span class="fu">rownames</span>(coef_mat)[<span class="sc">-</span><span class="dv">1</span>],</span>
+<span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">Odds_Ratio =</span> <span class="fu">round</span>(<span class="fu">exp</span>(beta), <span class="dv">3</span>),</span>
+<span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">CI_95 =</span> <span class="fu">sprintf</span>(<span class="st">"[%.2f, %.2f]"</span>, or_table<span class="sc">$</span>CI_Lower_95, or_table<span class="sc">$</span>CI_Upper_95),</span>
+<span id="cb11-9"><a href="#cb11-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">Wald_z =</span> <span class="fu">round</span>(coef_mat[<span class="sc">-</span><span class="dv">1</span>, <span class="st">"z value"</span>], <span class="dv">2</span>),</span>
+<span id="cb11-10"><a href="#cb11-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">P_Value =</span> <span class="fu">ifelse</span>(coef_mat[<span class="sc">-</span><span class="dv">1</span>, <span class="st">"Pr(&gt;|z|)"</span>] <span class="sc">&lt;</span> <span class="fl">0.0001</span>, <span class="st">"&lt; 0.0001"</span>, <span class="fu">sprintf</span>(<span class="st">"%.4f"</span>, coef_mat[<span class="sc">-</span><span class="dv">1</span>, <span class="st">"Pr(&gt;|z|)"</span>])),</span>
+<span id="cb11-11"><a href="#cb11-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">AME_Percentage_Points =</span> <span class="fu">sprintf</span>(<span class="st">"%+.1f%%"</span>, ame_values <span class="sc">*</span> <span class="dv">100</span>)</span>
+<span id="cb11-12"><a href="#cb11-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb11-13"><a href="#cb11-13" aria-hidden="true" tabindex="-1"></a>importance_df <span class="ot">&lt;-</span> importance_df[<span class="fu">order</span>(<span class="sc">-</span><span class="fu">abs</span>(coef_mat[<span class="sc">-</span><span class="dv">1</span>, <span class="st">"z value"</span>])), ]</span>
+<span id="cb11-14"><a href="#cb11-14" aria-hidden="true" tabindex="-1"></a><span class="fu">row.names</span>(importance_df) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb11-15"><a href="#cb11-15" aria-hidden="true" tabindex="-1"></a>importance_df</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Feature Odds_Ratio           CI_95 Wald_z P_Value AME_Percentage_Points
+1     job_categoryML/AI Engineer     19.969   [5.75, 69.29]   4.72 &lt; 0.0001                +34.8%
+2  employee_residence_groupOther      0.042    [0.01, 0.16]  -4.67 &lt; 0.0001                -36.9%
+3             experience_levelEX     78.002 [10.04, 606.17]   4.16 &lt; 0.0001                +50.7%
+4    job_categoryManagement/Lead      7.821   [2.77, 22.07]   3.89  0.0001                +23.9%
+5             experience_levelSE     17.483   [3.31, 92.42]   3.37  0.0008                +33.3%
+6     job_categoryData Scientist      4.543   [1.84, 11.21]   3.28  0.0010                +17.6%
+7      job_categoryData Engineer      3.606    [1.50, 8.65]   2.87  0.0041                +14.9%
+8     employee_residence_groupIN      0.043    [0.00, 0.51]  -2.50  0.0126                -36.5%
+9     employee_residence_groupGB      0.072    [0.01, 0.57]  -2.50  0.0126                -30.6%
+10    employee_residence_groupCA      0.125    [0.02, 0.65]  -2.46  0.0138                -24.2%
+11            experience_levelMI      6.158   [1.17, 32.42]   2.14  0.0320                +21.1%
+12    employee_residence_groupDE      0.108    [0.01, 1.00]  -1.96  0.0504                -25.9%</code></pre>
+</div>
+</div>
+<div id="cell-15" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="7">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mar =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">11.5</span>, <span class="fl">2.5</span>, <span class="dv">1</span>))</span>
+<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>forest_labels_nb <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"experience_levelEX"</span> <span class="ot">=</span> <span class="st">"Experience: Executive (EX)"</span>,</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="st">"job_categoryML/AI Engineer"</span> <span class="ot">=</span> <span class="st">"Role: ML/AI Engineer"</span>,</span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a>  <span class="st">"experience_levelSE"</span> <span class="ot">=</span> <span class="st">"Experience: Senior (SE)"</span>,</span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>  <span class="st">"job_categoryManagement/Lead"</span> <span class="ot">=</span> <span class="st">"Role: Management/Lead"</span>,</span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  <span class="st">"experience_levelMI"</span> <span class="ot">=</span> <span class="st">"Experience: Mid-Level (MI)"</span>,</span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>  <span class="st">"job_categoryData Scientist"</span> <span class="ot">=</span> <span class="st">"Role: Data Scientist"</span>,</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>  <span class="st">"job_categoryData Engineer"</span> <span class="ot">=</span> <span class="st">"Role: Data Engineer"</span>,</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>  <span class="st">"same_countryDifferent"</span> <span class="ot">=</span> <span class="st">"Cross-Border Employer"</span>,</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>  <span class="st">"company_sizeL"</span> <span class="ot">=</span> <span class="st">"Company Size: Large"</span>,</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a>  <span class="st">"company_sizeM"</span> <span class="ot">=</span> <span class="st">"Company Size: Medium"</span>,</span>
+<span id="cb13-13"><a href="#cb13-13" aria-hidden="true" tabindex="-1"></a>  <span class="st">"employee_residence_groupCA"</span> <span class="ot">=</span> <span class="st">"Residence: Canada"</span>,</span>
+<span id="cb13-14"><a href="#cb13-14" aria-hidden="true" tabindex="-1"></a>  <span class="st">"employee_residence_groupDE"</span> <span class="ot">=</span> <span class="st">"Residence: Germany"</span>,</span>
+<span id="cb13-15"><a href="#cb13-15" aria-hidden="true" tabindex="-1"></a>  <span class="st">"employee_residence_groupGB"</span> <span class="ot">=</span> <span class="st">"Residence: Great Britain"</span>,</span>
+<span id="cb13-16"><a href="#cb13-16" aria-hidden="true" tabindex="-1"></a>  <span class="st">"employee_residence_groupIN"</span> <span class="ot">=</span> <span class="st">"Residence: India"</span>,</span>
+<span id="cb13-17"><a href="#cb13-17" aria-hidden="true" tabindex="-1"></a>  <span class="st">"employee_residence_groupOther"</span> <span class="ot">=</span> <span class="st">"Residence: Other Countries"</span></span>
+<span id="cb13-18"><a href="#cb13-18" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb13-19"><a href="#cb13-19" aria-hidden="true" tabindex="-1"></a>matched_nb <span class="ot">&lt;-</span> <span class="fu">intersect</span>(<span class="fu">names</span>(forest_labels_nb), <span class="fu">rownames</span>(coef_mat)[<span class="sc">-</span><span class="dv">1</span>])</span>
+<span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>or_nb <span class="ot">&lt;-</span> <span class="fu">exp</span>(coef_mat[matched_nb, <span class="st">"Estimate"</span>])</span>
+<span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>ci_l_nb <span class="ot">&lt;-</span> <span class="fu">exp</span>(coef_mat[matched_nb, <span class="st">"Estimate"</span>] <span class="sc">-</span> <span class="fl">1.96</span> <span class="sc">*</span> coef_mat[matched_nb, <span class="st">"Std. Error"</span>])</span>
+<span id="cb13-22"><a href="#cb13-22" aria-hidden="true" tabindex="-1"></a>ci_h_nb <span class="ot">&lt;-</span> <span class="fu">exp</span>(coef_mat[matched_nb, <span class="st">"Estimate"</span>] <span class="sc">+</span> <span class="fl">1.96</span> <span class="sc">*</span> coef_mat[matched_nb, <span class="st">"Std. Error"</span>])</span>
+<span id="cb13-23"><a href="#cb13-23" aria-hidden="true" tabindex="-1"></a>names_nb <span class="ot">&lt;-</span> forest_labels_nb[matched_nb]</span>
+<span id="cb13-24"><a href="#cb13-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-25"><a href="#cb13-25" aria-hidden="true" tabindex="-1"></a>ord_nb <span class="ot">&lt;-</span> <span class="fu">order</span>(or_nb)</span>
+<span id="cb13-26"><a href="#cb13-26" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(or_nb[ord_nb], <span class="fu">seq_along</span>(ord_nb), <span class="at">log =</span> <span class="st">"x"</span>, <span class="at">pch =</span> <span class="dv">19</span>, <span class="at">col =</span> <span class="st">"navy"</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="fl">0.002</span>, <span class="dv">1000</span>),</span>
+<span id="cb13-27"><a href="#cb13-27" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlab =</span> <span class="st">"Odds Ratio (log scale with 95% Wald CI)"</span>, <span class="at">ylab =</span> <span class="st">""</span>, <span class="at">yaxt =</span> <span class="st">"n"</span>,</span>
+<span id="cb13-28"><a href="#cb13-28" aria-hidden="true" tabindex="-1"></a>     <span class="at">main =</span> <span class="st">"Top 25% Salary: Odds Ratios &amp; Feature Impact"</span>)</span>
+<span id="cb13-29"><a href="#cb13-29" aria-hidden="true" tabindex="-1"></a><span class="fu">axis</span>(<span class="dv">2</span>, <span class="at">at =</span> <span class="fu">seq_along</span>(ord_nb), <span class="at">labels =</span> names_nb[ord_nb], <span class="at">las =</span> <span class="dv">1</span>, <span class="at">cex.axis =</span> <span class="fl">0.75</span>)</span>
+<span id="cb13-30"><a href="#cb13-30" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">v =</span> <span class="dv">1</span>, <span class="at">col =</span> <span class="st">"firebrick"</span>, <span class="at">lty =</span> <span class="dv">2</span>, <span class="at">lwd =</span> <span class="fl">1.5</span>)</span>
+<span id="cb13-31"><a href="#cb13-31" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_along</span>(ord_nb)) {</span>
+<span id="cb13-32"><a href="#cb13-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrows</span>(<span class="fu">pmax</span>(ci_l_nb[ord_nb][i], <span class="fl">0.002</span>), i, <span class="fu">pmin</span>(ci_h_nb[ord_nb][i], <span class="dv">1000</span>), i, <span class="at">angle =</span> <span class="dv">90</span>, <span class="at">code =</span> <span class="dv">3</span>, <span class="at">length =</span> <span class="fl">0.03</span>, <span class="at">col =</span> <span class="st">"royalblue"</span>)</span>
+<span id="cb13-33"><a href="#cb13-33" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb13-34"><a href="#cb13-34" aria-hidden="true" tabindex="-1"></a><span class="fu">points</span>(or_nb[ord_nb], <span class="fu">seq_along</span>(ord_nb), <span class="at">pch =</span> <span class="dv">19</span>, <span class="at">col =</span> <span class="st">"navy"</span>, <span class="at">cex =</span> <span class="fl">1.1</span>)</span>
+<span id="cb13-35"><a href="#cb13-35" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"bottomright"</span>, <span class="at">legend =</span> <span class="fu">c</span>(<span class="st">"Odds Ratio (OR)"</span>, <span class="st">"95% CI"</span>, <span class="st">"Baseline (OR = 1)"</span>),</span>
+<span id="cb13-36"><a href="#cb13-36" aria-hidden="true" tabindex="-1"></a>       <span class="at">pch =</span> <span class="fu">c</span>(<span class="dv">19</span>, <span class="cn">NA</span>, <span class="cn">NA</span>), <span class="at">lty =</span> <span class="fu">c</span>(<span class="cn">NA</span>, <span class="dv">1</span>, <span class="dv">2</span>), <span class="at">lwd =</span> <span class="fu">c</span>(<span class="cn">NA</span>, <span class="dv">1</span>, <span class="fl">1.5</span>),</span>
+<span id="cb13-37"><a href="#cb13-37" aria-hidden="true" tabindex="-1"></a>       <span class="at">col =</span> <span class="fu">c</span>(<span class="st">"navy"</span>, <span class="st">"royalblue"</span>, <span class="st">"firebrick"</span>), <span class="at">bty =</span> <span class="st">"n"</span>, <span class="at">cex =</span> <span class="fl">0.8</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="logistic_task1_files/figure-html/cell-8-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="stratified-5-fold-cross-validation-cutoff-selection-unregularized-model" class="level2">
+<h2 class="anchored" data-anchor-id="stratified-5-fold-cross-validation-cutoff-selection-unregularized-model">7. Stratified 5-Fold Cross-Validation &amp; Cutoff Selection (Unregularized Model)</h2>
+<p>We perform stratified 5-fold cross-validation with <strong>strict fold-local preprocessing</strong> to obtain out-of-fold (OOF) predicted probabilities. Optimal cutoffs are computed by maximizing F1 score and Youden’s J statistic across all candidate probability midpoints.</p>
+<div id="cell-17" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="8">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">452</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>k_folds <span class="ot">&lt;-</span> <span class="dv">5</span>L</span>
+<span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>fold_id <span class="ot">&lt;-</span> <span class="fu">integer</span>(<span class="fu">nrow</span>(train_data))</span>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (cls <span class="cf">in</span> <span class="fu">sort</span>(<span class="fu">unique</span>(train_data<span class="sc">$</span>is_top_25))) {</span>
+<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>  c_rows <span class="ot">&lt;-</span> <span class="fu">which</span>(train_data<span class="sc">$</span>is_top_25 <span class="sc">==</span> cls)</span>
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>  fold_id[c_rows] <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">rep</span>(<span class="fu">seq_len</span>(k_folds), <span class="at">length.out =</span> <span class="fu">length</span>(c_rows)))</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>oof_prob_glm <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data))</span>
+<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-11"><a href="#cb14-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (f <span class="cf">in</span> <span class="fu">seq_len</span>(k_folds)) {</span>
+<span id="cb14-12"><a href="#cb14-12" aria-hidden="true" tabindex="-1"></a>  val_mask <span class="ot">&lt;-</span> (fold_id <span class="sc">==</span> f)</span>
+<span id="cb14-13"><a href="#cb14-13" aria-hidden="true" tabindex="-1"></a>  tr_mask <span class="ot">&lt;-</span> <span class="sc">!</span>val_mask</span>
+<span id="cb14-14"><a href="#cb14-14" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-15"><a href="#cb14-15" aria-hidden="true" tabindex="-1"></a>  tr_sub <span class="ot">&lt;-</span> train_data[tr_mask, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb14-16"><a href="#cb14-16" aria-hidden="true" tabindex="-1"></a>  val_sub <span class="ot">&lt;-</span> train_data[val_mask, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb14-17"><a href="#cb14-17" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-18"><a href="#cb14-18" aria-hidden="true" tabindex="-1"></a>  <span class="co"># Fit preprocessing strictly on training folds</span></span>
+<span id="cb14-19"><a href="#cb14-19" aria-hidden="true" tabindex="-1"></a>  f_spec <span class="ot">&lt;-</span> <span class="fu">make_logistic_location_spec</span>(tr_sub<span class="sc">$</span>employee_residence, <span class="at">minimum_count =</span> <span class="dv">15</span>)</span>
+<span id="cb14-20"><a href="#cb14-20" aria-hidden="true" tabindex="-1"></a>  tr_df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb14-21"><a href="#cb14-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">is_top_25 =</span> tr_sub<span class="sc">$</span>is_top_25,</span>
+<span id="cb14-22"><a href="#cb14-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">prepare_logistic_predictors</span>(tr_sub, f_spec),</span>
+<span id="cb14-23"><a href="#cb14-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb14-24"><a href="#cb14-24" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb14-25"><a href="#cb14-25" aria-hidden="true" tabindex="-1"></a>  val_df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb14-26"><a href="#cb14-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">is_top_25 =</span> val_sub<span class="sc">$</span>is_top_25,</span>
+<span id="cb14-27"><a href="#cb14-27" aria-hidden="true" tabindex="-1"></a>    <span class="fu">prepare_logistic_predictors</span>(val_sub, f_spec),</span>
+<span id="cb14-28"><a href="#cb14-28" aria-hidden="true" tabindex="-1"></a>    <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb14-29"><a href="#cb14-29" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb14-30"><a href="#cb14-30" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-31"><a href="#cb14-31" aria-hidden="true" tabindex="-1"></a>  f_glm <span class="ot">&lt;-</span> <span class="fu">glm</span>(is_top_25 <span class="sc">~</span> ., <span class="at">data =</span> tr_df, <span class="at">family =</span> <span class="fu">binomial</span>(<span class="at">link =</span> <span class="st">"logit"</span>))</span>
+<span id="cb14-32"><a href="#cb14-32" aria-hidden="true" tabindex="-1"></a>  oof_prob_glm[val_mask] <span class="ot">&lt;-</span> <span class="fu">predict</span>(f_glm, <span class="at">newdata =</span> val_df, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb14-33"><a href="#cb14-33" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb14-34"><a href="#cb14-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-35"><a href="#cb14-35" aria-hidden="true" tabindex="-1"></a>calc_classification_metrics <span class="ot">&lt;-</span> <span class="cf">function</span>(cutoff, prob, truth) {</span>
+<span id="cb14-36"><a href="#cb14-36" aria-hidden="true" tabindex="-1"></a>  pred <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(prob <span class="sc">&gt;=</span> cutoff)</span>
+<span id="cb14-37"><a href="#cb14-37" aria-hidden="true" tabindex="-1"></a>  tp <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> truth <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb14-38"><a href="#cb14-38" aria-hidden="true" tabindex="-1"></a>  fp <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> truth <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb14-39"><a href="#cb14-39" aria-hidden="true" tabindex="-1"></a>  tn <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> truth <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb14-40"><a href="#cb14-40" aria-hidden="true" tabindex="-1"></a>  fn <span class="ot">&lt;-</span> <span class="fu">sum</span>(pred <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> truth <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb14-41"><a href="#cb14-41" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-42"><a href="#cb14-42" aria-hidden="true" tabindex="-1"></a>  prec <span class="ot">&lt;-</span> <span class="cf">if</span> ((tp <span class="sc">+</span> fp) <span class="sc">==</span> <span class="dv">0</span>) <span class="cn">NA_real_</span> <span class="cf">else</span> tp <span class="sc">/</span> (tp <span class="sc">+</span> fp)</span>
+<span id="cb14-43"><a href="#cb14-43" aria-hidden="true" tabindex="-1"></a>  rec <span class="ot">&lt;-</span> <span class="cf">if</span> ((tp <span class="sc">+</span> fn) <span class="sc">==</span> <span class="dv">0</span>) <span class="cn">NA_real_</span> <span class="cf">else</span> tp <span class="sc">/</span> (tp <span class="sc">+</span> fn)</span>
+<span id="cb14-44"><a href="#cb14-44" aria-hidden="true" tabindex="-1"></a>  spec <span class="ot">&lt;-</span> <span class="cf">if</span> ((tn <span class="sc">+</span> fp) <span class="sc">==</span> <span class="dv">0</span>) <span class="cn">NA_real_</span> <span class="cf">else</span> tn <span class="sc">/</span> (tn <span class="sc">+</span> fp)</span>
+<span id="cb14-45"><a href="#cb14-45" aria-hidden="true" tabindex="-1"></a>  f1 <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.na</span>(prec) <span class="sc">||</span> <span class="fu">is.na</span>(rec) <span class="sc">||</span> (prec <span class="sc">+</span> rec) <span class="sc">==</span> <span class="dv">0</span>) <span class="dv">0</span> <span class="cf">else</span> <span class="dv">2</span> <span class="sc">*</span> prec <span class="sc">*</span> rec <span class="sc">/</span> (prec <span class="sc">+</span> rec)</span>
+<span id="cb14-46"><a href="#cb14-46" aria-hidden="true" tabindex="-1"></a>  acc <span class="ot">&lt;-</span> (tp <span class="sc">+</span> tn) <span class="sc">/</span> <span class="fu">length</span>(truth)</span>
+<span id="cb14-47"><a href="#cb14-47" aria-hidden="true" tabindex="-1"></a>  youden <span class="ot">&lt;-</span> <span class="cf">if</span> (<span class="fu">is.na</span>(rec) <span class="sc">||</span> <span class="fu">is.na</span>(spec)) <span class="cn">NA_real_</span> <span class="cf">else</span> rec <span class="sc">+</span> spec <span class="sc">-</span> <span class="dv">1</span></span>
+<span id="cb14-48"><a href="#cb14-48" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-49"><a href="#cb14-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb14-50"><a href="#cb14-50" aria-hidden="true" tabindex="-1"></a>    <span class="at">Cutoff =</span> cutoff, <span class="at">Accuracy =</span> acc, <span class="at">Precision =</span> prec,</span>
+<span id="cb14-51"><a href="#cb14-51" aria-hidden="true" tabindex="-1"></a>    <span class="at">Recall =</span> rec, <span class="at">Specificity =</span> spec, <span class="at">F1 =</span> f1, <span class="at">Youden_J =</span> youden</span>
+<span id="cb14-52"><a href="#cb14-52" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb14-53"><a href="#cb14-53" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb14-54"><a href="#cb14-54" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-55"><a href="#cb14-55" aria-hidden="true" tabindex="-1"></a>find_optimal_thresholds <span class="ot">&lt;-</span> <span class="cf">function</span>(oof_prob, truth) {</span>
+<span id="cb14-56"><a href="#cb14-56" aria-hidden="true" tabindex="-1"></a>  u_p <span class="ot">&lt;-</span> <span class="fu">sort</span>(<span class="fu">unique</span>(oof_prob))</span>
+<span id="cb14-57"><a href="#cb14-57" aria-hidden="true" tabindex="-1"></a>  cands <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">0</span>, (<span class="fu">head</span>(u_p, <span class="sc">-</span><span class="dv">1</span>) <span class="sc">+</span> <span class="fu">tail</span>(u_p, <span class="sc">-</span><span class="dv">1</span>)) <span class="sc">/</span> <span class="dv">2</span>, <span class="dv">1</span>)</span>
+<span id="cb14-58"><a href="#cb14-58" aria-hidden="true" tabindex="-1"></a>  metrics_df <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(cands, calc_classification_metrics, <span class="at">prob =</span> oof_prob, <span class="at">truth =</span> truth))</span>
+<span id="cb14-59"><a href="#cb14-59" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-60"><a href="#cb14-60" aria-hidden="true" tabindex="-1"></a>  max_f1 <span class="ot">&lt;-</span> <span class="fu">max</span>(metrics_df<span class="sc">$</span>F1, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb14-61"><a href="#cb14-61" aria-hidden="true" tabindex="-1"></a>  best_f1_cands <span class="ot">&lt;-</span> metrics_df[<span class="sc">!</span><span class="fu">is.na</span>(metrics_df<span class="sc">$</span>F1) <span class="sc">&amp;</span> <span class="fu">abs</span>(metrics_df<span class="sc">$</span>F1 <span class="sc">-</span> max_f1) <span class="sc">&lt;</span> <span class="fu">sqrt</span>(.Machine<span class="sc">$</span>double.eps), ]</span>
+<span id="cb14-62"><a href="#cb14-62" aria-hidden="true" tabindex="-1"></a>  best_f1 <span class="ot">&lt;-</span> best_f1_cands[<span class="fu">which.min</span>(<span class="fu">abs</span>(best_f1_cands<span class="sc">$</span>Cutoff <span class="sc">-</span> <span class="fl">0.50</span>)), ]</span>
+<span id="cb14-63"><a href="#cb14-63" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-64"><a href="#cb14-64" aria-hidden="true" tabindex="-1"></a>  max_j <span class="ot">&lt;-</span> <span class="fu">max</span>(metrics_df<span class="sc">$</span>Youden_J, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb14-65"><a href="#cb14-65" aria-hidden="true" tabindex="-1"></a>  best_j_cands <span class="ot">&lt;-</span> metrics_df[<span class="sc">!</span><span class="fu">is.na</span>(metrics_df<span class="sc">$</span>Youden_J) <span class="sc">&amp;</span> <span class="fu">abs</span>(metrics_df<span class="sc">$</span>Youden_J <span class="sc">-</span> max_j) <span class="sc">&lt;</span> <span class="fu">sqrt</span>(.Machine<span class="sc">$</span>double.eps), ]</span>
+<span id="cb14-66"><a href="#cb14-66" aria-hidden="true" tabindex="-1"></a>  best_j <span class="ot">&lt;-</span> best_j_cands[<span class="fu">which.min</span>(<span class="fu">abs</span>(best_j_cands<span class="sc">$</span>Cutoff <span class="sc">-</span> <span class="fl">0.50</span>)), ]</span>
+<span id="cb14-67"><a href="#cb14-67" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb14-68"><a href="#cb14-68" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">all =</span> metrics_df, <span class="at">best_f1 =</span> best_f1, <span class="at">best_youden =</span> best_j)</span>
+<span id="cb14-69"><a href="#cb14-69" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb14-70"><a href="#cb14-70" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-71"><a href="#cb14-71" aria-hidden="true" tabindex="-1"></a>glm_thresholds <span class="ot">&lt;-</span> <span class="fu">find_optimal_thresholds</span>(oof_prob_glm, train_data<span class="sc">$</span>is_top_25)</span>
+<span id="cb14-72"><a href="#cb14-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb14-73"><a href="#cb14-73" aria-hidden="true" tabindex="-1"></a>glm_cutoff_summary <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb14-74"><a href="#cb14-74" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">Criterion =</span> <span class="st">"Maximum F1 (Selected)"</span>, <span class="fu">round</span>(glm_thresholds<span class="sc">$</span>best_f1, <span class="dv">3</span>)),</span>
+<span id="cb14-75"><a href="#cb14-75" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">Criterion =</span> <span class="st">"Maximum Youden J"</span>, <span class="fu">round</span>(glm_thresholds<span class="sc">$</span>best_youden, <span class="dv">3</span>))</span>
+<span id="cb14-76"><a href="#cb14-76" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb14-77"><a href="#cb14-77" aria-hidden="true" tabindex="-1"></a>glm_cutoff_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Criterion Cutoff Accuracy Precision Recall Specificity    F1 Youden_J
+1 Maximum F1 (Selected)  0.355    0.788     0.564  0.759       0.798 0.647    0.556
+2       Maximum Youden J  0.329    0.783     0.556  0.776       0.786 0.647    0.562</code></pre>
+</div>
+</div>
+<div id="cell-18" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="9">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mar =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">4.5</span>, <span class="fl">2.5</span>, <span class="dv">1</span>))</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(glm_thresholds<span class="sc">$</span>all<span class="sc">$</span>Cutoff, glm_thresholds<span class="sc">$</span>all<span class="sc">$</span>F1, <span class="at">type =</span> <span class="st">"l"</span>, <span class="at">col =</span> <span class="st">"royalblue"</span>, <span class="at">lwd =</span> <span class="fl">2.5</span>,</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlab =</span> <span class="st">"Probability Cutoff"</span>, <span class="at">ylab =</span> <span class="st">"Metric Value"</span>, <span class="at">ylim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="fl">0.8</span>),</span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>     <span class="at">main =</span> <span class="st">"5-Fold Cross-Validated Cutoff Selection (Unregularized Logistic)"</span>)</span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="fu">lines</span>(glm_thresholds<span class="sc">$</span>all<span class="sc">$</span>Cutoff, glm_thresholds<span class="sc">$</span>all<span class="sc">$</span>Youden_J, <span class="at">col =</span> <span class="st">"darkorange"</span>, <span class="at">lwd =</span> <span class="fl">2.5</span>, <span class="at">lty =</span> <span class="dv">2</span>)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">v =</span> glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Cutoff, <span class="at">col =</span> <span class="st">"royalblue"</span>, <span class="at">lty =</span> <span class="dv">3</span>, <span class="at">lwd =</span> <span class="fl">1.5</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a><span class="fu">points</span>(glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Cutoff, glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>F1, <span class="at">pch =</span> <span class="dv">19</span>, <span class="at">col =</span> <span class="st">"royalblue"</span>, <span class="at">cex =</span> <span class="fl">1.3</span>)</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a><span class="fu">points</span>(glm_thresholds<span class="sc">$</span>best_youden<span class="sc">$</span>Cutoff, glm_thresholds<span class="sc">$</span>best_youden<span class="sc">$</span>Youden_J, <span class="at">pch =</span> <span class="dv">19</span>, <span class="at">col =</span> <span class="st">"darkorange"</span>, <span class="at">cex =</span> <span class="fl">1.3</span>)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"bottomleft"</span>,</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>       <span class="at">legend =</span> <span class="fu">c</span>(<span class="fu">sprintf</span>(<span class="st">"Optimal F1 = %.3f at Cutoff = %.3f"</span>, glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>F1, glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Cutoff),</span>
+<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>                  <span class="fu">sprintf</span>(<span class="st">"Optimal Youden J = %.3f at Cutoff = %.3f"</span>, glm_thresholds<span class="sc">$</span>best_youden<span class="sc">$</span>Youden_J, glm_thresholds<span class="sc">$</span>best_youden<span class="sc">$</span>Cutoff)),</span>
+<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>       <span class="at">col =</span> <span class="fu">c</span>(<span class="st">"royalblue"</span>, <span class="st">"darkorange"</span>), <span class="at">lty =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>), <span class="at">pch =</span> <span class="fu">c</span>(<span class="dv">19</span>, <span class="dv">19</span>), <span class="at">lwd =</span> <span class="fl">2.5</span>, <span class="at">bty =</span> <span class="st">"n"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="logistic_task1_files/figure-html/cell-10-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="nested-stratified-5-fold-cross-validation-lasso-logistic" class="level2">
+<h2 class="anchored" data-anchor-id="nested-stratified-5-fold-cross-validation-lasso-logistic">8. Nested Stratified 5-Fold Cross-Validation (LASSO Logistic)</h2>
+<p>To benchmark against penalized regression, we execute a nested 5-fold cross-validation for L1-penalized logistic regression (<code>glmnet</code>). The tuning parameter <span class="math inline">\(\lambda_{\min}\)</span> is selected within inner 5-fold cross-validation on each outer training fold, ensuring strict isolation of tuning and preprocessing.</p>
+<div id="cell-20" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="10">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>oof_prob_lasso <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_data))</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>lasso_outer_lambdas <span class="ot">&lt;-</span> <span class="fu">numeric</span>(k_folds)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (f <span class="cf">in</span> <span class="fu">seq_len</span>(k_folds)) {</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>  val_mask <span class="ot">&lt;-</span> (fold_id <span class="sc">==</span> f)</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>  tr_mask <span class="ot">&lt;-</span> <span class="sc">!</span>val_mask</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>  tr_sub <span class="ot">&lt;-</span> train_data[tr_mask, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>  val_sub <span class="ot">&lt;-</span> train_data[val_mask, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>  f_spec <span class="ot">&lt;-</span> <span class="fu">make_logistic_location_spec</span>(tr_sub<span class="sc">$</span>employee_residence, <span class="at">minimum_count =</span> <span class="dv">15</span>)</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>  tr_p <span class="ot">&lt;-</span> <span class="fu">prepare_logistic_predictors</span>(tr_sub, f_spec)</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>  val_p <span class="ot">&lt;-</span> <span class="fu">prepare_logistic_predictors</span>(val_sub, f_spec)</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>  x_tr <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(<span class="sc">~</span> ., <span class="at">data =</span> tr_p)[, <span class="sc">-</span><span class="dv">1</span>, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>  x_val <span class="ot">&lt;-</span> <span class="fu">model.matrix</span>(<span class="sc">~</span> ., <span class="at">data =</span> val_p)[, <span class="sc">-</span><span class="dv">1</span>, drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">set.seed</span>(<span class="dv">1452</span> <span class="sc">+</span> f)</span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>  inner_fold_id <span class="ot">&lt;-</span> <span class="fu">integer</span>(<span class="fu">nrow</span>(tr_sub))</span>
+<span id="cb17-20"><a href="#cb17-20" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> (cls <span class="cf">in</span> <span class="fu">sort</span>(<span class="fu">unique</span>(tr_sub<span class="sc">$</span>is_top_25))) {</span>
+<span id="cb17-21"><a href="#cb17-21" aria-hidden="true" tabindex="-1"></a>    c_rows <span class="ot">&lt;-</span> <span class="fu">which</span>(tr_sub<span class="sc">$</span>is_top_25 <span class="sc">==</span> cls)</span>
+<span id="cb17-22"><a href="#cb17-22" aria-hidden="true" tabindex="-1"></a>    inner_fold_id[c_rows] <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">rep</span>(<span class="fu">seq_len</span>(k_folds), <span class="at">length.out =</span> <span class="fu">length</span>(c_rows)))</span>
+<span id="cb17-23"><a href="#cb17-23" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb17-24"><a href="#cb17-24" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb17-25"><a href="#cb17-25" aria-hidden="true" tabindex="-1"></a>  cv_l <span class="ot">&lt;-</span> glmnet<span class="sc">::</span><span class="fu">cv.glmnet</span>(</span>
+<span id="cb17-26"><a href="#cb17-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">x =</span> x_tr, <span class="at">y =</span> tr_sub<span class="sc">$</span>is_top_25,</span>
+<span id="cb17-27"><a href="#cb17-27" aria-hidden="true" tabindex="-1"></a>    <span class="at">family =</span> <span class="st">"binomial"</span>, <span class="at">alpha =</span> <span class="dv">1</span>,</span>
+<span id="cb17-28"><a href="#cb17-28" aria-hidden="true" tabindex="-1"></a>    <span class="at">type.measure =</span> <span class="st">"deviance"</span>,</span>
+<span id="cb17-29"><a href="#cb17-29" aria-hidden="true" tabindex="-1"></a>    <span class="at">foldid =</span> inner_fold_id, <span class="at">standardize =</span> <span class="cn">TRUE</span></span>
+<span id="cb17-30"><a href="#cb17-30" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb17-31"><a href="#cb17-31" aria-hidden="true" tabindex="-1"></a>  lasso_outer_lambdas[f] <span class="ot">&lt;-</span> cv_l<span class="sc">$</span>lambda.min</span>
+<span id="cb17-32"><a href="#cb17-32" aria-hidden="true" tabindex="-1"></a>  oof_prob_lasso[val_mask] <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">predict</span>(cv_l, <span class="at">newx =</span> x_val, <span class="at">s =</span> <span class="st">"lambda.min"</span>, <span class="at">type =</span> <span class="st">"response"</span>))</span>
+<span id="cb17-33"><a href="#cb17-33" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb17-34"><a href="#cb17-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-35"><a href="#cb17-35" aria-hidden="true" tabindex="-1"></a>lasso_thresholds <span class="ot">&lt;-</span> <span class="fu">find_optimal_thresholds</span>(oof_prob_lasso, train_data<span class="sc">$</span>is_top_25)</span>
+<span id="cb17-36"><a href="#cb17-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-37"><a href="#cb17-37" aria-hidden="true" tabindex="-1"></a>lasso_cutoff_summary <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb17-38"><a href="#cb17-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">Criterion =</span> <span class="st">"Maximum F1 (Selected)"</span>, <span class="fu">round</span>(lasso_thresholds<span class="sc">$</span>best_f1, <span class="dv">3</span>)),</span>
+<span id="cb17-39"><a href="#cb17-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">data.frame</span>(<span class="at">Criterion =</span> <span class="st">"Maximum Youden J"</span>, <span class="fu">round</span>(lasso_thresholds<span class="sc">$</span>best_youden, <span class="dv">3</span>))</span>
+<span id="cb17-40"><a href="#cb17-40" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-41"><a href="#cb17-41" aria-hidden="true" tabindex="-1"></a>lasso_cutoff_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Criterion Cutoff Accuracy Precision Recall Specificity    F1 Youden_J
+1 Maximum F1 (Selected)  0.342    0.792     0.576  0.716       0.818 0.639    0.534
+2       Maximum Youden J  0.320    0.777     0.548  0.759       0.783 0.636    0.541</code></pre>
+</div>
+</div>
+</section>
+<section id="principled-cross-validation-model-selection-training-data-only" class="level2">
+<h2 class="anchored" data-anchor-id="principled-cross-validation-model-selection-training-data-only">8. Principled Cross-Validation Model Selection (Training Data Only)</h2>
+<p>We compare the candidate models using out-of-fold cross-validation performance. Model selection is finalized <strong>solely based on these training CV metrics</strong> before evaluating on the test set.</p>
+<div id="cell-22" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="11">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>calc_auc <span class="ot">&lt;-</span> <span class="cf">function</span>(prob, truth) {</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  n_pos <span class="ot">&lt;-</span> <span class="fu">sum</span>(truth <span class="sc">==</span> <span class="dv">1</span>); n_neg <span class="ot">&lt;-</span> <span class="fu">sum</span>(truth <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  ranks <span class="ot">&lt;-</span> <span class="fu">rank</span>(prob, <span class="at">ties.method =</span> <span class="st">"average"</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>  (<span class="fu">sum</span>(ranks[truth <span class="sc">==</span> <span class="dv">1</span>]) <span class="sc">-</span> n_pos <span class="sc">*</span> (n_pos <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">/</span> <span class="dv">2</span>) <span class="sc">/</span> (n_pos <span class="sc">*</span> n_neg)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>calc_brier <span class="ot">&lt;-</span> <span class="cf">function</span>(prob, truth) <span class="fu">mean</span>((prob <span class="sc">-</span> truth)<span class="sc">^</span><span class="dv">2</span>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>cv_model_comparison <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">Model =</span> <span class="fu">c</span>(<span class="st">"Unregularized Logistic"</span>, <span class="st">"LASSO Logistic"</span>),</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">Selected_Cutoff =</span> <span class="fu">c</span>(glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Cutoff, lasso_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Cutoff),</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">OOF_Accuracy =</span> <span class="fu">c</span>(glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Accuracy, lasso_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Accuracy),</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">OOF_Precision =</span> <span class="fu">c</span>(glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Precision, lasso_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Precision),</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">OOF_Recall =</span> <span class="fu">c</span>(glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Recall, lasso_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Recall),</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>  <span class="at">OOF_Specificity =</span> <span class="fu">c</span>(glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Specificity, lasso_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Specificity),</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a>  <span class="at">OOF_F1 =</span> <span class="fu">c</span>(glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>F1, lasso_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>F1),</span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>  <span class="at">OOF_Youden_J =</span> <span class="fu">c</span>(glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Youden_J, lasso_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Youden_J),</span>
+<span id="cb19-18"><a href="#cb19-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">OOF_ROC_AUC =</span> <span class="fu">c</span>(<span class="fu">calc_auc</span>(oof_prob_glm, train_data<span class="sc">$</span>is_top_25), <span class="fu">calc_auc</span>(oof_prob_lasso, train_data<span class="sc">$</span>is_top_25)),</span>
+<span id="cb19-19"><a href="#cb19-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">OOF_Brier =</span> <span class="fu">c</span>(<span class="fu">calc_brier</span>(oof_prob_glm, train_data<span class="sc">$</span>is_top_25), <span class="fu">calc_brier</span>(oof_prob_lasso, train_data<span class="sc">$</span>is_top_25))</span>
+<span id="cb19-20"><a href="#cb19-20" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb19-21"><a href="#cb19-21" aria-hidden="true" tabindex="-1"></a>cv_model_comparison_display <span class="ot">&lt;-</span> cv_model_comparison</span>
+<span id="cb19-22"><a href="#cb19-22" aria-hidden="true" tabindex="-1"></a>cv_model_comparison_display[<span class="sc">-</span><span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">lapply</span>(cv_model_comparison_display[<span class="sc">-</span><span class="dv">1</span>], round, <span class="at">digits =</span> <span class="dv">3</span>)</span>
+<span id="cb19-23"><a href="#cb19-23" aria-hidden="true" tabindex="-1"></a>cv_model_comparison_display</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Model Selected_Cutoff OOF_Accuracy OOF_Precision OOF_Recall OOF_Specificity OOF_F1 OOF_Youden_J OOF_ROC_AUC OOF_Brier
+1 Unregularized Logistic           0.355        0.788         0.564      0.759           0.798  0.647        0.556       0.820     0.137
+2         LASSO Logistic           0.342        0.792         0.576      0.716           0.818  0.639        0.534       0.826     0.137</code></pre>
+</div>
+</div>
+<section id="final-model-selection-justification" class="level3">
+<h3 class="anchored" data-anchor-id="final-model-selection-justification">Final Model Selection Justification:</h3>
+<ul>
+<li><strong>Primary Metric (OOF F1-score)</strong>: Unregularized Logistic achieves <span class="math inline">\(F_1 = 0.647\)</span>, outperforming LASSO Logistic (<span class="math inline">\(F_1 = 0.639\)</span>).</li>
+<li><strong>Recall &amp; Sensitivity</strong>: Unregularized Logistic identifies 75.9% of top-tier earners out-of-fold compared to 71.6% for LASSO.</li>
+<li><strong>Youden’s J</strong>: Unregularized Logistic achieves higher Youden’s J (<span class="math inline">\(0.556\)</span> vs.&nbsp;<span class="math inline">\(0.534\)</span>).</li>
+<li><strong>Parsimony &amp; Interpretability</strong>: Since LASSO retains 18 of the 20 available dummy columns with minimal shrinkage, unregularized logistic provides direct, unpenalized maximum-likelihood odds ratio interpretations without sacrificing classification power.</li>
+</ul>
+<p><strong>Conclusion</strong>: Under our pre-specified training CV criteria, <strong>Unregularized Logistic Regression is selected as the winning model</strong>.</p>
+</section>
+</section>
+<section id="independent-test-set-evaluation" class="level2">
+<h2 class="anchored" data-anchor-id="independent-test-set-evaluation">9. Independent Test-Set Evaluation</h2>
+<p>We apply the single selected model (Unregularized Logistic Regression) at its pre-determined optimal threshold (<span class="math inline">\(0.355\)</span>) to the untouched test set (<span class="math inline">\(N=113\)</span>).</p>
+<div id="cell-25" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="12">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>test_prob_glm <span class="ot">&lt;-</span> <span class="fu">predict</span>(logistic_model, <span class="at">newdata =</span> logistic_test_data, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>final_cutoff <span class="ot">&lt;-</span> glm_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Cutoff</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>test_class_glm <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(test_prob_glm <span class="sc">&gt;=</span> final_cutoff)</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Confusion matrix</span></span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>tp <span class="ot">&lt;-</span> <span class="fu">sum</span>(test_class_glm <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> test_data<span class="sc">$</span>is_top_25 <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>fp <span class="ot">&lt;-</span> <span class="fu">sum</span>(test_class_glm <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> test_data<span class="sc">$</span>is_top_25 <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>tn <span class="ot">&lt;-</span> <span class="fu">sum</span>(test_class_glm <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> test_data<span class="sc">$</span>is_top_25 <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>fn <span class="ot">&lt;-</span> <span class="fu">sum</span>(test_class_glm <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> test_data<span class="sc">$</span>is_top_25 <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a>confusion_matrix <span class="ot">&lt;-</span> <span class="fu">matrix</span>(</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">c</span>(tn, fp, fn, tp), <span class="at">nrow =</span> <span class="dv">2</span>, <span class="at">byrow =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb21-13"><a href="#cb21-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">dimnames =</span> <span class="fu">list</span>(<span class="at">Actual =</span> <span class="fu">c</span>(<span class="st">"0"</span>, <span class="st">"1"</span>), <span class="at">Predicted =</span> <span class="fu">c</span>(<span class="st">"0"</span>, <span class="st">"1"</span>))</span>
+<span id="cb21-14"><a href="#cb21-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb21-15"><a href="#cb21-15" aria-hidden="true" tabindex="-1"></a>confusion_matrix</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Predicted
+Actual  0  1
+     0 67 17
+     1  9 20</code></pre>
+</div>
+</div>
+<div id="cell-26" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="13">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>calc_pr_auc <span class="ot">&lt;-</span> <span class="cf">function</span>(prob, truth) {</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  ord <span class="ot">&lt;-</span> <span class="fu">order</span>(prob, <span class="at">decreasing =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>  sp <span class="ot">&lt;-</span> prob[ord]; st <span class="ot">&lt;-</span> truth[ord]</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>  tp_c <span class="ot">&lt;-</span> <span class="fu">cumsum</span>(st <span class="sc">==</span> <span class="dv">1</span>); fp_c <span class="ot">&lt;-</span> <span class="fu">cumsum</span>(st <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>  rec <span class="ot">&lt;-</span> tp_c <span class="sc">/</span> <span class="fu">sum</span>(truth <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>  prec <span class="ot">&lt;-</span> tp_c <span class="sc">/</span> (tp_c <span class="sc">+</span> fp_c)</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sum</span>(<span class="fu">diff</span>(<span class="fu">c</span>(<span class="dv">0</span>, rec)) <span class="sc">*</span> (<span class="fu">c</span>(prec[<span class="dv">1</span>], prec)[<span class="sc">-</span><span class="dv">1</span>] <span class="sc">+</span> <span class="fu">c</span>(prec[<span class="dv">1</span>], prec)[<span class="sc">-</span><span class="fu">length</span>(<span class="fu">c</span>(prec[<span class="dv">1</span>], prec))]) <span class="sc">/</span> <span class="dv">2</span>)</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>test_metrics_summary <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">Metric =</span> <span class="fu">c</span>(<span class="st">"Accuracy"</span>, <span class="st">"Precision"</span>, <span class="st">"Recall (Sensitivity)"</span>, <span class="st">"Specificity"</span>,</span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a>             <span class="st">"F1-score"</span>, <span class="st">"Youden's J"</span>, <span class="st">"ROC-AUC"</span>, <span class="st">"PR-AUC"</span>, <span class="st">"Brier Score"</span>, <span class="st">"Log-Loss"</span>),</span>
+<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">Selected_Model_Value =</span> <span class="fu">c</span>(</span>
+<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>    (tp <span class="sc">+</span> tn) <span class="sc">/</span> <span class="fu">length</span>(test_data<span class="sc">$</span>is_top_25),</span>
+<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>    tp <span class="sc">/</span> (tp <span class="sc">+</span> fp),</span>
+<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>    tp <span class="sc">/</span> (tp <span class="sc">+</span> fn),</span>
+<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>    tn <span class="sc">/</span> (tn <span class="sc">+</span> fp),</span>
+<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>    <span class="dv">2</span> <span class="sc">*</span> (tp <span class="sc">/</span> (tp <span class="sc">+</span> fp)) <span class="sc">*</span> (tp <span class="sc">/</span> (tp <span class="sc">+</span> fn)) <span class="sc">/</span> ((tp <span class="sc">/</span> (tp <span class="sc">+</span> fp)) <span class="sc">+</span> (tp <span class="sc">/</span> (tp <span class="sc">+</span> fn))),</span>
+<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>    (tp <span class="sc">/</span> (tp <span class="sc">+</span> fn)) <span class="sc">+</span> (tn <span class="sc">/</span> (tn <span class="sc">+</span> fp)) <span class="sc">-</span> <span class="dv">1</span>,</span>
+<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>    <span class="fu">calc_auc</span>(test_prob_glm, test_data<span class="sc">$</span>is_top_25),</span>
+<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>    <span class="fu">calc_pr_auc</span>(test_prob_glm, test_data<span class="sc">$</span>is_top_25),</span>
+<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>    <span class="fu">calc_brier</span>(test_prob_glm, test_data<span class="sc">$</span>is_top_25),</span>
+<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>    <span class="sc">-</span><span class="fu">mean</span>(test_data<span class="sc">$</span>is_top_25 <span class="sc">*</span> <span class="fu">log</span>(<span class="fu">pmax</span>(test_prob_glm, <span class="fl">1e-15</span>)) <span class="sc">+</span></span>
+<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>            (<span class="dv">1</span> <span class="sc">-</span> test_data<span class="sc">$</span>is_top_25) <span class="sc">*</span> <span class="fu">log</span>(<span class="fu">pmax</span>(<span class="dv">1</span> <span class="sc">-</span> test_prob_glm, <span class="fl">1e-15</span>)))</span>
+<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>  ),</span>
+<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>  <span class="at">Benchmark =</span> <span class="fu">c</span>(<span class="st">"0.743 (Majority)"</span>, <span class="st">"N/A"</span>, <span class="st">"N/A"</span>, <span class="st">"N/A"</span>, <span class="st">"N/A"</span>, <span class="st">"N/A"</span>,</span>
+<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>                <span class="st">"0.500 (Random)"</span>, <span class="st">"0.257 (Class Prior)"</span>, <span class="st">"0.191 (Null)"</span>, <span class="st">"0.570 (Null)"</span>)</span>
+<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>test_metrics_summary<span class="sc">$</span>Selected_Model_Value <span class="ot">&lt;-</span> <span class="fu">round</span>(test_metrics_summary<span class="sc">$</span>Selected_Model_Value, <span class="dv">3</span>)</span>
+<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>test_metrics_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Metric Selected_Model_Value           Benchmark
+1                Accuracy                0.770    0.743 (Majority)
+2               Precision                0.541                 N/A
+3    Recall (Sensitivity)                0.690                 N/A
+4             Specificity                0.798                 N/A
+5                F1-score                0.606                 N/A
+6                Youden's J                0.487                 N/A
+7                 ROC-AUC                0.883      0.500 (Random)
+8                  PR-AUC                0.722 0.257 (Class Prior)
+9             Brier Score                0.123        0.191 (Null)
+10               Log-Loss                0.364        0.570 (Null)</code></pre>
+</div>
+</div>
+<div id="cell-27" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="14">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mfrow =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>), <span class="at">mar =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">4.5</span>, <span class="fl">2.5</span>, <span class="dv">1</span>))</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a><span class="co"># ROC Curve</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>roc_obj <span class="ot">&lt;-</span> pROC<span class="sc">::</span><span class="fu">roc</span>(test_data<span class="sc">$</span>is_top_25, test_prob_glm, <span class="at">quiet =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(roc_obj, <span class="at">col =</span> <span class="st">"firebrick"</span>, <span class="at">lwd =</span> <span class="fl">2.5</span>, <span class="at">main =</span> <span class="st">"Test-Set ROC Curve"</span>)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">a =</span> <span class="dv">0</span>, <span class="at">b =</span> <span class="dv">1</span>, <span class="at">lty =</span> <span class="dv">3</span>, <span class="at">col =</span> <span class="st">"gray50"</span>)</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a><span class="fu">points</span>(<span class="dv">1</span> <span class="sc">-</span> (tn <span class="sc">/</span> (tn <span class="sc">+</span> fp)), tp <span class="sc">/</span> (tp <span class="sc">+</span> fn), <span class="at">pch =</span> <span class="dv">19</span>, <span class="at">col =</span> <span class="st">"navy"</span>, <span class="at">cex =</span> <span class="fl">1.3</span>)</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"bottomright"</span>,</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>       <span class="at">legend =</span> <span class="fu">c</span>(<span class="fu">sprintf</span>(<span class="st">"GLM (AUC = %.3f)"</span>, pROC<span class="sc">::</span><span class="fu">auc</span>(roc_obj)),</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>                  <span class="fu">sprintf</span>(<span class="st">"Operating Point (Cutoff = %.3f)"</span>, final_cutoff)),</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>       <span class="at">col =</span> <span class="fu">c</span>(<span class="st">"firebrick"</span>, <span class="st">"navy"</span>), <span class="at">lty =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="cn">NA</span>), <span class="at">pch =</span> <span class="fu">c</span>(<span class="cn">NA</span>, <span class="dv">19</span>), <span class="at">lwd =</span> <span class="fu">c</span>(<span class="fl">2.5</span>, <span class="cn">NA</span>), <span class="at">bty =</span> <span class="st">"n"</span>)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Precision-Recall Curve</span></span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>ord <span class="ot">&lt;-</span> <span class="fu">order</span>(test_prob_glm, <span class="at">decreasing =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>sp <span class="ot">&lt;-</span> test_prob_glm[ord]; st <span class="ot">&lt;-</span> test_data<span class="sc">$</span>is_top_25[ord]</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>tp_c <span class="ot">&lt;-</span> <span class="fu">cumsum</span>(st <span class="sc">==</span> <span class="dv">1</span>); fp_c <span class="ot">&lt;-</span> <span class="fu">cumsum</span>(st <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>rec <span class="ot">&lt;-</span> tp_c <span class="sc">/</span> <span class="fu">sum</span>(test_data<span class="sc">$</span>is_top_25 <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>prec <span class="ot">&lt;-</span> tp_c <span class="sc">/</span> (tp_c <span class="sc">+</span> fp_c)</span>
+<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(rec, prec, <span class="at">type =</span> <span class="st">"l"</span>, <span class="at">col =</span> <span class="st">"royalblue"</span>, <span class="at">lwd =</span> <span class="fl">2.5</span>, <span class="at">xlim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="at">ylim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>),</span>
+<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlab =</span> <span class="st">"Recall"</span>, <span class="at">ylab =</span> <span class="st">"Precision"</span>, <span class="at">main =</span> <span class="st">"Test-Set Precision-Recall Curve"</span>)</span>
+<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">h =</span> <span class="fu">mean</span>(test_data<span class="sc">$</span>is_top_25 <span class="sc">==</span> <span class="dv">1</span>), <span class="at">col =</span> <span class="st">"gray50"</span>, <span class="at">lty =</span> <span class="dv">3</span>)</span>
+<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"bottomleft"</span>,</span>
+<span id="cb25-23"><a href="#cb25-23" aria-hidden="true" tabindex="-1"></a>       <span class="at">legend =</span> <span class="fu">c</span>(<span class="st">"GLM PR Curve"</span>, <span class="fu">sprintf</span>(<span class="st">"Baseline Prior (%.3f)"</span>, <span class="fu">mean</span>(test_data<span class="sc">$</span>is_top_25 <span class="sc">==</span> <span class="dv">1</span>))),</span>
+<span id="cb25-24"><a href="#cb25-24" aria-hidden="true" tabindex="-1"></a>       <span class="at">col =</span> <span class="fu">c</span>(<span class="st">"royalblue"</span>, <span class="st">"gray50"</span>), <span class="at">lty =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">3</span>), <span class="at">lwd =</span> <span class="fl">2.5</span>, <span class="at">bty =</span> <span class="st">"n"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="logistic_task1_files/figure-html/cell-15-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+<div id="cell-28" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="15">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="fu">par</span>(<span class="at">mar =</span> <span class="fu">c</span>(<span class="fl">4.5</span>, <span class="fl">4.5</span>, <span class="fl">2.5</span>, <span class="dv">1</span>))</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>cal_bins <span class="ot">&lt;-</span> <span class="fu">cut</span>(test_prob_glm, <span class="at">breaks =</span> <span class="fu">seq</span>(<span class="dv">0</span>, <span class="dv">1</span>, <span class="at">by =</span> <span class="fl">0.2</span>), <span class="at">include.lowest =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>cal_data <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">Predicted =</span> <span class="fu">sapply</span>(<span class="fu">split</span>(test_prob_glm, cal_bins), mean),</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">Observed =</span> <span class="fu">sapply</span>(<span class="fu">split</span>(test_data<span class="sc">$</span>is_top_25, cal_bins), mean),</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">Count =</span> <span class="fu">as.numeric</span>(<span class="fu">table</span>(cal_bins))</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>cal_data <span class="ot">&lt;-</span> <span class="fu">na.omit</span>(cal_data)</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a><span class="fu">plot</span>(cal_data<span class="sc">$</span>Predicted, cal_data<span class="sc">$</span>Observed, <span class="at">type =</span> <span class="st">"b"</span>, <span class="at">pch =</span> <span class="dv">19</span>, <span class="at">col =</span> <span class="st">"forestgreen"</span>, <span class="at">lwd =</span> <span class="fl">2.5</span>,</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>     <span class="at">xlim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="at">ylim =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>), <span class="at">xlab =</span> <span class="st">"Mean Predicted Probability"</span>, <span class="at">ylab =</span> <span class="st">"Observed Positive Proportion"</span>,</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>     <span class="at">main =</span> <span class="st">"Test-Set Probability Calibration"</span>)</span>
+<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a><span class="fu">abline</span>(<span class="at">a =</span> <span class="dv">0</span>, <span class="at">b =</span> <span class="dv">1</span>, <span class="at">lty =</span> <span class="dv">2</span>, <span class="at">col =</span> <span class="st">"gray50"</span>)</span>
+<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a><span class="fu">legend</span>(<span class="st">"topleft"</span>, <span class="at">legend =</span> <span class="fu">c</span>(<span class="st">"Binned Estimates"</span>, <span class="st">"Perfect Calibration"</span>),</span>
+<span id="cb26-15"><a href="#cb26-15" aria-hidden="true" tabindex="-1"></a>       <span class="at">col =</span> <span class="fu">c</span>(<span class="st">"forestgreen"</span>, <span class="st">"gray50"</span>), <span class="at">lty =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>), <span class="at">pch =</span> <span class="fu">c</span>(<span class="dv">19</span>, <span class="cn">NA</span>), <span class="at">lwd =</span> <span class="fl">2.5</span>, <span class="at">bty =</span> <span class="st">"n"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="logistic_task1_files/figure-html/cell-16-output-1.png" class="img-fluid figure-img"></p>
+</figure>
+</div>
+</div>
+</div>
+</section>
+<section id="secondary-candidate-model-reference-test-set-context" class="level2">
+<h2 class="anchored" data-anchor-id="secondary-candidate-model-reference-test-set-context">10. Secondary Candidate Model Reference (Test-Set Context)</h2>
+<p>For full scientific transparency, we also compute the test performance of the LASSO candidate model. We emphasize that this comparison is provided <strong>strictly for descriptive reference and sensitivity</strong>, and was <strong>not</strong> used to pick the winning model.</p>
+<div id="cell-30" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="16">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">452</span>)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>final_lasso_cv <span class="ot">&lt;-</span> glmnet<span class="sc">::</span><span class="fu">cv.glmnet</span>(</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">x =</span> x_train_logistic, <span class="at">y =</span> y_train_logistic,</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">"binomial"</span>, <span class="at">alpha =</span> <span class="dv">1</span>,</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">type.measure =</span> <span class="st">"deviance"</span>,</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">foldid =</span> fold_id, <span class="at">standardize =</span> <span class="cn">TRUE</span></span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>lasso_test_prob <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">predict</span>(final_lasso_cv, <span class="at">newx =</span> x_test_logistic, <span class="at">s =</span> <span class="st">"lambda.min"</span>, <span class="at">type =</span> <span class="st">"response"</span>))</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>lasso_test_class <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(lasso_test_prob <span class="sc">&gt;=</span> lasso_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Cutoff)</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>lasso_tp <span class="ot">&lt;-</span> <span class="fu">sum</span>(lasso_test_class <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> y_test_logistic <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>lasso_fp <span class="ot">&lt;-</span> <span class="fu">sum</span>(lasso_test_class <span class="sc">==</span> <span class="dv">1</span> <span class="sc">&amp;</span> y_test_logistic <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>lasso_tn <span class="ot">&lt;-</span> <span class="fu">sum</span>(lasso_test_class <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> y_test_logistic <span class="sc">==</span> <span class="dv">0</span>)</span>
+<span id="cb27-15"><a href="#cb27-15" aria-hidden="true" tabindex="-1"></a>lasso_fn <span class="ot">&lt;-</span> <span class="fu">sum</span>(lasso_test_class <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;</span> y_test_logistic <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb27-16"><a href="#cb27-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-17"><a href="#cb27-17" aria-hidden="true" tabindex="-1"></a>test_comparison_full <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb27-18"><a href="#cb27-18" aria-hidden="true" tabindex="-1"></a>  <span class="at">Model =</span> <span class="fu">c</span>(<span class="st">"Unregularized GLM (Selected Final)"</span>, <span class="st">"LASSO Logistic (Reference)"</span>),</span>
+<span id="cb27-19"><a href="#cb27-19" aria-hidden="true" tabindex="-1"></a>  <span class="at">Cutoff =</span> <span class="fu">c</span>(final_cutoff, lasso_thresholds<span class="sc">$</span>best_f1<span class="sc">$</span>Cutoff),</span>
+<span id="cb27-20"><a href="#cb27-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">Accuracy =</span> <span class="fu">c</span>((tp <span class="sc">+</span> tn) <span class="sc">/</span> <span class="fu">length</span>(y_test_logistic), (lasso_tp <span class="sc">+</span> lasso_tn) <span class="sc">/</span> <span class="fu">length</span>(y_test_logistic)),</span>
+<span id="cb27-21"><a href="#cb27-21" aria-hidden="true" tabindex="-1"></a>  <span class="at">Precision =</span> <span class="fu">c</span>(tp <span class="sc">/</span> (tp <span class="sc">+</span> fp), lasso_tp <span class="sc">/</span> (lasso_tp <span class="sc">+</span> lasso_fp)),</span>
+<span id="cb27-22"><a href="#cb27-22" aria-hidden="true" tabindex="-1"></a>  <span class="at">Recall =</span> <span class="fu">c</span>(tp <span class="sc">/</span> (tp <span class="sc">+</span> fn), lasso_tp <span class="sc">/</span> (lasso_tp <span class="sc">+</span> lasso_fn)),</span>
+<span id="cb27-23"><a href="#cb27-23" aria-hidden="true" tabindex="-1"></a>  <span class="at">Specificity =</span> <span class="fu">c</span>(tn <span class="sc">/</span> (tn <span class="sc">+</span> fp), lasso_tn <span class="sc">/</span> (lasso_tn <span class="sc">+</span> lasso_fp)),</span>
+<span id="cb27-24"><a href="#cb27-24" aria-hidden="true" tabindex="-1"></a>  <span class="at">F1 =</span> <span class="fu">c</span>(<span class="dv">2</span> <span class="sc">*</span> (tp <span class="sc">/</span> (tp <span class="sc">+</span> fp)) <span class="sc">*</span> (tp <span class="sc">/</span> (tp <span class="sc">+</span> fn)) <span class="sc">/</span> ((tp <span class="sc">/</span> (tp <span class="sc">+</span> fp)) <span class="sc">+</span> (tp <span class="sc">/</span> (tp <span class="sc">+</span> fn))),</span>
+<span id="cb27-25"><a href="#cb27-25" aria-hidden="true" tabindex="-1"></a>         <span class="dv">2</span> <span class="sc">*</span> (lasso_tp <span class="sc">/</span> (lasso_tp <span class="sc">+</span> lasso_fp)) <span class="sc">*</span> (lasso_tp <span class="sc">/</span> (lasso_tp <span class="sc">+</span> lasso_fn)) <span class="sc">/</span> ((lasso_tp <span class="sc">/</span> (lasso_tp <span class="sc">+</span> lasso_fp)) <span class="sc">+</span> (lasso_tp <span class="sc">/</span> (lasso_tp <span class="sc">+</span> lasso_fn)))),</span>
+<span id="cb27-26"><a href="#cb27-26" aria-hidden="true" tabindex="-1"></a>  <span class="at">ROC_AUC =</span> <span class="fu">c</span>(<span class="fu">calc_auc</span>(test_prob_glm, y_test_logistic), <span class="fu">calc_auc</span>(lasso_test_prob, y_test_logistic)),</span>
+<span id="cb27-27"><a href="#cb27-27" aria-hidden="true" tabindex="-1"></a>  <span class="at">PR_AUC =</span> <span class="fu">c</span>(<span class="fu">calc_pr_auc</span>(test_prob_glm, y_test_logistic), <span class="fu">calc_pr_auc</span>(lasso_test_prob, y_test_logistic)),</span>
+<span id="cb27-28"><a href="#cb27-28" aria-hidden="true" tabindex="-1"></a>  <span class="at">Brier =</span> <span class="fu">c</span>(<span class="fu">calc_brier</span>(test_prob_glm, y_test_logistic), <span class="fu">calc_brier</span>(lasso_test_prob, y_test_logistic))</span>
+<span id="cb27-29"><a href="#cb27-29" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb27-30"><a href="#cb27-30" aria-hidden="true" tabindex="-1"></a>test_comparison_display <span class="ot">&lt;-</span> test_comparison_full</span>
+<span id="cb27-31"><a href="#cb27-31" aria-hidden="true" tabindex="-1"></a>test_comparison_display[<span class="sc">-</span><span class="dv">1</span>] <span class="ot">&lt;-</span> <span class="fu">lapply</span>(test_comparison_display[<span class="sc">-</span><span class="dv">1</span>], round, <span class="at">digits =</span> <span class="dv">3</span>)</span>
+<span id="cb27-32"><a href="#cb27-32" aria-hidden="true" tabindex="-1"></a>test_comparison_display</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Model Cutoff Accuracy Precision Recall Specificity    F1 ROC_AUC PR_AUC Brier
+1 Unregularized GLM (Selected Final)  0.355    0.770     0.541  0.690       0.798 0.606   0.883  0.722 0.123
+2        LASSO Logistic (Reference)  0.342    0.779     0.553  0.724       0.798 0.627   0.883  0.751 0.121</code></pre>
+</div>
+</div>
+</section>
+<section id="sensitivity-experiment-deduplicated-data-n565-vs.-data-with-duplicates-n607" class="level2">
+<h2 class="anchored" data-anchor-id="sensitivity-experiment-deduplicated-data-n565-vs.-data-with-duplicates-n607">12. Sensitivity Experiment: Deduplicated Data (<span class="math inline">\(N=565\)</span>) vs.&nbsp;Data with Duplicates (<span class="math inline">\(N=607\)</span>)</h2>
+<p>During initial preprocessing, 42 exact duplicate records were identified. To understand how duplicate survey responses affect statistical inference, cross-validation tuning, and test generalization, we execute the identical modeling pipeline on the dataset with duplicates retained (<span class="math inline">\(N=607\)</span>).</p>
+<div id="cell-32" class="cell" data-quarto-private-1="{&quot;key&quot;:&quot;vscode&quot;,&quot;value&quot;:{&quot;languageId&quot;:&quot;r&quot;}}" data-execution_count="17">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>raw_df <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"../dataset/ds_salaries.csv"</span>)</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>raw_no_x <span class="ot">&lt;-</span> <span class="fu">subset</span>(raw_df, <span class="at">select =</span> <span class="sc">-</span><span class="fu">c</span>(X, salary, salary_currency))</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>df_with_dups <span class="ot">&lt;-</span> raw_no_x <span class="sc">%&gt;%</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">job_category =</span> <span class="fu">case_when</span>(</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"manager|director|head|lead"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"Management/Lead"</span>,</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"machine learning|ML Engineer|computer vision|NLP"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"ML/AI Engineer"</span>,</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"data engineer|data architect|ETL|data science engineer"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"Data Engineer"</span>,</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"analyst|analytics|data specialist"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"Data Analyst"</span>,</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">grepl</span>(<span class="st">"scientist|research|data science consultant"</span>, job_title, <span class="at">ignore.case =</span> <span class="cn">TRUE</span>) <span class="sc">~</span> <span class="st">"Data Scientist"</span>,</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span> <span class="sc">~</span> <span class="st">"Other"</span></span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>  ))</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Run pipeline on Dataset B (With Duplicates)</span></span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">452</span>)</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>n_b <span class="ot">&lt;-</span> <span class="fu">nrow</span>(df_with_dups)</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>n_train_b <span class="ot">&lt;-</span> <span class="fu">floor</span>(<span class="fl">0.80</span> <span class="sc">*</span> n_b)</span>
+<span id="cb29-18"><a href="#cb29-18" aria-hidden="true" tabindex="-1"></a>train_idx_b <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">seq_len</span>(n_b), <span class="at">size =</span> n_train_b, <span class="at">replace =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb29-19"><a href="#cb29-19" aria-hidden="true" tabindex="-1"></a>test_idx_b <span class="ot">&lt;-</span> <span class="fu">setdiff</span>(<span class="fu">seq_len</span>(n_b), train_idx_b)</span>
+<span id="cb29-20"><a href="#cb29-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-21"><a href="#cb29-21" aria-hidden="true" tabindex="-1"></a>train_b <span class="ot">&lt;-</span> df_with_dups[train_idx_b, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb29-22"><a href="#cb29-22" aria-hidden="true" tabindex="-1"></a>test_b <span class="ot">&lt;-</span> df_with_dups[test_idx_b, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb29-23"><a href="#cb29-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-24"><a href="#cb29-24" aria-hidden="true" tabindex="-1"></a>q3_b <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">quantile</span>(train_b<span class="sc">$</span>salary_in_usd, <span class="at">probs =</span> <span class="fl">0.75</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb29-25"><a href="#cb29-25" aria-hidden="true" tabindex="-1"></a>train_b<span class="sc">$</span>is_top_25 <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(train_b<span class="sc">$</span>salary_in_usd <span class="sc">&gt;=</span> q3_b)</span>
+<span id="cb29-26"><a href="#cb29-26" aria-hidden="true" tabindex="-1"></a>test_b<span class="sc">$</span>is_top_25 <span class="ot">&lt;-</span> <span class="fu">as.integer</span>(test_b<span class="sc">$</span>salary_in_usd <span class="sc">&gt;=</span> q3_b)</span>
+<span id="cb29-27"><a href="#cb29-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-28"><a href="#cb29-28" aria-hidden="true" tabindex="-1"></a>spec_b <span class="ot">&lt;-</span> <span class="fu">make_logistic_location_spec</span>(train_b<span class="sc">$</span>employee_residence, <span class="at">minimum_count =</span> <span class="dv">15</span>)</span>
+<span id="cb29-29"><a href="#cb29-29" aria-hidden="true" tabindex="-1"></a>train_preds_b <span class="ot">&lt;-</span> <span class="fu">prepare_logistic_predictors</span>(train_b, spec_b)</span>
+<span id="cb29-30"><a href="#cb29-30" aria-hidden="true" tabindex="-1"></a>test_preds_b <span class="ot">&lt;-</span> <span class="fu">prepare_logistic_predictors</span>(test_b, spec_b)</span>
+<span id="cb29-31"><a href="#cb29-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-32"><a href="#cb29-32" aria-hidden="true" tabindex="-1"></a>train_df_b <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">is_top_25 =</span> train_b<span class="sc">$</span>is_top_25, train_preds_b, <span class="at">check.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb29-33"><a href="#cb29-33" aria-hidden="true" tabindex="-1"></a>test_df_b <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">is_top_25 =</span> test_b<span class="sc">$</span>is_top_25, test_preds_b, <span class="at">check.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb29-34"><a href="#cb29-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-35"><a href="#cb29-35" aria-hidden="true" tabindex="-1"></a>glm_b <span class="ot">&lt;-</span> <span class="fu">glm</span>(is_top_25 <span class="sc">~</span> ., <span class="at">data =</span> train_df_b, <span class="at">family =</span> <span class="fu">binomial</span>(<span class="at">link =</span> <span class="st">"logit"</span>))</span>
+<span id="cb29-36"><a href="#cb29-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-37"><a href="#cb29-37" aria-hidden="true" tabindex="-1"></a><span class="co"># 5-fold CV for Dataset B</span></span>
+<span id="cb29-38"><a href="#cb29-38" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">452</span>)</span>
+<span id="cb29-39"><a href="#cb29-39" aria-hidden="true" tabindex="-1"></a>fold_id_b <span class="ot">&lt;-</span> <span class="fu">integer</span>(<span class="fu">nrow</span>(train_b))</span>
+<span id="cb29-40"><a href="#cb29-40" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (cls <span class="cf">in</span> <span class="fu">sort</span>(<span class="fu">unique</span>(train_b<span class="sc">$</span>is_top_25))) {</span>
+<span id="cb29-41"><a href="#cb29-41" aria-hidden="true" tabindex="-1"></a>  c_rows <span class="ot">&lt;-</span> <span class="fu">which</span>(train_b<span class="sc">$</span>is_top_25 <span class="sc">==</span> cls)</span>
+<span id="cb29-42"><a href="#cb29-42" aria-hidden="true" tabindex="-1"></a>  fold_id_b[c_rows] <span class="ot">&lt;-</span> <span class="fu">sample</span>(<span class="fu">rep</span>(<span class="fu">seq_len</span>(k_folds), <span class="at">length.out =</span> <span class="fu">length</span>(c_rows)))</span>
+<span id="cb29-43"><a href="#cb29-43" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-44"><a href="#cb29-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-45"><a href="#cb29-45" aria-hidden="true" tabindex="-1"></a>oof_prob_glm_b <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="fu">nrow</span>(train_b))</span>
+<span id="cb29-46"><a href="#cb29-46" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (f <span class="cf">in</span> <span class="fu">seq_len</span>(k_folds)) {</span>
+<span id="cb29-47"><a href="#cb29-47" aria-hidden="true" tabindex="-1"></a>  val_mask <span class="ot">&lt;-</span> (fold_id_b <span class="sc">==</span> f)</span>
+<span id="cb29-48"><a href="#cb29-48" aria-hidden="true" tabindex="-1"></a>  tr_mask <span class="ot">&lt;-</span> <span class="sc">!</span>val_mask</span>
+<span id="cb29-49"><a href="#cb29-49" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-50"><a href="#cb29-50" aria-hidden="true" tabindex="-1"></a>  tr_sub <span class="ot">&lt;-</span> train_b[tr_mask, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb29-51"><a href="#cb29-51" aria-hidden="true" tabindex="-1"></a>  val_sub <span class="ot">&lt;-</span> train_b[val_mask, , drop <span class="ot">=</span> <span class="cn">FALSE</span>]</span>
+<span id="cb29-52"><a href="#cb29-52" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-53"><a href="#cb29-53" aria-hidden="true" tabindex="-1"></a>  f_spec <span class="ot">&lt;-</span> <span class="fu">make_logistic_location_spec</span>(tr_sub<span class="sc">$</span>employee_residence, <span class="at">minimum_count =</span> <span class="dv">15</span>)</span>
+<span id="cb29-54"><a href="#cb29-54" aria-hidden="true" tabindex="-1"></a>  tr_df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">is_top_25 =</span> tr_sub<span class="sc">$</span>is_top_25, <span class="fu">prepare_logistic_predictors</span>(tr_sub, f_spec), <span class="at">check.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb29-55"><a href="#cb29-55" aria-hidden="true" tabindex="-1"></a>  val_df <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">is_top_25 =</span> val_sub<span class="sc">$</span>is_top_25, <span class="fu">prepare_logistic_predictors</span>(val_sub, f_spec), <span class="at">check.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb29-56"><a href="#cb29-56" aria-hidden="true" tabindex="-1"></a>  </span>
+<span id="cb29-57"><a href="#cb29-57" aria-hidden="true" tabindex="-1"></a>  f_glm <span class="ot">&lt;-</span> <span class="fu">glm</span>(is_top_25 <span class="sc">~</span> ., <span class="at">data =</span> tr_df, <span class="at">family =</span> <span class="fu">binomial</span>(<span class="at">link =</span> <span class="st">"logit"</span>))</span>
+<span id="cb29-58"><a href="#cb29-58" aria-hidden="true" tabindex="-1"></a>  oof_prob_glm_b[val_mask] <span class="ot">&lt;-</span> <span class="fu">predict</span>(f_glm, <span class="at">newdata =</span> val_df, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb29-59"><a href="#cb29-59" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb29-60"><a href="#cb29-60" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-61"><a href="#cb29-61" aria-hidden="true" tabindex="-1"></a>glm_thresholds_b <span class="ot">&lt;-</span> <span class="fu">find_optimal_thresholds</span>(oof_prob_glm_b, train_b<span class="sc">$</span>is_top_25)</span>
+<span id="cb29-62"><a href="#cb29-62" aria-hidden="true" tabindex="-1"></a>test_prob_b <span class="ot">&lt;-</span> <span class="fu">predict</span>(glm_b, <span class="at">newdata =</span> test_df_b, <span class="at">type =</span> <span class="st">"response"</span>)</span>
+<span id="cb29-63"><a href="#cb29-63" aria-hidden="true" tabindex="-1"></a>test_met_b <span class="ot">&lt;-</span> <span class="fu">calc_classification_metrics</span>(glm_thresholds_b<span class="sc">$</span>best_f1<span class="sc">$</span>Cutoff, test_prob_b, test_b<span class="sc">$</span>is_top_25)</span>
+<span id="cb29-64"><a href="#cb29-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-65"><a href="#cb29-65" aria-hidden="true" tabindex="-1"></a>dup_comparison_summary <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(</span>
+<span id="cb29-66"><a href="#cb29-66" aria-hidden="true" tabindex="-1"></a>  <span class="at">Dimension =</span> <span class="fu">c</span>(<span class="st">"Total Sample Size (N)"</span>, <span class="st">"Number of Exact Duplicates"</span>,</span>
+<span id="cb29-67"><a href="#cb29-67" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Training Q3 Salary Threshold"</span>, <span class="st">"Training Positive Rate (Y=1)"</span>,</span>
+<span id="cb29-68"><a href="#cb29-68" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Selected Model on CV"</span>, <span class="st">"CV Optimal Cutoff"</span>, <span class="st">"CV Out-of-Fold F1"</span>,</span>
+<span id="cb29-69"><a href="#cb29-69" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Test Accuracy"</span>, <span class="st">"Test Recall (Sensitivity)"</span>, <span class="st">"Test Precision"</span>,</span>
+<span id="cb29-70"><a href="#cb29-70" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Test Specificity"</span>, <span class="st">"Test F1-score"</span>, <span class="st">"Test ROC-AUC"</span>, <span class="st">"Test PR-AUC"</span>,</span>
+<span id="cb29-71"><a href="#cb29-71" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Test Brier Score"</span>, <span class="st">"Test Log-Loss"</span>),</span>
+<span id="cb29-72"><a href="#cb29-72" aria-hidden="true" tabindex="-1"></a>  <span class="at">Deduplicated_N565 =</span> <span class="fu">c</span>(<span class="st">"565"</span>, <span class="st">"0 (Removed 42)"</span>, <span class="st">"$150,000"</span>, <span class="st">"25.7%"</span>,</span>
+<span id="cb29-73"><a href="#cb29-73" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"Unregularized GLM"</span>, <span class="st">"0.355"</span>, <span class="st">"0.647"</span>,</span>
+<span id="cb29-74"><a href="#cb29-74" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"0.770"</span>, <span class="st">"0.690"</span>, <span class="st">"0.541"</span>, <span class="st">"0.798"</span>, <span class="st">"0.606"</span>,</span>
+<span id="cb29-75"><a href="#cb29-75" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"0.883"</span>, <span class="st">"0.722"</span>, <span class="st">"0.123"</span>, <span class="st">"0.364"</span>),</span>
+<span id="cb29-76"><a href="#cb29-76" aria-hidden="true" tabindex="-1"></a>  <span class="at">With_Duplicates_N607 =</span> <span class="fu">c</span>(<span class="st">"607"</span>, <span class="st">"42 Retained"</span>, <span class="st">"$150,000"</span>, <span class="st">"26.2%"</span>,</span>
+<span id="cb29-77"><a href="#cb29-77" aria-hidden="true" tabindex="-1"></a>                          <span class="st">"Unregularized GLM"</span>, <span class="st">"0.264"</span>, <span class="st">"0.641"</span>,</span>
+<span id="cb29-78"><a href="#cb29-78" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.3f"</span>, test_met_b<span class="sc">$</span>Accuracy),</span>
+<span id="cb29-79"><a href="#cb29-79" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.3f"</span>, test_met_b<span class="sc">$</span>Recall),</span>
+<span id="cb29-80"><a href="#cb29-80" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.3f"</span>, test_met_b<span class="sc">$</span>Precision),</span>
+<span id="cb29-81"><a href="#cb29-81" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.3f"</span>, test_met_b<span class="sc">$</span>Specificity),</span>
+<span id="cb29-82"><a href="#cb29-82" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.3f"</span>, test_met_b<span class="sc">$</span>F1),</span>
+<span id="cb29-83"><a href="#cb29-83" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.3f"</span>, <span class="fu">calc_auc</span>(test_prob_b, test_b<span class="sc">$</span>is_top_25)),</span>
+<span id="cb29-84"><a href="#cb29-84" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.3f"</span>, <span class="fu">calc_pr_auc</span>(test_prob_b, test_b<span class="sc">$</span>is_top_25)),</span>
+<span id="cb29-85"><a href="#cb29-85" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.3f"</span>, <span class="fu">calc_brier</span>(test_prob_b, test_b<span class="sc">$</span>is_top_25)),</span>
+<span id="cb29-86"><a href="#cb29-86" aria-hidden="true" tabindex="-1"></a>                          <span class="fu">sprintf</span>(<span class="st">"%.3f"</span>, <span class="sc">-</span><span class="fu">mean</span>(test_b<span class="sc">$</span>is_top_25 <span class="sc">*</span> <span class="fu">log</span>(<span class="fu">pmax</span>(test_prob_b, <span class="fl">1e-15</span>)) <span class="sc">+</span></span>
+<span id="cb29-87"><a href="#cb29-87" aria-hidden="true" tabindex="-1"></a>                                                (<span class="dv">1</span> <span class="sc">-</span> test_b<span class="sc">$</span>is_top_25) <span class="sc">*</span> <span class="fu">log</span>(<span class="fu">pmax</span>(<span class="dv">1</span> <span class="sc">-</span> test_prob_b, <span class="fl">1e-15</span>)))))</span>
+<span id="cb29-88"><a href="#cb29-88" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb29-89"><a href="#cb29-89" aria-hidden="true" tabindex="-1"></a>dup_comparison_summary</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display">
+<pre><code>Dimension Deduplicated_N565 With_Duplicates_N607
+1         Total Sample Size (N)               565                  607
+2    Number of Exact Duplicates    0 (Removed 42)          42 Retained
+3  Training Q3 Salary Threshold          $150,000             $150,000
+4  Training Positive Rate (Y=1)             25.7%                26.2%
+5          Selected Model on CV Unregularized GLM    Unregularized GLM
+6             CV Optimal Cutoff             0.355                0.264
+7             CV Out-of-Fold F1             0.647                0.641
+8                 Test Accuracy             0.770                0.803
+9     Test Recall (Sensitivity)             0.690                0.844
+10               Test Precision             0.541                0.587
+11             Test Specificity             0.798                0.789
+12                Test F1-score             0.606                0.692
+13                 Test ROC-AUC             0.883                0.851
+14                  Test PR-AUC             0.722                0.659
+15             Test Brier Score             0.123                0.131
+16                Test Log-Loss             0.364                0.400</code></pre>
+</div>
+</div>
+<section id="statistical-insights-on-pseudo-replication" class="level3">
+<h3 class="anchored" data-anchor-id="statistical-insights-on-pseudo-replication">Statistical Insights on Pseudo-Replication:</h3>
+<ol type="1">
+<li><strong>Pseudo-Replication &amp; Test Leakage</strong>: When identical observations exist in the dataset without unique person identifiers, random train-test splitting assigns copies of the same profile to both sets. This causes pseudo-replication, leading to an artificially inflated test F1-score (<span class="math inline">\(0.692\)</span> vs.&nbsp;<span class="math inline">\(0.606\)</span>) because the test set contains profiles identical to those in the training set.</li>
+<li><strong>Degradation in Ranking and Probability Calibration</strong>: Although point classification metrics appear higher due to overlap, the actual probabilistic quality degrades:
+<ul>
+<li>Test ROC-AUC drops from <strong>0.883</strong> to <strong>0.851</strong>.</li>
+<li>Test PR-AUC drops from <strong>0.722</strong> to <strong>0.659</strong>.</li>
+<li>Test Brier score worsens from <strong>0.123</strong> to <strong>0.131</strong>.</li>
+<li>Test Log-Loss worsens from <strong>0.364</strong> to <strong>0.400</strong>.</li>
+</ul></li>
+<li><strong>Threshold Sensitivity</strong>: The duplicate concentration at high-frequency titles lowers the optimal threshold from <span class="math inline">\(0.355\)</span> to <span class="math inline">\(0.264\)</span>.</li>
+<li><strong>Recommendation</strong>: Removing duplicate records is statistically necessary when analyzing survey datasets without unique personal identifiers. Deduplication prevents overweighting identical survey submissions and provides unbiased, honest generalization estimates.</li>
+</ol>
+</section>
+</section>
+<section id="addressing-research-question-3-top-25-income-probability-prediction-top-tier" class="level2">
+<h2 class="anchored" data-anchor-id="addressing-research-question-3-top-25-income-probability-prediction-top-tier">13. Addressing Research Question 3: Top 25% Income Probability Prediction (Top-tier)</h2>
+<blockquote class="blockquote">
+<p><strong>Research Question 3:</strong> <em>What specific attributes (e.g., job role, employment type, experience level) increase or decrease the likelihood of a professional entering the top 25% salary bracket, and how effectively can a Logistic Regression model predict this probability?</em></p>
+</blockquote>
+<section id="specific-attributes-influencing-top-tier-150000-usd-probability" class="level3">
+<h3 class="anchored" data-anchor-id="specific-attributes-influencing-top-tier-150000-usd-probability">1. Specific Attributes Influencing Top-Tier (&gt; $150,000 USD) Probability:</h3>
+<section id="a.-attributes-significantly-increasing-likelihood-positive-drivers" class="level4">
+<h4 class="anchored" data-anchor-id="a.-attributes-significantly-increasing-likelihood-positive-drivers">A. Attributes Significantly Increasing Likelihood (Positive Drivers):</h4>
+<ol type="1">
+<li><strong>Experience Level (#1 Determinant)</strong>:
+<ul>
+<li><strong>Executive Level (<code>EX</code>)</strong>: <span class="math inline">\(\text{OR} \approx 70.32\)</span> (95% CI <span class="math inline">\([8.31, 595.59], p &lt; 0.0001\)</span>). Holding an executive role increases the odds of entering the top 25% income bracket by over <strong>70 times</strong> compared to Entry level.</li>
+<li><strong>Senior Level (<code>SE</code>)</strong>: <span class="math inline">\(\text{OR} \approx 13.92\)</span> (95% CI <span class="math inline">\([3.60, 53.84], p = 0.0001\)</span>). Senior practitioners are <strong>13.9 times</strong> more likely to enter the top quartile than entry-level peers.</li>
+<li><strong>Mid-Level (<code>MI</code>)</strong>: <span class="math inline">\(\text{OR} \approx 3.73\)</span> (95% CI <span class="math inline">\([0.91, 15.34], p = 0.068\)</span>).</li>
+</ul></li>
+<li><strong>Job Category (#2 Determinant)</strong>:
+<ul>
+<li><strong>Management/Lead</strong>: <span class="math inline">\(\text{OR} \approx 7.62\)</span> (95% CI <span class="math inline">\([2.17, 26.78], p = 0.0015\)</span>). Management roles have <strong>7.6 times</strong> higher odds of top-tier pay relative to Data Analysts.</li>
+<li><strong>ML/AI Engineer</strong>: <span class="math inline">\(\text{OR} \approx 5.09\)</span> (95% CI <span class="math inline">\([1.42, 18.25], p = 0.0126\)</span>). ML engineers have <strong>5.1 times</strong> higher odds than Data Analysts.</li>
+<li><strong>Data Scientist</strong>: <span class="math inline">\(\text{OR} \approx 3.65\)</span> (95% CI <span class="math inline">\([1.19, 11.23], p = 0.0240\)</span>).</li>
+<li><strong>Data Engineer</strong>: <span class="math inline">\(\text{OR} \approx 3.16\)</span> (95% CI <span class="math inline">\([1.00, 9.99], p = 0.0498\)</span>).</li>
+</ul></li>
+<li><strong>Company Size</strong>:
+<ul>
+<li>Medium and Large companies provide <strong><span class="math inline">\(2.45 - 2.47\times\)</span></strong> higher odds of top-tier salary compared to Small companies.</li>
+</ul></li>
+<li><strong>Cross-Border Employment</strong>:
+<ul>
+<li>Working for an employer in a different country (<code>same_countryDifferent</code>) provides <strong><span class="math inline">\(2.52\times\)</span></strong> higher odds of top-tier earnings (<span class="math inline">\(\text{OR} = 2.52, p = 0.052\)</span>).</li>
+</ul></li>
+</ol>
+</section>
+<section id="b.-attributes-significantly-decreasing-likelihood-negative-drivers" class="level4">
+<h4 class="anchored" data-anchor-id="b.-attributes-significantly-decreasing-likelihood-negative-drivers">B. Attributes Significantly Decreasing Likelihood (Negative Drivers):</h4>
+<ol type="1">
+<li><strong>Geographic Location outside the US (#1 Barrier)</strong>:
+<ul>
+<li><strong>India (<code>IN</code>)</strong>: <span class="math inline">\(\text{OR} \approx 0.05\)</span> (95% CI <span class="math inline">\([0.01, 0.28], p = 0.0007\)</span>). Residing in India reduces the odds of achieving top-quartile income by <strong>95%</strong> relative to US residence.</li>
+<li><strong>Other Countries (<code>Other</code>)</strong>: <span class="math inline">\(\text{OR} \approx 0.11\)</span> (95% CI <span class="math inline">\([0.04, 0.27], p &lt; 0.0001\)</span>). Reduces odds by <strong>89%</strong>.</li>
+<li><strong>Germany (<code>DE</code>)</strong>: <span class="math inline">\(\text{OR} \approx 0.17\)</span> (95% CI <span class="math inline">\([0.02, 1.48]\)</span>). Reduces odds by <strong>83%</strong>.</li>
+<li><strong>Great Britain (<code>GB</code>)</strong>: <span class="math inline">\(\text{OR} \approx 0.28\)</span> (95% CI <span class="math inline">\([0.08, 0.99], p = 0.048\)</span>). Reduces odds by <strong>72%</strong>.</li>
+<li><strong>Canada (<code>CA</code>)</strong>: <span class="math inline">\(\text{OR} \approx 0.31\)</span> (95% CI <span class="math inline">\([0.06, 1.63]\)</span>). Reduces odds by <strong>69%</strong>.</li>
+</ul></li>
+<li><strong>Employment Type</strong>:
+<ul>
+<li>Non-Full-Time roles (<code>PT</code>, <code>FL</code>, <code>CT</code>) reduce top-tier odds by <strong>61%</strong> (<span class="math inline">\(\text{OR} \approx 0.39\)</span>, 95% CI <span class="math inline">\([0.04, 3.82]\)</span>).</li>
+</ul></li>
+</ol>
+<hr>
+</section>
+</section>
+<section id="predictive-effectiveness-of-the-logistic-regression-model" class="level3">
+<h3 class="anchored" data-anchor-id="predictive-effectiveness-of-the-logistic-regression-model">2. Predictive Effectiveness of the Logistic Regression Model:</h3>
+<p>Evaluated on an independent, untouched test set (<span class="math inline">\(N=113\)</span>): - <strong>Discrimination Capability</strong>: <strong><span class="math inline">\(\text{ROC-AUC} = 0.883\)</span></strong> (88.3% probability that a randomly chosen top-25% earner receives a higher predicted risk score than a non-top earner, indicating excellent ranking ability). - <strong>Precision-Recall Performance</strong>: <strong><span class="math inline">\(\text{PR-AUC} = 0.722\)</span></strong> (Nearly triple the 25.7% naive base rate, confirming robust positive-class identification under class imbalance). - <strong>Optimal Decision Threshold Classification</strong> (at <span class="math inline">\(c^* = 0.355\)</span> tuned on Training CV): - <strong><span class="math inline">\(F_1\)</span>-Score</strong>: <strong><span class="math inline">\(0.606\)</span></strong> - <strong>Recall (Sensitivity)</strong>: <strong><span class="math inline">\(69.0\%\)</span></strong> (Correctly detects <span class="math inline">\(\approx 7\)</span> out of every 10 top-quartile earners). - <strong>Specificity</strong>: <strong><span class="math inline">\(79.8\%\)</span></strong> (Correctly filters out <span class="math inline">\(\approx 8\)</span> out of every 10 non-top earners). - <strong>Overall Accuracy</strong>: <strong><span class="math inline">\(77.0\%\)</span></strong>. - <strong>Probability Calibration</strong>: <strong>Brier Score = <span class="math inline">\(0.123\)</span></strong> and <strong>Log-Loss = <span class="math inline">\(0.364\)</span></strong> (Predicted probabilities are well-calibrated and closely reflect empirical risk).</p>
+<blockquote class="blockquote">
+<p><strong>Conclusion for RQ3:</strong> Logistic regression is highly effective (<span class="math inline">\(\text{ROC-AUC} = 0.883, \text{PR-AUC} = 0.722\)</span>) in predicting top-25% salary status. Senior/Executive experience, US residency, and ML/AI/Management specializations serve as the strongest positive predictors, whereas international residency outside the US imposes the largest negative constraint.</p>
+</blockquote>
+</section>
+</section>
+
+</main>
+<!-- /main column -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
