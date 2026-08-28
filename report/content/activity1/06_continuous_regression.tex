@@ -85,7 +85,9 @@ Refitting the model on the transformed scale resolved heteroscedasticity ($\text
 \end{equation}
 
 \subsection{Candidate Models and Cross-Validation Model Selection}
-To ensure complete test-set independence, all candidate model families were evaluated and compared using \textbf{10-fold cross-validation strictly on the training set} before touching the test set.
+To select the optimal specification and eliminate non-significant predictors, Backward Stepwise Selection using the Bayesian Information Criterion (BIC, $k = \log n_{\mathrm{train}} \approx 6.11$) was applied to the transformed model on the training set. BIC eliminated \texttt{work\_year} ($p = 0.77$), \texttt{remote\_ratio} ($p = 0.39$), and \texttt{employment\_type} ($p = 0.15$), retaining 5 core predictors: \texttt{experience\_level}, \texttt{job\_category}, \texttt{company\_size}, \texttt{employee\_residence\_group}, and \texttt{same\_country}.
+
+All candidate model specifications were evaluated using \textbf{10-fold cross-validation strictly on the training set} before touching the test set.
 
 \begin{table}[H]
   \centering
@@ -97,7 +99,8 @@ To ensure complete test-set independence, all candidate model families were eval
     Mean-Only Benchmark & \$71,425.61 & \$52,563.17 & $-0.0045$ \\
     Full Raw OLS (with Company Location) & \$53,595.58 & \$35,165.54 & 0.4344 \\
     Reduced Raw OLS (without Company Location) & \$53,066.84 & \$34,665.15 & 0.4455 \\
-    \textbf{Cube-Root Additive OLS (Selected Winner)} & \textbf{\$52,424.19} & \textbf{\$33,545.52} & \textbf{0.4588} \\
+    Full Cube-Root Additive OLS (8 features) & \$52,424.19 & \$33,545.52 & 0.4588 \\
+    \textbf{Backward BIC Parsimonious OLS (5 features, Winner)} & \textbf{\$51,466.46} & \textbf{\$33,068.49} & \textbf{0.4784} \\
     Cube-Root Interaction OLS (\texttt{experience:company\_size}) & \$52,643.12 & \$33,635.54 & 0.4543 \\
     Cube-Root LASSO Regression ($\lambda_{\min}$) & \$52,319.25 & \$33,449.78 & 0.4610 \\
     Cube-Root LASSO Regression ($\lambda_{1\mathrm{se}}$) & \$53,770.58 & \$34,783.91 & 0.4307 \\
@@ -109,10 +112,42 @@ To ensure complete test-set independence, all candidate model families were eval
 \end{table}
 
 \paragraph{Cross-Validation Selection Decision:}
-The cube-root additive specification substantially improves cross-validated accuracy over raw linear regression. The interaction model yields higher CV RMSE (\$52,643 vs.\ \$52,424), objectively demonstrating on the training set that in-sample selected interactions overfit. While LASSO at $\lambda_{\min}$ achieves comparable error, it retains 21 of 22 dummy terms with minimal shrinkage. Consequently, \textbf{Cube-Root Additive OLS} is selected as the locked final model due to its optimal accuracy, exact unpenalized standard errors, and full interpretability.
+The **Backward BIC Parsimonious OLS** model achieves the lowest cross-validated RMSE (**\$51,466.46 USD**) and highest CV $R^2$ (**0.4784**) on the training set. By removing non-significant predictors, it eliminates parameter estimation noise while retaining full maximum-likelihood interpretability. Consequently, it is locked as the final selected model.
+
+\subsection{Final Model Parameters and Statistical Inference}
+Table~\ref{tab:a1-final-model-params} presents the parameter estimates, standard errors, $t$-statistics, $p$-values, and 95\% confidence intervals for the locked Parsimonious Model.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{lrrrrr}
+    \toprule
+    \textbf{Predictor Variable} & \textbf{Estimate ($\hat{\beta}$)} & \textbf{Std.\ Error} & \textbf{$t$ value} & \textbf{$p$-value} & \textbf{95\% CI} \\
+    \midrule
+    (Intercept) & 118.458 & 3.876 & 30.56 & $< 0.0001$ & [110.84, 126.08] \\
+    \texttt{experience\_levelMI} & 10.179 & 2.879 & 3.54 & 0.0004 & [4.52, 15.84] \\
+    \texttt{experience\_levelSE} & 22.020 & 3.028 & 7.27 & $< 0.0001$ & [16.07, 27.97] \\
+    \texttt{experience\_levelEX} & 44.444 & 5.366 & 8.28 & $< 0.0001$ & [33.90, 54.99] \\
+    \texttt{job\_categoryData Engineer} & 11.187 & 2.794 & 4.00 & $< 0.0001$ & [5.70, 16.68] \\
+    \texttt{job\_categoryData Scientist} & 12.511 & 2.741 & 4.56 & $< 0.0001$ & [7.12, 17.90] \\
+    \texttt{job\_categoryML/AI Engineer} & 20.052 & 3.509 & 5.71 & $< 0.0001$ & [13.16, 26.95] \\
+    \texttt{job\_categoryManagement/Lead} & 18.122 & 3.656 & 4.96 & $< 0.0001$ & [10.94, 25.31] \\
+    \texttt{company\_sizeM} & 4.526 & 3.068 & 1.48 & 0.1409 & [$-1.50$, 10.56] \\
+    \texttt{company\_sizeL} & 9.789 & 3.062 & 3.20 & 0.0015 & [3.77, 15.81] \\
+    \texttt{employee\_residence\_groupCA} & $-17.824$ & 4.607 & $-3.87$ & 0.0001 & [$-26.88$, $-8.77$] \\
+    \texttt{employee\_residence\_groupDE} & $-26.818$ & 4.845 & $-5.53$ & $< 0.0001$ & [$-36.34$, $-17.30$] \\
+    \texttt{employee\_residence\_groupGB} & $-19.718$ & 3.758 & $-5.25$ & $< 0.0001$ & [$-27.10$, $-12.33$] \\
+    \texttt{employee\_residence\_groupIN} & $-58.345$ & 4.605 & $-12.67$ & $< 0.0001$ & [$-67.39$, $-49.30$] \\
+    \texttt{employee\_residence\_groupOther} & $-40.823$ & 2.631 & $-15.52$ & $< 0.0001$ & [$-45.99$, $-35.65$] \\
+    \texttt{same\_countryDifferent} & 8.902 & 3.562 & 2.50 & 0.0128 & [1.90, 15.90] \\
+    \bottomrule
+  \end{tabular}
+  \caption{Final Parsimonious Model Parameter Estimates and 95\% Confidence Intervals}
+  \label{tab:a1-final-model-params}
+\end{table}
 
 \subsection{Independent Test-Set Performance}
-The locked Cube-Root Additive OLS model was evaluated once on the untouched test set ($N=113$). Table~\ref{tab:a1-regression-comparison} summarizes test performance alongside candidate references.
+The locked Parsimonious Model was evaluated once on the untouched test set ($N=113$). Table~\ref{tab:a1-regression-comparison} summarizes test performance alongside candidate references.
 
 \begin{table}[H]
   \centering
@@ -123,7 +158,8 @@ The locked Cube-Root Additive OLS model was evaluated once on the untouched test
     \midrule
     Mean-Only Benchmark & \$75,910.47 & \$57,131.19 & $-0.0002$ \\
     Reduced Raw OLS & \$52,320.57 & \$35,490.15 & 0.5248 \\
-    \textbf{Cube-Root Additive OLS (Selected Final)} & \textbf{\$50,768.70} & \textbf{\$34,124.78} & \textbf{0.5526} \\
+    Full Cube-Root Additive OLS (8 features) & \$50,768.70 & \$34,124.78 & 0.5526 \\
+    \textbf{Backward BIC Parsimonious OLS (Selected Final)} & \textbf{\$51,258.68} & \textbf{\$34,044.39} & \textbf{0.5439} \\
     Cube-Root Ridge ($\lambda_{\min}$, Reference) & \$51,116.83 & \$33,999.23 & 0.5464 \\
     Cube-Root LASSO ($\lambda_{\min}$, Reference) & \$50,854.59 & \$33,939.82 & 0.5511 \\
     \bottomrule
@@ -132,17 +168,21 @@ The locked Cube-Root Additive OLS model was evaluated once on the untouched test
   \label{tab:a1-regression-comparison}
 \end{table}
 
-The selected model explains $55.3\%$ of total salary variation on independent test data ($\text{RMSE} = \$50{,}768.70$, $\text{MAE} = \$34{,}124.78$). On the transformed cube-root scale, the model achieves $\text{RMSE} = 6.9265$ and $R^2 = 0.5901$.
+The selected model explains $54.4\%$ of salary variation on the independent test set ($R^2=0.5439$). Its RMSE (\$51{,}258.68) is larger than its MAE (\$34{,}044.39), indicating that a small number of large prediction errors have a noticeable effect. Test performance is slightly better than the OOF-CV result ($R^2=0.4784$), so this split shows no substantial generalization loss; however, the difference should be interpreted cautiously because the test set contains only 113 observations.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.62\textwidth]{figures/activity1/regression_observed_predicted.pdf}
-  \caption{Observed versus predicted salaries on the independent test set}
+  \caption{Observed versus predicted salaries on the independent test set (Parsimonious Model)}
   \label{fig:a1-observed-predicted}
 \end{figure}
 
-\subsection{Model Interpretation and Sensitivity to Duplicate Records}
-Executive experience (\texttt{EX}, $\hat{\beta} \approx 6.06$, $p < 0.001$) and Senior experience (\texttt{SE}, $\hat{\beta} \approx 2.45$, $p < 0.001$) contribute the largest positive salary premiums relative to Entry level. Roles in Management/Lead and ML/AI Engineering command significant compensation advantages over Data Analysts, while non-US residences (Germany, Great Britain, India) reflect substantial negative adjustments relative to the US baseline.
+\subsection{Key Drivers Identification and Duplicate Sensitivity}
+\paragraph{Key Salary Drivers:}
+1. **Experience Level**: Executive experience (\texttt{EX}, $\hat{\beta} = +44.44$, $p < 0.0001$) and Senior experience (\texttt{SE}, $\hat{\beta} = +22.02$, $p < 0.0001$) represent the single largest drivers of compensation growth.
+2. **Geographic Location**: Employee residence is the dominant structural determinant of global compensation disparity ($p < 0.0001$). India ($\hat{\beta} = -58.35$) and other non-US locations exhibit substantial negative adjustments relative to the US baseline.
+3. **Role Specialization**: ML/AI Engineers ($\hat{\beta} = +20.05$) and Management/Lead roles ($\hat{\beta} = +18.12$) earn significantly higher premiums over Data Analysts.
+4. **Company Size \& Cross-Border Work**: Large companies ($\hat{\beta} = +9.79, p = 0.0015$) and foreign remote arrangements ($\hat{\beta} = +8.90, p = 0.0128$) provide significant positive earnings premiums.
 
 \paragraph{Duplicates Sensitivity Analysis:}
-Comparing the pipeline across the deduplicated dataset ($N=565$) and the raw dataset retaining 42 duplicate rows ($N=607$) demonstrates that retaining duplicates artificially deflates test RMSE (from \$50,768.70 to \$35,814.83) due to pseudo-replication. Removing duplicates is statistically essential for honest, unbiased out-of-sample evaluation.
+Comparing the pipeline across the deduplicated dataset ($N=565$) and the raw dataset retaining 42 duplicate rows ($N=607$) demonstrates that retaining duplicates artificially deflates test RMSE (from \$51,258.68 to \$35,882.14) due to pseudo-replication. Removing duplicates is statistically essential for honest, unbiased out-of-sample evaluation.
