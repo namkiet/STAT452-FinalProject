@@ -1,0 +1,327 @@
+---
+title: "Activity 2: Linear Regression and Laptop-price Drivers"
+author: "Applied Statistics Team"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+geometry: margin=1in
+header-includes:
+  - \usepackage{float}
+  - \usepackage{array}
+  - \usepackage{caption}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = normalizePath(".."))
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.pos = "H", fig.align = "center")
+print_table <- function(x, caption, digits = NULL) {
+  align <- c("l", rep("|l", ncol(x)))
+  align[length(align)] <- paste0(align[length(align)], "|")
+  tab <- xtable::xtable(x, caption = caption,
+                        align = align, digits = digits)
+  latex <- print(tab, include.rownames = FALSE, table.placement = "H",
+                 caption.placement = "bottom", hline.after = c(-1, 0, nrow(x)),
+                 comment = FALSE, print.results = FALSE)
+  knitr::asis_output(latex)
+}
+p_text <- function(p) {
+  if (is.na(p)) return("")
+  if (p < .001) "<0.001" else sprintf("%.3f", p)
+}
+```
+
+# Objective and train--test split
+
+The objective is to predict `Price_euros` and identify the specification groups
+most strongly associated with price. The analysis uses the deduplicated and
+engineered data from the preprocessing notebook. `laptop_ID`, `Product`, and
+the original compound text fields are excluded after their information has
+been represented by engineered features.
+
+```{r split-data}
+dat <- read.csv("output/activity2_laptop_clean.csv", stringsAsFactors = TRUE)
+stopifnot(nrow(dat) == 1275, !anyNA(dat$Price_euros))
+
+set.seed(2026)
+train_id <- sample(seq_len(nrow(dat)), floor(0.80 * nrow(dat)))
+train <- droplevels(dat[train_id, ])
+test <- dat[-train_id, ]
+
+stopifnot(nrow(train) == 1020, nrow(test) == 255,
+          length(intersect(train_id, setdiff(seq_len(nrow(dat)), train_id))) == 0)
+
+split_table <- data.frame(
+  Set = c("Training", "Testing"),
+  N = c(nrow(train), nrow(test)),
+  Percent = c("80%", "20%")
+)
+print_table(split_table, "Reproducible train--test split")
+```
+
+All model specification, collinearity diagnostics, transformation choices and
+variable selection use only the training set. The test set is opened once at
+the final model comparison.
+
+# Full model and an estimability problem
+
+```{r singular-full-model}
+full_formula <- Price_euros ~ Inches + ram_gb + weight_kg + ppi + cpu_ghz +
+  total_storage_gb + ssd_gb + TypeName + cpu_tier + gpu_group + os_group +
+  touchscreen + ips + company_group
+
+full_singular <- lm(full_formula, data = train)
+aliased <- names(coef(full_singular))[is.na(coef(full_singular))]
+singularity_table <- data.frame(
+  Item = c("Coefficient count", "Model rank", "Aliased coefficient"),
+  Value = c(length(coef(full_singular)), full_singular$rank,
+            paste(aliased, collapse = ", "))
+)
+print_table(singularity_table, "Estimability check for the initial full model")
+```
+
+The initial full model is singular: Apple and macOS identify essentially the
+same training observations, so their separate effects cannot be estimated.
+This is a data-structure problem, not a reason to silently accept an `NA`
+coefficient. `os_group` is removed and `company_group` retained because company
+captures broader brand positioning; the resulting model is full rank.
+
+```{r estimable-full-model}
+full <- update(full_singular, . ~ . - os_group)
+stopifnot(full$rank == length(coef(full)), !anyNA(coef(full)))
+```
+
+# Multicollinearity
+
+For multi-level factors, the adjusted generalized VIF
+$GVIF^{1/(2df)}$ is comparable with the square root of an ordinary VIF.
+
+```{r vif}
+v <- car::vif(full)
+if (is.matrix(v)) {
+  vif_table <- data.frame(
+    Predictor = row.names(v),
+    GVIF = v[, "GVIF"],
+    Df = v[, "Df"],
+    Adjusted_GVIF = v[, "GVIF^(1/(2*Df))"],
+    row.names = NULL
+  )
+} else {
+  vif_table <- data.frame(Predictor = names(v), GVIF = as.numeric(v),
+                          Df = 1, Adjusted_GVIF = sqrt(as.numeric(v)))
+}
+vif_table <- vif_table[order(-vif_table$Adjusted_GVIF), ]
+print_table(vif_table, "Generalized variance-inflation diagnostics", digits = 3)
+```
+
+The largest adjusted GVIF is `r round(max(vif_table$Adjusted_GVIF), 2)`, so the
+estimable full model has no severe remaining multicollinearity.
+
+# Backward variable selection
+
+Three backward procedures are applied to the same full-rank training model:
+AIC, BIC, and sequential partial F tests at $\alpha=0.05$.
+
+```{r backward-selection}
+backward_f <- function(model, alpha = 0.05) {
+  repeat {
+    tab <- drop1(model, test = "F")
+    p <- tab[-1, "Pr(>F)"]
+    if (max(p, na.rm = TRUE) <= alpha) return(model)
+    remove <- row.names(tab)[-1][which.max(p)]
+    model <- update(model, paste(". ~ . -", remove))
+  }
+}
+
+aic_model <- step(full, direction = "backward", trace = 0)
+bic_model <- step(full, direction = "backward", trace = 0,
+                  k = log(nrow(train)))
+f_model <- backward_f(full)
+
+terms_of <- function(model) sort(attr(terms(model), "term.labels"))
+all_selected_terms <- sort(unique(c(terms_of(aic_model), terms_of(bic_model),
+                                    terms_of(f_model))))
+selection_table <- data.frame(
+  Predictor = all_selected_terms,
+  AIC = ifelse(all_selected_terms %in% terms_of(aic_model), "Yes", "No"),
+  BIC = ifelse(all_selected_terms %in% terms_of(bic_model), "Yes", "No"),
+  Partial_F = ifelse(all_selected_terms %in% terms_of(f_model), "Yes", "No")
+)
+print_table(selection_table, "Predictors retained by each backward procedure")
+```
+
+```{r selection-fit-table}
+selection_fit <- data.frame(
+  Method = c("AIC", "BIC", "Partial F"),
+  Parameters = c(length(coef(aic_model)), length(coef(bic_model)), length(coef(f_model))),
+  AIC = c(AIC(aic_model), AIC(bic_model), AIC(f_model)),
+  BIC = c(BIC(aic_model), BIC(bic_model), BIC(f_model)),
+  Adjusted_R2 = c(summary(aic_model)$adj.r.squared,
+                  summary(bic_model)$adj.r.squared,
+                  summary(f_model)$adj.r.squared)
+)
+print_table(selection_fit, "Training fit of the three selected models", digits = 3)
+```
+
+The procedures do **not** agree. AIC retains `company_group` and `Inches`, the
+partial-F procedure retains `company_group`, and BIC drops both. It would be
+incorrect to claim a consensus model. BIC is adopted as the prespecified
+parsimonious model because it most strongly penalizes unnecessary parameters;
+the other two fits are retained as sensitivity analyses.
+
+```{r locked-formula}
+locked_formula <- formula(bic_model)
+data.frame(Selected_formula = paste(deparse(locked_formula), collapse = " ")) |>
+  print_table("BIC model locked before test-set evaluation")
+```
+
+# Assumption checks and response transformation
+
+```{r raw-assumptions}
+raw_diagnostics <- data.frame(
+  Model = "BIC model on price",
+  Shapiro_p = p_text(shapiro.test(residuals(bic_model))$p.value),
+  Breusch_Pagan_p = p_text(lmtest::bptest(bic_model)$p.value),
+  Maximum_Cooks_D = max(cooks.distance(bic_model))
+)
+print_table(raw_diagnostics, "Diagnostics for the selected raw-price model", digits = 3)
+```
+
+The raw model has non-normal, heteroskedastic residuals. No observation has
+Cook's distance near 1, so the violation is not caused by one dominant laptop.
+A Box--Cox profile is estimated using training data only.
+
+```{r box-cox, fig.height=3.2, fig.width=6.5, fig.cap="Training-set Box--Cox profile for the BIC model"}
+boxcox_profile <- MASS::boxcox(bic_model, lambda = seq(-0.5, 0.8, 0.02),
+                               plotit = TRUE)
+lambda_hat <- boxcox_profile$x[which.max(boxcox_profile$y)]
+lambda_hat
+```
+
+The estimated $\lambda$ is `r round(lambda_hat, 2)`, close to zero. The natural
+log is used because it is interpretable in percentage/ratio terms and avoids
+pretending that the profile identifies an exact transformation. The selected
+predictor set remains locked.
+
+```{r transformed-model}
+log_formula <- update(locked_formula, log_price ~ .)
+log_model <- lm(log_formula, data = train)
+
+assumption_comparison <- data.frame(
+  Response = c("Price_euros", "log(Price_euros)"),
+  Shapiro_p = c(shapiro.test(residuals(bic_model))$p.value,
+                shapiro.test(residuals(log_model))$p.value),
+  Breusch_Pagan_p = c(lmtest::bptest(bic_model)$p.value,
+                      lmtest::bptest(log_model)$p.value),
+  Adjusted_R2 = c(summary(bic_model)$adj.r.squared,
+                  summary(log_model)$adj.r.squared)
+)
+assumption_comparison[c("Shapiro_p", "Breusch_Pagan_p")] <-
+  lapply(assumption_comparison[c("Shapiro_p", "Breusch_Pagan_p")],
+         function(x) vapply(x, p_text, character(1)))
+print_table(assumption_comparison, "Assumptions before and after log transformation",
+            digits = 3)
+```
+
+```{r diagnostic-plots, fig.height=6.2, fig.width=7.5, fig.cap="Residual diagnostics for raw-price and log-price BIC models"}
+par(mfrow = c(2, 2), mar = c(4, 4, 2, 1))
+plot(fitted(bic_model), residuals(bic_model), pch = 16, cex = 0.45,
+     xlab = "Fitted price", ylab = "Residual", main = "Raw: residual vs fitted")
+abline(h = 0, col = "red")
+qqnorm(residuals(bic_model), pch = 16, cex = 0.45, main = "Raw: Q-Q")
+qqline(residuals(bic_model), col = "red")
+plot(fitted(log_model), residuals(log_model), pch = 16, cex = 0.45,
+     xlab = "Fitted log price", ylab = "Residual", main = "Log: residual vs fitted")
+abline(h = 0, col = "red")
+qqnorm(residuals(log_model), pch = 16, cex = 0.45, main = "Log: Q-Q")
+qqline(residuals(log_model), col = "red")
+par(mfrow = c(1, 1))
+```
+
+The log transform moderates scale effects but does not eliminate
+heteroskedasticity or formal non-normality. Consequently, conventional OLS
+standard errors are not treated as definitive; HC3 tests are used for driver
+inference. Prediction is evaluated separately on the held-out set.
+
+# Key drivers with robust inference
+
+Partial $R^2$ measures the unique contribution of an entire term, allowing a
+multi-level factor to be compared with a numeric predictor without ranking
+individual dummy coefficients.
+
+```{r driver-ranking}
+drop_table <- drop1(log_model, test = "F")[-1, ]
+robust_tests <- as.data.frame(car::Anova(log_model, type = 2,
+                                         white.adjust = "hc3"))
+driver_table <- data.frame(
+  Predictor = row.names(drop_table),
+  Partial_R2 = drop_table$`Sum of Sq` /
+    (drop_table$`Sum of Sq` + deviance(log_model)),
+  HC3_p = robust_tests[row.names(drop_table), "Pr(>F)"],
+  row.names = NULL
+)
+driver_table <- driver_table[order(-driver_table$Partial_R2), ]
+driver_table$HC3_p <- vapply(driver_table$HC3_p, p_text, character(1))
+print_table(driver_table, "Key-driver ranking in the log-price model", digits = 3)
+```
+
+CPU tier and laptop type are the largest unique drivers, followed by RAM,
+pixel density and SSD capacity. These are adjusted associations, not causal
+effects: premium components are bundled and the source provides no randomized
+design or representative market sample.
+
+# Final test-set evaluation
+
+Both the raw-price BIC model and its prespecified log-response counterpart are
+evaluated once. Log predictions are returned to Euro using Duan's smearing
+factor estimated on training residuals.
+
+```{r test-evaluation}
+metric_row <- function(name, observed, predicted) {
+  data.frame(
+    Model = name,
+    RMSE = sqrt(mean((observed - predicted)^2)),
+    MAE = mean(abs(observed - predicted)),
+    R2 = 1 - sum((observed - predicted)^2) /
+      sum((observed - mean(observed))^2)
+  )
+}
+
+observed <- test$Price_euros
+pred_raw <- predict(bic_model, newdata = test)
+smearing <- mean(exp(residuals(log_model)))
+pred_log <- exp(predict(log_model, newdata = test)) * smearing
+pred_baseline <- rep(mean(train$Price_euros), nrow(test))
+
+test_metrics <- rbind(
+  metric_row("Raw-price BIC", observed, pred_raw),
+  metric_row("Log-price BIC + smearing", observed, pred_log),
+  metric_row("Training-mean baseline", observed, pred_baseline)
+)
+print_table(test_metrics, "Performance on the untouched test set", digits = 3)
+```
+
+```{r observed-predicted, fig.height=3.8, fig.width=7.5, fig.cap="Observed versus predicted prices on the test set"}
+plot(observed, pred_raw, pch = 16, col = rgb(0.1, 0.4, 0.8, 0.55),
+     xlab = "Observed price (EUR)", ylab = "Predicted price (EUR)",
+     main = "Raw-price BIC model")
+abline(0, 1, col = "red", lwd = 2)
+```
+
+The raw-price model has the better Euro-scale test error, while the log model
+provides more stable relative-price interpretation. Neither model fully meets
+classical homoskedastic-normal OLS assumptions, so the main defensible claims
+are held-out predictive accuracy and HC3-robust driver tests rather than exact
+classical confidence statements.
+
+# Limitations
+
+The Kaggle source (Varlı, 2020) does not document the retailer, collection
+period, market coverage or sampling mechanism. Prices may therefore be stale
+and are not representative of the current global laptop market. Multiple
+listings can also describe related product families, so complete observational
+independence cannot be verified. Future work should use dated retailer data,
+repeated or grouped validation by product family, and models designed for
+nonlinear component-price relationships.

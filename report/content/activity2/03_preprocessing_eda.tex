@@ -1,28 +1,61 @@
-\section{Data Cleaning and Exploratory Analysis}
+\section{Data Preprocessing}
 
 \subsection{Data Cleaning}
-\textit{Document missing values, duplicates, invalid values, outliers, transformations,
-category grouping, and the final analytical sample. Justify every substantive decision.}
+The raw CSV was read using Latin-1 encoding because reading it as UTF-8 corrupts two
+product names containing accented characters. The file contains 1,303 observations and
+13 variables. No missing values, blank strings, non-positive prices, or invalid values were
+found. Several specification fields include measurement units or combine multiple attributes,
+so they were parsed before analysis.
 
-\subsection{Descriptive Statistics}
-\begin{table}[H]
-  \centering
-  \begin{tabular}{lrrrrr}
-    \toprule
-    \textbf{Variable} & \textbf{Mean} & \textbf{SD} & \textbf{Median} & \textbf{Min} & \textbf{Max} \\
-    \midrule
-    Variable 1 & TBD & TBD & TBD & TBD & TBD \\
-    \bottomrule
-  \end{tabular}
-  \caption{Descriptive statistics for Activity 2 numerical variables}
-  \label{tab:a2-descriptive-statistics}
-\end{table}
+No rows are duplicated when \texttt{laptop\_ID} is included. After excluding this identifier,
+28 rows are redundant copies of 14 laptop configurations, each of which appears three times.
+Keeping these copies would create pseudo-replication, so the first occurrence of each
+configuration was retained and the 28 repeated rows were removed.
 
-\subsection{Univariate Analysis}
-\figureplaceholder{Distribution of the primary Activity 2 outcome}{fig:a2-outcome-distribution}
+\subsection{Variable Selection and Outliers}
+Listed price in Euros (\texttt{Price\_euros}) is the response. \texttt{laptop\_ID} is
+an identifier, while \texttt{Product} contains 618 nearly unique names; neither is used as
+a predictor. Original compound text fields are excluded from modeling after their information
+has been represented by engineered numerical or categorical features.
 
-\subsection{Bivariate and Multivariable Patterns}
-\textit{Use tables and visualizations that directly motivate the selected statistical models.}
+The 1.5-IQR rule flags 28 prices above EUR~2,827.75, together with extremes in screen size,
+RAM, weight, pixel density, CPU speed, and storage. Inspection shows that these observations
+represent plausible netbooks, gaming laptops, high-memory systems, and workstations rather
+than confirmed recording errors. For example, the maximum price of EUR~6,099 belongs to a
+Razer Blade Pro with 32 GB RAM and an Nvidia GTX 1080. All valid extremes are therefore
+retained; transformations, influence diagnostics, and heteroskedasticity-robust inference are
+used in the subsequent analyses.
 
-\subsection{EDA Summary}
-\textit{Summarize the main patterns and connect them to the research questions.}
+\subsection{Feature Construction}
+The text-based specifications were converted into interpretable analysis variables:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item RAM and weight were converted to GB and kilograms, respectively.
+  \item Screen width and height were extracted from the resolution string and combined
+  with screen size to calculate pixels per inch (PPI).
+  \item CPU clock speed was extracted in GHz, and processors were grouped as Core i3,
+  Core i5, Core i7, or Other.
+  \item Each storage component was converted to GB, including combined SSD--HDD
+  configurations, to obtain total storage and SSD capacity.
+  \item Touchscreen, IPS-panel, and SSD indicators were created. GPU vendors were grouped
+  as Intel, Nvidia, or AMD/Other, and operating systems were grouped into five broader classes.
+  \item Manufacturers with fewer than 20 observations were pooled into an Other category,
+  and the natural logarithm of price was created for assumption checks and transformed models.
+\end{itemize}
+
+All parsed numerical variables were checked for missing values, and storage parsing was
+validated against mixed configurations such as 512 GB SSD plus 1 TB HDD. No parsing failures
+remained.
+
+\subsection{Modeling Preparation}
+Laptop type is used as the factor for the one-way ANOVA. The two-way ANOVA uses touchscreen
+status and IPS-panel status because all four combinations are observed; sparse original
+\texttt{Company} and \texttt{OpSys} levels are not used in the factorial designs. For
+regression, the cleaned observations are divided reproducibly into an 80\% training set and
+a 20\% test set. Model specification, collinearity checks, variable selection, and response
+transformation use only the training data, while the test set is reserved for final evaluation.
+
+The final analytical dataset contains 1,275 observations, no configuration-level duplicates,
+and no missing engineered features. Remaining concerns are the unbalanced manufacturer and
+operating-system distributions, genuine heterogeneity among market segments, and the absence
+of a documented sampling design; these limitations are carried forward rather than concealed
+through additional row deletion.

@@ -1,0 +1,231 @@
+---
+title: "Activity 2: Preprocessing and Feature Engineering"
+author: "Applied Statistics Team"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+geometry: margin=1in
+header-includes:
+  - \usepackage{float}
+  - \usepackage{array}
+  - \usepackage{caption}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = normalizePath(".."))
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.pos = "H", fig.align = "center")
+print_table <- function(x, caption, digits = NULL) {
+  align <- c("l", rep("|l", ncol(x)))
+  align[length(align)] <- paste0(align[length(align)], "|")
+  tab <- xtable::xtable(x, caption = caption,
+                        align = align, digits = digits)
+  latex <- print(tab, include.rownames = FALSE, table.placement = "H",
+                 caption.placement = "bottom", hline.after = c(-1, 0, nrow(x)),
+                 comment = FALSE, print.results = FALSE)
+  knitr::asis_output(latex)
+}
+```
+
+# Objective and raw data
+
+This notebook reads `dataset/activity2/laptop_price.csv`, audits data quality,
+removes duplicate records, and engineers variables for ANOVA and regression.
+`Price_euros` is the response. `laptop_ID` is only an identifier, while
+`Product` contains 618 nearly unique names; neither is used as a predictor.
+
+The data were published by Muhammet Varlı (2020) on Kaggle and contain 1,303
+laptops with technical specifications and listed prices in Euros. Accessed
+August 29, 2026. Source:
+\url{https://www.kaggle.com/datasets/muhammetvarl/laptop-price}.
+Kaggle does not document the retailer, collection period, or sampling design;
+therefore, inference is limited to the listings in this dataset.
+
+Two French characters in product names use Latin-1 encoding. Reading the file
+as UTF-8 corrupts the two `Portégé` names, so the encoding is declared
+explicitly.
+
+The activity addresses three research questions:
+
+1. Do mean laptop prices differ across laptop types?
+2. Does the association between touchscreen capability and laptop price depend
+   on whether the display uses an IPS panel?
+3. How accurately can laptop prices be predicted from hardware and product
+   characteristics, and which specification groups have the strongest adjusted
+   associations with price?
+
+```{r load-data}
+raw <- read.csv(
+  "dataset/activity2/laptop_price.csv",
+  fileEncoding = "latin1",
+  stringsAsFactors = FALSE,
+  check.names = FALSE
+)
+stopifnot(nrow(raw) == 1303, ncol(raw) == 13)
+```
+
+# Missing values and formats
+
+```{r missing-audit}
+missing_audit <- data.frame(
+  Variable = names(raw),
+  Missing = vapply(raw, function(x) sum(is.na(x)), integer(1)),
+  Blank = vapply(raw, function(x) sum(trimws(as.character(x)) == ""), integer(1))
+)
+print_table(missing_audit, "Missing and blank values in the raw data")
+```
+
+There are no NA values or blank strings. However, `Ram` and `Weight` include
+units inside text fields. `ScreenResolution`, `Cpu`, `Memory`, and `Gpu` also
+combine several attributes and must be parsed before modeling.
+
+# Duplicate records
+
+No rows are duplicated when the identifier is included. After excluding ID,
+there are 28 redundant records: 14 configurations at the end of the file each
+appear three times. They create pseudo-replication, so the first occurrence is
+retained and the 28 repeated occurrences are removed.
+
+```{r duplicates}
+duplicate_summary <- data.frame(
+  Definition = c("All 13 columns", "All columns except laptop_ID"),
+  Duplicates = c(sum(duplicated(raw)), sum(duplicated(raw[-1])))
+)
+print_table(duplicate_summary, "Duplicate audit before cleaning")
+
+dat <- raw[!duplicated(raw[-1]), ]
+row.names(dat) <- NULL
+stopifnot(nrow(dat) == 1275, !anyDuplicated(dat[-1]))
+```
+
+# Feature engineering
+
+Each storage component is converted to GB (1 TB = 1024 GB). The function below
+handles combined configurations such as `512GB SSD + 1TB HDD`; two checks
+ensure that parsing errors cannot pass silently.
+
+```{r storage-parser}
+parse_storage <- function(x, type = NULL) {
+  vapply(strsplit(x, "\\s*\\+\\s*"), function(parts) {
+    if (!is.null(type)) parts <- parts[grepl(type, parts, ignore.case = TRUE)]
+    if (!length(parts)) return(0)
+    values <- as.numeric(sub("^([0-9.]+).*$", "\\1", parts))
+    is_tb <- grepl("TB", parts, ignore.case = TRUE)
+    values[is_tb] <- 1024 * values[is_tb]
+    sum(values)
+  }, numeric(1))
+}
+
+stopifnot(
+  parse_storage("512GB SSD +  1TB HDD") == 1536,
+  parse_storage("512GB SSD +  1TB HDD", "SSD") == 512
+)
+```
+
+```{r engineer-features}
+resolution <- regmatches(
+  dat$ScreenResolution,
+  regexpr("[0-9]+x[0-9]+$", dat$ScreenResolution)
+)
+
+dat$ram_gb <- as.numeric(sub("GB$", "", dat$Ram))
+dat$weight_kg <- as.numeric(sub("kg$", "", dat$Weight))
+dat$screen_width <- as.numeric(sub("x.*", "", resolution))
+dat$screen_height <- as.numeric(sub(".*x", "", resolution))
+dat$ppi <- sqrt(dat$screen_width^2 + dat$screen_height^2) / dat$Inches
+dat$cpu_ghz <- as.numeric(sub(".* ([0-9.]+)GHz$", "\\1", dat$Cpu))
+dat$total_storage_gb <- parse_storage(dat$Memory)
+dat$ssd_gb <- parse_storage(dat$Memory, "SSD")
+dat$touchscreen <- factor(ifelse(grepl("Touchscreen", dat$ScreenResolution), "Yes", "No"))
+dat$ips <- factor(ifelse(grepl("IPS", dat$ScreenResolution), "Yes", "No"))
+dat$has_ssd <- factor(ifelse(dat$ssd_gb > 0, "Yes", "No"))
+dat$cpu_tier <- factor(ifelse(grepl("Intel Core i7", dat$Cpu), "Core i7",
+                       ifelse(grepl("Intel Core i5", dat$Cpu), "Core i5",
+                       ifelse(grepl("Intel Core i3", dat$Cpu), "Core i3", "Other"))))
+gpu_brand <- sub(" .*", "", dat$Gpu)
+dat$gpu_group <- factor(ifelse(gpu_brand %in% c("Intel", "Nvidia"),
+                               gpu_brand, "AMD/Other"))
+dat$os_group <- factor(ifelse(grepl("Windows", dat$OpSys), "Windows",
+                       ifelse(grepl("Mac|macOS", dat$OpSys), "macOS",
+                       ifelse(dat$OpSys == "Linux", "Linux",
+                       ifelse(dat$OpSys == "No OS", "No OS", "Other")))))
+major_companies <- names(which(table(dat$Company) >= 20))
+dat$company_group <- factor(ifelse(dat$Company %in% major_companies,
+                                   dat$Company, "Other"))
+dat$TypeName <- factor(dat$TypeName)
+dat$log_price <- log(dat$Price_euros)
+
+engineered <- c("ram_gb", "weight_kg", "screen_width", "screen_height", "ppi",
+                "cpu_ghz", "total_storage_gb", "ssd_gb", "touchscreen", "ips",
+                "has_ssd", "cpu_tier", "gpu_group", "os_group", "company_group")
+stopifnot(!anyNA(dat[engineered]), all(dat$Price_euros > 0))
+```
+
+```{r feature-dictionary}
+feature_dictionary <- data.frame(
+  Feature = c("ram_gb", "weight_kg", "ppi", "cpu_ghz", "total_storage_gb",
+              "ssd_gb", "touchscreen", "ips", "has_ssd", "cpu_tier",
+              "gpu_group", "os_group", "company_group", "log_price"),
+  Meaning = c("RAM in GB", "Weight in kg", "Screen pixels per inch",
+              "CPU clock speed in GHz", "Total storage in GB", "SSD capacity in GB",
+              "Touch-screen indicator", "IPS-panel indicator", "SSD indicator",
+              "CPU tier", "GPU vendor group", "Operating-system group",
+              "Companies with at least 20 rows; others pooled", "Natural log of price")
+)
+print_table(feature_dictionary, "Engineered features")
+```
+
+# Outlier audit
+
+IQR flags are used for screening, not automatic deletion. In this dataset the
+flagged extremes correspond to plausible products: small netbooks, heavy
+gaming laptops, 16--64 GB RAM machines, and expensive workstations. The most
+expensive row is a Razer Blade Pro with 32 GB RAM and a GTX 1080, priced at
+EUR 6,099. Removing it merely because it exceeds an IQR fence would remove a
+real market segment. Therefore no valid extreme is deleted; later notebooks
+use transformations, influence diagnostics and robust inference.
+
+```{r outlier-audit}
+iqr_flags <- function(x) {
+  q <- quantile(x, c(.25, .75))
+  limits <- q + c(-1.5, 1.5) * diff(q)
+  c(Lower = unname(limits[1]), Upper = unname(limits[2]),
+    Flagged = sum(x < limits[1] | x > limits[2]))
+}
+
+outlier_fields <- c("Inches", "ram_gb", "weight_kg", "ppi", "cpu_ghz",
+                    "total_storage_gb", "ssd_gb", "Price_euros")
+outlier_audit <- data.frame(
+  Variable = outlier_fields,
+  t(vapply(dat[outlier_fields], iqr_flags, numeric(3))),
+  row.names = NULL
+)
+outlier_audit[c("Lower", "Upper")] <-
+  lapply(outlier_audit[c("Lower", "Upper")], round, 2)
+print_table(outlier_audit, "IQR screening flags; flagged rows are retained")
+```
+
+```{r price-distribution, fig.height=3.2, fig.width=7.5, fig.cap="Price distribution before and after log transformation"}
+par(mfrow = c(1, 2), mar = c(4, 4, 2, 1))
+hist(dat$Price_euros, breaks = 35, col = "steelblue", border = "white",
+     main = "Raw price", xlab = "EUR")
+hist(dat$log_price, breaks = 35, col = "darkorange", border = "white",
+     main = "Log price", xlab = "log(EUR)")
+par(mfrow = c(1, 1))
+```
+
+# Export and final checks
+
+```{r export-clean-data}
+write.csv(dat, "output/activity2_laptop_clean.csv", row.names = FALSE,
+          fileEncoding = "UTF-8")
+stopifnot(file.exists("output/activity2_laptop_clean.csv"), nrow(dat) == 1275)
+```
+
+The cleaned data contain 1,275 observations, no remaining configuration-level
+duplicates, and no missing engineered features. Remaining concerns are severe
+imbalance in the original `Company` and `OpSys` factors and genuine
+heterogeneity between market segments; these issues are not hidden by deleting
+valid observations.

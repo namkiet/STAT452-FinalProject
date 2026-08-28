@@ -49,6 +49,7 @@
   \stepcounter{part}%
   \setcounter{section}{0}%
   \renewcommand{\activityname}{#1}%
+  \phantomsection%
   \addcontentsline{toc}{part}{#1}%
 }
 \renewcommand{\theHsection}{\arabic{part}.\arabic{section}}
@@ -181,15 +182,26 @@
 \input{content/activity1/08_discussion_conclusion}
 
 \activity{Activity 2: Independent Data Analysis}
+\counterwithout{table}{section}
+\setcounter{table}{0}
+\renewcommand{\thetable}{\arabic{part}.\arabic{table}}
 \input{content/activity2/01_introduction}
 \input{content/activity2/02_data_description}
 \input{content/activity2/03_preprocessing_eda}
+\clearpage
+\input{content/activity2/03_eda}
+\clearpage
 \input{content/activity2/04_methods_results}
+\clearpage
+\input{content/activity2/05_linear_regression}
+\clearpage
 \input{content/activity2/05_discussion_conclusion}
+\counterwithin{table}{section}
 
 \clearpage
 \renewcommand{\activityname}{Final Project}
 \section*{Group Member Contributions}
+\phantomsection
 \addcontentsline{toc}{section}{Group Member Contributions}
 \begin{table}[H]
   \centering
@@ -207,11 +219,15 @@
 \end{table}
 
 \clearpage
+\phantomsection
+\addcontentsline{toc}{part}{References}
 \bibliographystyle{apalike}
 \bibliography{references}
 
 \clearpage
 \appendix
+\phantomsection
+\addcontentsline{toc}{part}{Appendices}
 \input{content/activity1/appendix}
 \input{content/activity2/appendix}
 

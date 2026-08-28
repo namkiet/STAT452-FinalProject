@@ -1,24 +1,65 @@
-\section{Data Description}
+\subsection{Dataset Description}
 
-\subsection{Data Source and Collection}
-\textit{Describe how the data were collected and cite the original source and access date.}
-
-\subsection{Observations and Variables}
-\textit{Confirm that the dataset contains at least two categorical and four numerical variables.}
+The data source for this activity is the \texttt{laptop\_price.csv} file published by
+Muhammet Varl\i{} on Kaggle in 2020. It contains 1,303 laptop listings and 12 substantive
+variables describing laptop specifications and listed price in Euros, together with one
+identifier. Variable definitions in \cref{tab:a2-data-dictionary} are adapted from the
+Kaggle data card \citep{varli2020laptop}.
 
 \begin{table}[H]
   \centering
-  \begin{tabular}{p{0.25\textwidth}p{0.16\textwidth}p{0.49\textwidth}}
-    \toprule
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{|>{\raggedright\arraybackslash}p{0.22\textwidth}|>{\raggedright\arraybackslash}p{0.17\textwidth}|p{0.53\textwidth}|}
+    \hline
     \textbf{Variable} & \textbf{Type} & \textbf{Description and analytical role} \\
-    \midrule
-    Variable 1 & TBD & Description TBD \\
-    Variable 2 & TBD & Description TBD \\
-    \bottomrule
+    \hline
+    \texttt{laptop\_ID} & Identifier & Listing identifier; excluded from analysis. \\
+    \hline
+    \texttt{Company} & Categorical & Laptop manufacturer; grouped for exploratory analysis. \\
+    \hline
+    \texttt{Product} & Categorical & Product name with 618 nearly unique values; excluded from modeling. \\
+    \hline
+    \texttt{TypeName} & Categorical & Laptop type, used in ANOVA and regression. \\
+    \hline
+    \texttt{Inches} & Numerical & Diagonal screen size in inches. \\
+    \hline
+    \texttt{ScreenResolution} & Compound text & Resolution and display features; parsed into pixel density, touchscreen, and IPS indicators. \\
+    \hline
+    \texttt{Cpu} & Compound text & Processor description; parsed into CPU tier and clock speed. \\
+    \hline
+    \texttt{Ram} & Compound text & Memory capacity; converted to GB. \\
+    \hline
+    \texttt{Memory} & Compound text & Storage configuration; parsed into total and SSD capacity in GB. \\
+    \hline
+    \texttt{Gpu} & Compound text & Graphics processor; grouped by GPU vendor. \\
+    \hline
+    \texttt{OpSys} & Categorical & Installed operating system. \\
+    \hline
+    \texttt{Weight} & Compound text & Laptop weight; converted to kilograms. \\
+    \hline
+    \texttt{Price\_euros} & Numerical & Listed price in Euros and the response variable. \\
+    \hline
   \end{tabular}
   \caption{Data dictionary for Activity 2}
   \label{tab:a2-data-dictionary}
 \end{table}
 
-\subsection{Initial Data Characteristics}
-\textit{Summarize sample size, variable types, ranges, categories, and sampling limitations.}
+\subsection{Research Questions}
+This activity addresses three research questions:
+\begin{enumerate}[label=\textbf{RQ\arabic*:}, leftmargin=*]
+  \item Do laptop prices differ across laptop types?
+  \item Does the touchscreen--price association depend on IPS-panel status?
+  \item Which specifications drive price, and how accurately can price be predicted?
+\end{enumerate}
+
+\subsection{Analysis Roadmap}
+Activity 2 follows the required workflow:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \textbf{Section 2:} Data cleaning, feature engineering, and outlier screening.
+  \item \textbf{Section 3:} Descriptive statistics and laptop-price visualizations.
+  \item \textbf{Section 4:} Factorial ANOVA, assumption checks, post-hoc comparisons, and interactions.
+  \item \textbf{Section 5:} Continuous price regression, variable selection, diagnostics, and test-set evaluation.
+  \item \textbf{Section 6:} Interpretation, conclusions, limitations, and further work.
+\end{itemize}
