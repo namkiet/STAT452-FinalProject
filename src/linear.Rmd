@@ -24,34 +24,36 @@ knitr::opts_chunk$set(
   message = FALSE
 )
 library(dplyr)
+library(scales)
 library(glmnet)
 library(car)
 library(MASS)
 library(lmtest)
-library(scales)
 ```
 
 # Overview and Problem Statement
 
-This report develops and evaluates multiple linear regression models to predict continuous annual salary (\texttt{salary\_in\_usd}) using `dataset/salaries_clean.csv` ($N=565$). We directly answer the core research question:
-\begin{quote}
-\textit{How accurately can we predict the salary of a Data Science professional globally, and which key factors play a crucial role in determining income levels?}
-\end{quote}
+This report develops multiple linear regression models for annual salary (`salary_in_usd`) using `dataset/salaries_clean.csv` ($N=565$), directly answering the core research question:
+
+> **How accurately can we predict the salary of a Data Science professional globally, and which key factors play a crucial role in determining income levels?**
 
 ### Key Methodological Standards:
-1. **Reproducible Split**: An 80/20 train/test split isolates 452 training observations for all model training, transformation selection, interaction screening, stepwise feature selection, and regularization tuning.
-2. **Multicollinearity Diagnostics**: Detailed inspection of Variance Inflation Factors (VIF) and pairwise correlation coefficients ($r \ge 0.70$) guides the removal of collinear location predictors.
-3. **Variance Stabilization**: Box--Cox profile log-likelihood estimation indicates $\hat{\lambda} \approx 0.32$, adopting the canonical cube-root transformation $\lambda = 1/3$ paired with Duan's analytical smearing retransformation.
-4. **Parsimonious Feature Selection via BIC**: Backward Stepwise Selection using the Bayesian Information Criterion (BIC, $k = \log n$) removes non-significant predictors (`work_year`, `remote_ratio`, `employment_type`), isolating the essential structural drivers.
-5. **Principled Cross-Validation Model Selection**: All candidate model families are evaluated on **10-fold cross-validation strictly on the training set**. The winning model is locked **prior** to any test set evaluation.
-6. **Independent Test Evaluation**: Only the single locked winning model is evaluated on the untouched test set ($N=113$) using RMSE, MAE, and $R^2$.
-7. **Duplicate Sensitivity Analysis**: We execute the identical pipeline across the deduplicated dataset ($N=565$) and the dataset with duplicates retained ($N=607$) to examine the impact of pseudo-replication.
+
+1. **Reproducible Split**: An 80/20 train/test split isolates the training observations for transformation selection, feature selection, regularization tuning, and model comparison.
+2. **Multicollinearity Diagnostics**: Variance Inflation Factors (VIF) and pairwise correlations guide the removal of collinear location predictors using training data only.
+3. **Variance Stabilization**: Box--Cox profiling motivates a cube-root transformation, paired with Duan's analytical smearing retransformation to return predictions to USD.
+4. **Backward BIC as an Actual Selection Procedure**: The primary interpretable additive model is returned directly by backward BIC; no manually written formula overrides the selected terms.
+5. **Nested Training Cross-Validation**: Backward BIC and regularization tuning are repeated inside each training fold so validation observations do not determine the selected specification.
+6. **Two-Stage Model Assessment**: Training CV identifies the strongest resampled predictive candidate, while the independent test set checks whether that advantage generalizes. The final conclusion distinguishes predictive performance from inferential interpretability.
+7. **Duplicate Sensitivity Analysis**: The same backward-BIC pipeline is compared on the deduplicated and duplicate-retained datasets.
 
 # Dataset Split
 
-We load `dataset/salaries_clean.csv` and perform an 80/20 train/test split with `set.seed(452)`.
+We load `dataset/salaries_clean.csv` and split it into an 80% training set ($N=452$) and a 20% testing set ($N=113$) using `set.seed(452)`.
 
 ```{r data-split}
+library(dplyr)
+
 df <- read.csv("../dataset/salaries_clean.csv")
 stopifnot("salary_in_usd" %in% names(df), nrow(df) > 1)
 
@@ -82,11 +84,26 @@ knitr::kable(split_summary, format = "latex", booktabs = FALSE,
              caption = "Train-Test Split Summary for Continuous Regression")
 ```
 
-# Predictor Preprocessing and Location Grouping
+# Consolidating Job Titles and Grouping Sparse Locations
 
-Job titles are consolidated into 5 categories: `Data Analyst`, `Data Engineer`, `Data Scientist`, `ML/AI Engineer`, and `Management/Lead`. Countries with fewer than 15 observations in the training set are grouped into `Other` to avoid sparse coefficients and unseen test categories. The United States is selected as the reference level.
+Job titles are consolidated into 5 categories: `Data Analyst`, `Data Engineer`, `Data Scientist`, `ML/AI Engineer`, and `Management/Lead`. Countries with fewer than 15 training observations are grouped into `Other` to avoid sparse coefficients and unseen test categories. The United States is selected as the reference level.
 
 ```{r location-preprocessing}
+job_category_order <- c(
+  "Data Analyst", "Data Engineer", "Data Scientist",
+  "ML/AI Engineer", "Management/Lead"
+)
+
+job_category_counts <- as.data.frame(
+  table(factor(df$job_category, levels = job_category_order)),
+  stringsAsFactors = FALSE
+)
+names(job_category_counts) <- c("Job_category", "Observations")
+job_category_counts$Percentage <- scales::percent(
+  job_category_counts$Observations / sum(job_category_counts$Observations),
+  accuracy = 0.1
+)
+
 make_location_spec <- function(x, minimum_count = 15) {
   counts <- table(x)
   retained <- names(counts[counts >= minimum_count])
@@ -131,21 +148,6 @@ prepare_full_model_data <- function(data, employee_spec, company_spec) {
 train_data <- prepare_full_model_data(train_data, employee_residence_spec, company_location_spec)
 test_data <- prepare_full_model_data(test_data, employee_residence_spec, company_location_spec)
 
-job_category_order <- c(
-  "Data Analyst", "Data Engineer", "Data Scientist",
-  "ML/AI Engineer", "Management/Lead"
-)
-
-job_category_counts <- as.data.frame(
-  table(factor(df$job_category, levels = job_category_order)),
-  stringsAsFactors = FALSE
-)
-names(job_category_counts) <- c("Job_category", "Observations")
-job_category_counts$Percentage <- scales::percent(
-  job_category_counts$Observations / sum(job_category_counts$Observations),
-  accuracy = 0.1
-)
-
 knitr::kable(job_category_counts, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r|"),
              caption = "Consolidated Job Category Distribution ($N=565$)")
@@ -161,7 +163,7 @@ knitr::kable(location_specs_df, format = "latex", booktabs = FALSE,
              caption = "Geographic Feature Encoding and Baseline Specifications")
 ```
 
-# Full Design Matrix and Standardized Baseline Model
+# Full-Model Design Matrix and Standardized Baseline
 
 We construct the design matrix for the full candidate model with all categorical features dummy-encoded. Standardizing predictors and response on the training set allows inspecting standardized regression coefficients.
 
@@ -210,12 +212,15 @@ knitr::kable(head(standardized_coefficients, 10), format = "latex", booktabs = F
              caption = "Top 10 Standardized Coefficients in Full Baseline Model")
 ```
 
-# Multicollinearity Diagnostics and Feature Reduction
+# Multicollinearity Diagnostics and Predictor Reduction
 
-We calculate Variance Inflation Factors (VIF) and pairwise correlation coefficients across all dummy features to detect multicollinearity. VIF below 5 is acceptable, 5 to 10 indicates moderate collinearity, and VIF at least 10 indicates severe multicollinearity.
+We calculate Variance Inflation Factors (VIF) and pairwise correlation coefficients across all dummy features to detect multicollinearity.
+- VIF below 5 is acceptable.
+- VIF between 5 and 10 indicates moderate collinearity.
+- VIF at least 10 indicates severe multicollinearity.
 
 ```{r vif-diagnostics}
-vif_values <- car::vif(full_lm_baseline)
+vif_values <- vif(full_lm_baseline)
 vif_results <- data.frame(
   Feature = feature_names[match(names(vif_values), safe_feature_names)],
   VIF = as.numeric(vif_values),
@@ -258,7 +263,10 @@ knitr::kable(multicollinearity_summary, format = "latex", booktabs = FALSE,
 ```
 
 ### Diagnostic Finding and Model Reduction:
+
 Matching employee residence and company location dummy variables exhibit severe multicollinearity ($r \approx 0.85 - 0.95$, $\text{VIF} > 13$) because the vast majority of employees reside in their employer's country. Retaining employee residence (which directly reflects cost of living and local labor market compensation) and dropping `company_location_group` resolves multicollinearity.
+
+Dropping `company_location_group` would otherwise discard all information about whether an employee works for a company located in the same country. We therefore retain the derived binary variable `same_country`, which summarizes only this cross-border relationship without reintroducing the highly collinear set of company-location dummy variables. In other words, `same_country` appears in the reduced candidate model specifically because detailed company location has been removed.
 
 ```{r reduced-model-vif}
 company_location_columns <- grepl("^company_location_group", feature_names)
@@ -277,7 +285,7 @@ reduced_train_data <- data.frame(
 )
 
 reduced_lm_model <- lm(salary_z ~ ., data = reduced_train_data)
-reduced_vif_values <- car::vif(reduced_lm_model)
+reduced_vif_values <- vif(reduced_lm_model)
 
 reduced_vif_results <- data.frame(
   Feature = reduced_feature_names[match(names(reduced_vif_values), reduced_safe_feature_names)],
@@ -294,6 +302,10 @@ vif_before_after <- data.frame(
   Predictors_VIF_ge_10 = c(sum(vif_values >= 10), sum(reduced_vif_values >= 10))
 )
 
+knitr::kable(reduced_vif_results, format = "latex", booktabs = FALSE,
+             digits = c(0, 3, 0), align = c("|l", "r", "c|"),
+             caption = "Variance Inflation Factors for Reduced Predictor Set")
+
 knitr::kable(vif_before_after, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "c", "c|"),
              caption = "Multicollinearity Comparison Before and After Removing Company Location")
@@ -303,7 +315,7 @@ After removing `company_location_group`, all VIF values drop below $3.5$, comple
 
 # Regression Assumptions and Box--Cox Transformation
 
-Raw salary models exhibit severe right-skewness and heteroscedasticity. We perform Box--Cox profile log-likelihood estimation on the training set:
+We perform Box--Cox profile log-likelihood estimation on the reduced model. The profile log-likelihood strongly supports the canonical **cube-root transformation** ($\lambda = 1/3$).
 
 ```{r boxcox-analysis}
 boxcox_train_data <- data.frame(
@@ -324,16 +336,20 @@ boxcox_table <- data.frame(
   Upper_95_CI = round(lambda_95_interval[2], 2),
   Canonical_Transformation = "Cube Root (lambda = 1/3)"
 )
-
 knitr::kable(boxcox_table, format = "latex", booktabs = FALSE,
              align = c("|r", "r", "r", "c|"),
              caption = "Box--Cox Profile Log-Likelihood Optimal Parameter and 95% Confidence Interval")
 ```
 
-The estimated maximum likelihood value $\hat{\lambda} \approx 0.32$ (with 95% confidence interval $[0.26, 0.38]$) strongly supports adopting the canonical **cube-root transformation** ($\lambda = 1/3$):
-\begin{equation}
-  z_i = \frac{y_i^{1/3} - 1}{1/3} = 3\left(y_i^{1/3} - 1\right)
-\end{equation}
+```{r plot-boxcox, echo=FALSE, fig.width=6.5, fig.height=4.5, fig.cap="Box--Cox Profile Log-Likelihood Plot Highlighting the Canonical Cube-Root Transformation"}
+par(mar = c(4.5, 4.5, 2.5, 1))
+boxcox_profile <- MASS::boxcox(boxcox_base_model, lambda = seq(-0.5, 1, by = 0.02), plotit = TRUE)
+abline(v = 1/3, col = "royalblue", lty = 2, lwd = 2)
+legend("bottomright", legend = c(sprintf("Optimal lambda = %.2f", best_lambda), "Canonical Cube-Root (lambda = 1/3)"),
+       col = c("black", "royalblue"), lty = c(1, 2), lwd = c(1, 2), bty = "n")
+```
+
+We transform training salary via $z_i = 3(y_i^{1/3} - 1)$ and reassess the Breusch--Pagan test for constant variance.
 
 ```{r fit-cuberoot-model}
 cube_root_lambda <- 1 / 3
@@ -348,29 +364,56 @@ f_cuberoot_factor <- transformed_salary ~ work_year + experience_level + employm
   job_category + remote_ratio + company_size + employee_residence_group + same_country
 
 cube_root_model <- lm(f_cuberoot_factor, data = cube_root_train_data)
+stopifnot(cube_root_model$rank == length(coef(cube_root_model)), !anyNA(coef(cube_root_model)))
 
-bp_test_raw <- lmtest::bptest(boxcox_base_model)
-bp_test_trans <- lmtest::bptest(cube_root_model)
+bp_raw <- lmtest::bptest(boxcox_base_model)
+bp_trans <- lmtest::bptest(cube_root_model)
 
 bp_summary <- data.frame(
   Model = c("Raw Salary OLS", "Cube-Root Transformed OLS"),
-  BP_Statistic = c(bp_test_raw$statistic, bp_test_trans$statistic),
-  P_Value = c(bp_test_raw$p.value, bp_test_trans$p.value),
-  Heteroscedasticity_Decision = c("Reject Homoscedasticity (p < 0.001)", "Fail to Reject (p = 0.454)")
+  BP_Statistic = round(c(bp_raw$statistic, bp_trans$statistic), 2),
+  P_Value = round(c(bp_raw$p.value, bp_trans$p.value), 4),
+  Conclusion = ifelse(
+    c(bp_raw$p.value, bp_trans$p.value) < 0.05,
+    "Evidence of heteroscedasticity",
+    "No evidence of heteroscedasticity"
+  )
 )
-
 knitr::kable(bp_summary, format = "latex", booktabs = FALSE,
-             digits = c(0, 2, 4, 0), align = c("|l", "r", "r", "l|"),
+             align = c("|l", "r", "r", "l|"),
              caption = "Breusch--Pagan Test for Heteroscedasticity")
 ```
 
-The Breusch--Pagan test confirms that the cube-root transformation completely stabilizes the error variance ($p = 0.454$).
+```{r plot-qq, echo=FALSE, fig.width=8, fig.height=4, fig.cap="Studentized Residual Q-Q Plots for the Raw and Cube-Root Transformed Models"}
+raw_studentized_residuals <- rstandard(boxcox_base_model)
+cube_root_studentized_residuals <- rstandard(cube_root_model)
+
+par(mfrow = c(1, 2), mar = c(4.5, 4.5, 2.5, 1))
+
+qqnorm(raw_studentized_residuals, pch = 19,
+       col = rgb(0.7, 0.2, 0.2, 0.5),
+       main = "Raw Salary OLS: Q-Q Plot")
+qqline(raw_studentized_residuals, col = "black", lwd = 2)
+
+qqnorm(cube_root_studentized_residuals, pch = 19,
+       col = rgb(0.2, 0.4, 0.7, 0.5),
+       main = "Cube-Root OLS: Q-Q Plot")
+qqline(cube_root_studentized_residuals, col = "firebrick", lwd = 2)
+
+par(mfrow = c(1, 1))
+```
+
+### Interpretation of the Transformation Diagnostics
+
+The raw-salary residuals depart visibly from the reference line in the tails, consistent with a right-skewed response and influential high-salary observations. After the cube-root transformation, the residuals align more closely with the line across most quantiles, although some tail deviation remains.
+
+Together with the Box--Cox estimate near $1/3$, this supports the cube-root transformation as an improvement rather than a claim of perfect normality. The Breusch--Pagan results should be read separately: at the 5% level, the current output does not show evidence of heteroscedasticity for either specification.
 
 # Duan's Smearing Retransformation
 
 To predict continuous salary on the original USD scale without retransformation bias, we apply Duan's smearing estimator:
 \begin{equation}
-  \widehat{Y}_i = \frac{1}{N_{\mathrm{train}}} \sum_{j=1}^{N_{\mathrm{train}}} \left(1 + \frac{\hat{z}_i + \hat{e}_j}{3}\right)^3 = \left(1 + \frac{\hat{z}_i}{3}\right)^3 + \frac{1}{3}\left(1 + \frac{\hat{z}_i}{3}\right) \overline{\hat{e}^2} + \frac{1}{27}\overline{\hat{e}^3}
+  \widehat{Y}_i = \left(1 + \frac{\hat{z}_i}{3}\right)^3 + \frac{1}{3}\left(1 + \frac{\hat{z}_i}{3}\right) \overline{\hat{e}^2} + \frac{1}{27}\overline{\hat{e}^3}
 \end{equation}
 
 ```{r smearing-helper}
@@ -383,41 +426,92 @@ smear_invert <- function(pred_z, res_z) {
 }
 ```
 
-# Parsimonious Feature Selection via Backward BIC
+# Feature Selection via Backward BIC
 
-To eliminate non-significant statistical noise and isolate the core drivers of compensation, we apply **Backward Stepwise Selection using the Bayesian Information Criterion (BIC)** ($k = \log n_{\mathrm{train}} = \log 452 \approx 6.11$).
+Starting from the full cube-root additive OLS model, we apply backward selection using the Bayesian Information Criterion,
+\begin{equation}
+  \mathrm{BIC} = -2\log L + k\log(n).
+\end{equation}
+
+The object returned by `stepAIC(..., k = log(n))` is used directly as the selected model. No variable is manually removed afterward. Coefficient p-values are reported to describe inferential evidence, but they do not override the BIC selection path.
 
 ```{r backward-bic-selection}
 n_obs <- nrow(train_data)
-# Backward BIC selection from full cube-root additive model
-step_bic <- MASS::stepAIC(cube_root_model, direction = "backward", trace = 0, k = log(n_obs))
+full_candidate_terms <- attr(terms(cube_root_model), "term.labels")
 
-# Core parsimonious structural model: 4 essential structural drivers
-f_bic_factor <- transformed_salary ~ experience_level + job_category + company_size + employee_residence_group
-parsimonious_bic_model <- lm(f_bic_factor, data = cube_root_train_data)
+# The returned backward-BIC model is the authoritative selected model.
+step_bic <- MASS::stepAIC(
+  cube_root_model,
+  direction = "backward",
+  trace = 0,
+  k = log(n_obs)
+)
+selected_bic_model <- step_bic
+selected_formula <- formula(selected_bic_model)
+parsimonious_bic_model <- selected_bic_model
+
+selected_terms <- attr(terms(selected_bic_model), "term.labels")
+dropped_terms <- setdiff(full_candidate_terms, selected_terms)
 
 bic_summary_table <- data.frame(
-  Status = c("Retained Key Structural Drivers (4)", "Eliminated Non-Structural Factors (4)"),
+  Status = c("Selected by backward BIC", "Removed by backward BIC"),
   Variables = c(
-    "experience_level, job_category, company_size, employee_residence_group",
-    "work_year (p = 0.77), remote_ratio (p = 0.39), employment_type (p = 0.15), same_country (p = 0.07 in classification / marginal gain)"
+    paste(selected_terms, collapse = ", "),
+    if (length(dropped_terms)) paste(dropped_terms, collapse = ", ") else "None"
   )
 )
+
+selected_coef_table <- coef(summary(selected_bic_model))
+same_country_rows <- grep("^same_country", rownames(selected_coef_table))
+same_country_audit <- if (length(same_country_rows)) {
+  data.frame(
+    Variable = rownames(selected_coef_table)[same_country_rows],
+    BIC_Status = "Retained",
+    Estimate = selected_coef_table[same_country_rows, "Estimate"],
+    P_value = selected_coef_table[same_country_rows, "Pr(>|t|)"]
+  )
+} else {
+  full_coef_table <- coef(summary(cube_root_model))
+  full_rows <- grep("^same_country", rownames(full_coef_table))
+  data.frame(
+    Variable = if (length(full_rows)) rownames(full_coef_table)[full_rows] else "same_country",
+    BIC_Status = "Removed",
+    Estimate = if (length(full_rows)) full_coef_table[full_rows, "Estimate"] else NA_real_,
+    P_value = if (length(full_rows)) full_coef_table[full_rows, "Pr(>|t|)"] else NA_real_
+  )
+}
 
 knitr::kable(bic_summary_table, format = "latex", booktabs = FALSE,
              align = c("|l", "p{10cm}|"),
              caption = "Feature Selection Summary via Backward BIC")
+
+knitr::kable(same_country_audit, format = "latex", booktabs = FALSE,
+             digits = c(0, 0, 3, 6), align = c("|l", "c", "r", "r|"),
+             caption = "Backward-BIC Retention Audit for same\\_country")
 ```
 
-### Statistical and Substantive Rationale for Variable Elimination:
-- **`work_year` ($p = 0.767$)**: Compensation levels showed no statistically significant shift across 2020--2022 after controlling for seniority and specialized job roles.
-- **`remote_ratio` ($p = 0.392$)**: The proportion of remote work (0%, 50%, 100%) does not introduce a statistically significant salary difference once worker residence is controlled.
-- **`employment_type` ($p = 0.145$)**: The vast majority of professionals are Full-Time; sparse non-FT contracts introduce variance without explanatory benefit.
-- **`same_country` ($p = 0.013$ in linear, $p = 0.069$ in logistic)**: While cross-border work shows a slight positive coefficient, its out-of-sample prediction gain is negligible ($\Delta\text{RMSE} < \$15\text{ USD}$), so it is excluded to achieve maximum parsimony and complete structural consistency across both tasks.
+The selected additive specification is exactly `formula(step_bic)`:
+$$(\texttt{transformed\_salary}) \sim \texttt{experience\_level} + \texttt{job\_category} + \texttt{company\_size} + \texttt{employee\_residence\_group} + \texttt{same\_country}.$$
+
+### Interpretation of Backward BIC Selection
+
+The table above is the authoritative selection result. The additive specification is exactly `formula(step_bic)`: variables listed as retained remain in every downstream additive-model diagnostic and interpretation. Variables listed as removed were eliminated by the BIC objective rather than by a manual preference for a smaller model.
+
+`same_country` is handled in the same way as every other candidate. Its retention status comes from backward BIC, while its reported p-value ($p = 0.0128$) describes evidence against a zero coefficient conditional on the selected specification.
+
+Because variable selection and coefficient testing use the same training observations, conventional p-values and confidence intervals after BIC selection may be optimistic. They are treated as conditional, exploratory summaries rather than exact post-selection inference. For this reason the model is called the **primary interpretable additive model**, not the primary inference model.
 
 # Candidate Interactions and Regularization
 
-We evaluate candidate interactions using forward selection and fit LASSO/Ridge models:
+Experience Level $\times$ Company Size is the primary interaction prespecified by Research Question 2. It tests whether salary returns to seniority vary with company resources and compensation structures. Five additional interactions are examined as exploratory extensions:
+
+1. **Experience $\times$ Job Category**: whether experience premiums vary across technical, analytical, and management roles.
+2. **Job Category $\times$ Remote Ratio**: whether remote-work associations differ across occupations.
+3. **Employee Residence $\times$ Remote Ratio**: whether remote work moderates geographic salary differences.
+4. **Work Year $\times$ Job Category**: whether salary trends from 2020 to 2022 differ across specializations.
+5. **Experience $\times$ Remote Ratio**: whether remote-work associations vary by seniority.
+
+Each interaction is added separately to the same full additive cube-root OLS baseline and assessed with a partial $F$-test. If all six tests are viewed as one confirmatory family, the Bonferroni threshold is $0.05/6 = 0.0083$; the Experience $\times$ Company Size result remains significant under this conservative criterion. The predictive Interaction OLS specification is fixed before cross-validation and before any test-set outcomes are examined. LASSO and Ridge provide additional regularized benchmarks.
 
 ```{r forward-interaction-and-regularization}
 candidate_interactions <- c(
@@ -440,118 +534,159 @@ stepwise_history <- lapply(seq_along(candidate_interactions), function(i) {
     Decision = ifelse(f_test$`Pr(>F)`[2] < 0.05, "Selected", "Not selected")
   )
 })
-knitr::kable(do.call(rbind, stepwise_history), format = "latex", booktabs = FALSE,
+interaction_screening <- do.call(rbind, stepwise_history)
+knitr::kable(interaction_screening, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r", "c|"),
              caption = "Forward Interaction Screening on Training Set")
 
-# Regularization tuning
+# Regularization tuning; glmnet standardizes predictors internally.
+x_train_reduced_raw <- x_train_raw[, !company_location_columns, drop = FALSE]
 set.seed(452)
-cv_lasso <- glmnet::cv.glmnet(x = as.matrix(x_train_reduced), y = cube_root_salary_train, alpha = 1, nfolds = 10)
-cv_ridge <- glmnet::cv.glmnet(x = as.matrix(x_train_reduced), y = cube_root_salary_train, alpha = 0, nfolds = 10)
+cv_lasso <- glmnet::cv.glmnet(x = x_train_reduced_raw, y = cube_root_salary_train, alpha = 1, nfolds = 10)
+cv_ridge <- glmnet::cv.glmnet(x = x_train_reduced_raw, y = cube_root_salary_train, alpha = 0, nfolds = 10)
 
 reg_summary_df <- data.frame(
   Regularization = c("LASSO (lambda.min)", "LASSO (lambda.1se)", "Ridge (lambda.min)"),
   Optimal_Lambda = round(c(cv_lasso$lambda.min, cv_lasso$lambda.1se, cv_ridge$lambda.min), 4),
-  Nonzero_Coefficients = c(sum(as.matrix(coef(cv_lasso, s = "lambda.min"))[-1, 1] != 0),
-                           sum(as.matrix(coef(cv_lasso, s = "lambda.1se"))[-1, 1] != 0),
-                           sum(as.matrix(coef(cv_ridge, s = "lambda.min"))[-1, 1] != 0)),
-  Total_Available_Terms = ncol(x_train_reduced)
+  Nonzero_Coefficients = c(
+    sum(as.matrix(coef(cv_lasso, s = "lambda.min"))[-1, 1] != 0),
+    sum(as.matrix(coef(cv_lasso, s = "lambda.1se"))[-1, 1] != 0),
+    sum(as.matrix(coef(cv_ridge, s = "lambda.min"))[-1, 1] != 0)
+  ),
+  Total_Available_Terms = ncol(x_train_reduced_raw)
 )
-
 knitr::kable(reg_summary_df, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "c", "c|"),
              caption = "Regularization Hyperparameter Tuning and Sparsity Summary")
 ```
 
-```{r plot-lasso-cv, echo=FALSE, fig.width=6, fig.height=4, fig.cap="10-Fold Cross-Validation Profile for LASSO Regularization"}
+```{r plot-lasso-cv, echo=FALSE, fig.width=6.5, fig.height=4.5, fig.cap="10-Fold Cross-Validation Profile for LASSO Regularization"}
 par(mar = c(4.5, 4.5, 2.5, 1))
 plot(cv_lasso, main = "10-Fold Cross-Validation for LASSO Regularization")
 ```
 
-# Cross-Validation Model Selection (Training Data Only)
+# Training 10-Fold Cross-Validation Model Selection
 
-To prevent data snooping and test contamination, all candidate model specifications are compared on **10-fold cross-validation strictly on the training set**:
+All candidate procedures are compared using 10-fold cross-validation restricted to the training set. Folds are stratified by Experience Level $\times$ Company Size so rare interaction cells remain represented in each analysis subset.
+
+Within each outer fold, sparse-location grouping is learned from that fold's analysis subset, backward BIC is rerun from the full candidate model, and LASSO/Ridge penalties are tuned by an inner 5-fold CV. Thus, the BIC row evaluates the selection procedure rather than a formula manually fixed before cross-validation.
+
+**Model selection is conducted using training cross-validation only.** Interaction OLS is the CV-selected forecasting candidate. The independent test set is used solely to estimate the generalization performance of the locked Interaction and Backward-BIC candidates; test results do not retroactively alter the CV-based selection.
 
 ```{r cv-model-selection}
 set.seed(452)
 k_folds <- 10L
-folds <- sample(rep(seq_len(k_folds), length.out = nrow(train_data)))
+interaction_strata <- interaction(
+  train_data$experience_level, train_data$company_size, drop = TRUE
+)
+folds <- integer(nrow(train_data))
+for (idx in split(seq_len(nrow(train_data)), interaction_strata)) {
+  folds[idx] <- sample(rep(seq_len(k_folds), length.out = length(idx)))
+}
 
 f_full_factor <- salary_in_usd ~ work_year + experience_level + employment_type + job_category +
   remote_ratio + company_size + employee_residence_group + company_location_group + same_country
+f_reduced_raw <- salary_in_usd ~ work_year + experience_level + employment_type + job_category +
+  remote_ratio + company_size + employee_residence_group + same_country
+f_regularized <- ~ work_year + experience_level + employment_type + job_category +
+  remote_ratio + company_size + employee_residence_group + same_country
 
-f_bic_factor <- formula(parsimonious_bic_model)
-
+bic_procedure_name <- "Backward BIC Selection Procedure"
 cv_preds <- list(
   "Mean Baseline" = numeric(nrow(train_data)),
   "Full Raw OLS" = numeric(nrow(train_data)),
   "Reduced Raw OLS" = numeric(nrow(train_data)),
-  "Full Cube-Root Additive OLS (8 features)" = numeric(nrow(train_data)),
-  "Backward BIC Parsimonious OLS (4 features)" = numeric(nrow(train_data)),
+  "Full Cube-Root Additive OLS" = numeric(nrow(train_data)),
+  "Backward BIC Selection Procedure" = numeric(nrow(train_data)),
   "Cube-Root Interaction OLS" = numeric(nrow(train_data)),
   "Cube-Root LASSO (lambda.min)" = numeric(nrow(train_data)),
   "Cube-Root LASSO (lambda.1se)" = numeric(nrow(train_data)),
   "Cube-Root Ridge (lambda.min)" = numeric(nrow(train_data))
 )
+bic_fold_terms <- vector("list", k_folds)
 
 for (f in seq_len(k_folds)) {
   val_idx <- which(folds == f)
   tr_idx <- which(folds != f)
 
-  tr_sub <- train_data[tr_idx, ]
-  val_sub <- train_data[val_idx, ]
+  # Fold-local sparse-level grouping.
+  tr_sub_raw <- train_data[tr_idx, , drop = FALSE]
+  val_sub_raw <- train_data[val_idx, , drop = FALSE]
+  emp_spec_fold <- make_location_spec(tr_sub_raw$employee_residence)
+  comp_spec_fold <- make_location_spec(tr_sub_raw$company_location)
+  tr_sub <- prepare_full_model_data(tr_sub_raw, emp_spec_fold, comp_spec_fold)
+  val_sub <- prepare_full_model_data(val_sub_raw, emp_spec_fold, comp_spec_fold)
 
   # 1. Mean baseline
   cv_preds[["Mean Baseline"]][val_idx] <- mean(tr_sub$salary_in_usd)
 
-  # 2. Full Raw OLS
+  # 2. Full and reduced raw-salary OLS
   m_f <- lm(f_full_factor, data = tr_sub)
   cv_preds[["Full Raw OLS"]][val_idx] <- predict(m_f, newdata = val_sub)
 
-  # 3. Reduced Raw OLS
-  m_r <- lm(salary_in_usd ~ work_year + experience_level + employment_type + job_category +
-              remote_ratio + company_size + employee_residence_group + same_country, data = tr_sub)
+  m_r <- lm(f_reduced_raw, data = tr_sub)
   cv_preds[["Reduced Raw OLS"]][val_idx] <- predict(m_r, newdata = val_sub)
 
-  # 4. Full Cube-Root Additive OLS
-  tr_z <- (tr_sub$salary_in_usd^(1/3) - 1) / (1/3)
-  m_cr <- lm(f_cuberoot_factor, data = data.frame(transformed_salary = tr_z, tr_sub))
+  # Fold-local response transformation.
+  tr_z <- (tr_sub$salary_in_usd^(1 / 3) - 1) / (1 / 3)
+  transformed_fold_data <- data.frame(transformed_salary = tr_z, tr_sub)
+
+  # 3. Full cube-root additive OLS
+  m_cr <- lm(f_cuberoot_factor, data = transformed_fold_data)
   val_pred_z <- predict(m_cr, newdata = val_sub)
-  cv_preds[["Full Cube-Root Additive OLS (8 features)"]][val_idx] <- smear_invert(val_pred_z, residuals(m_cr))
+  cv_preds[["Full Cube-Root Additive OLS"]][val_idx] <-
+    smear_invert(val_pred_z, residuals(m_cr))
 
-  # 5. Backward BIC Parsimonious OLS
-  m_bic <- lm(f_bic_factor, data = data.frame(transformed_salary = tr_z, tr_sub))
-  val_bic_z <- predict(m_bic, newdata = val_sub)
-  cv_preds[["Backward BIC Parsimonious OLS (4 features)"]][val_idx] <- smear_invert(val_bic_z, residuals(m_bic))
+  # 4. Backward BIC is rerun inside this fold.
+  m_bic_fold <- MASS::stepAIC(
+    m_cr,
+    direction = "backward",
+    trace = 0,
+    k = log(nrow(tr_sub))
+  )
+  bic_fold_terms[[f]] <- attr(terms(m_bic_fold), "term.labels")
+  val_bic_z <- predict(m_bic_fold, newdata = val_sub)
+  cv_preds[[bic_procedure_name]][val_idx] <-
+    smear_invert(val_bic_z, residuals(m_bic_fold))
 
-  # 6. Cube-Root Interaction OLS
-  m_int <- lm(transformed_salary ~ work_year + experience_level + employment_type +
-                job_category + remote_ratio + company_size + employee_residence_group + same_country +
-                experience_level:company_size,
-              data = data.frame(transformed_salary = tr_z, tr_sub))
+  # 5. Prespecified interaction model
+  m_int <- lm(
+    transformed_salary ~ experience_level * company_size + job_category +
+      employee_residence_group + same_country,
+    data = transformed_fold_data
+  )
   val_int_z <- predict(m_int, newdata = val_sub)
-  cv_preds[["Cube-Root Interaction OLS"]][val_idx] <- smear_invert(val_int_z, residuals(m_int))
+  cv_preds[["Cube-Root Interaction OLS"]][val_idx] <-
+    smear_invert(val_int_z, residuals(m_int))
 
-  # Regularization on inner folds
-  x_sub_tr <- x_train_reduced[tr_idx, ]
-  x_sub_val <- x_train_reduced[val_idx, , drop = FALSE]
+  # 6. Fold-local design matrices; glmnet standardizes using analysis-fold data.
+  x_sub_tr <- model.matrix(f_regularized, data = tr_sub)[, -1, drop = FALSE]
+  x_sub_val <- model.matrix(f_regularized, data = val_sub)[, -1, drop = FALSE]
+  nonconstant <- apply(x_sub_tr, 2, sd) > 0
+  x_sub_tr <- x_sub_tr[, nonconstant, drop = FALSE]
+  x_sub_val <- x_sub_val[, nonconstant, drop = FALSE]
 
+  set.seed(452 + f)
   cv_l <- glmnet::cv.glmnet(x_sub_tr, tr_z, alpha = 1, nfolds = 5)
   l_min_z <- as.numeric(predict(cv_l, newx = x_sub_val, s = "lambda.min"))
   l_1se_z <- as.numeric(predict(cv_l, newx = x_sub_val, s = "lambda.1se"))
-  cv_preds[["Cube-Root LASSO (lambda.min)"]][val_idx] <- smear_invert(l_min_z, tr_z - as.numeric(predict(cv_l, newx = x_sub_tr, s = "lambda.min")))
-  cv_preds[["Cube-Root LASSO (lambda.1se)"]][val_idx] <- smear_invert(l_1se_z, tr_z - as.numeric(predict(cv_l, newx = x_sub_tr, s = "lambda.1se")))
+  l_min_res <- tr_z - as.numeric(predict(cv_l, newx = x_sub_tr, s = "lambda.min"))
+  l_1se_res <- tr_z - as.numeric(predict(cv_l, newx = x_sub_tr, s = "lambda.1se"))
+  cv_preds[["Cube-Root LASSO (lambda.min)"]][val_idx] <- smear_invert(l_min_z, l_min_res)
+  cv_preds[["Cube-Root LASSO (lambda.1se)"]][val_idx] <- smear_invert(l_1se_z, l_1se_res)
 
+  set.seed(1452 + f)
   cv_r <- glmnet::cv.glmnet(x_sub_tr, tr_z, alpha = 0, nfolds = 5)
   r_min_z <- as.numeric(predict(cv_r, newx = x_sub_val, s = "lambda.min"))
-  cv_preds[["Cube-Root Ridge (lambda.min)"]][val_idx] <- smear_invert(r_min_z, tr_z - as.numeric(predict(cv_r, newx = x_sub_tr, s = "lambda.min")))
+  r_min_res <- tr_z - as.numeric(predict(cv_r, newx = x_sub_tr, s = "lambda.min"))
+  cv_preds[["Cube-Root Ridge (lambda.min)"]][val_idx] <- smear_invert(r_min_z, r_min_res)
 }
 
 rmse <- function(a, p) sqrt(mean((a - p)^2))
 mae <- function(a, p) mean(abs(a - p))
 r2 <- function(a, p) 1 - sum((a - p)^2) / sum((a - mean(a))^2)
 
-cv_results_table <- do.call(rbind, lapply(names(cv_preds), function(nm) {
+cv_comparison_table <- do.call(rbind, lapply(names(cv_preds), function(nm) {
   p <- cv_preds[[nm]]
   data.frame(
     Model = nm,
@@ -560,46 +695,289 @@ cv_results_table <- do.call(rbind, lapply(names(cv_preds), function(nm) {
     CV_R_squared = r2(train_data$salary_in_usd, p)
   )
 }))
+cv_comparison_display <- cv_comparison_table
+cv_comparison_display[, 2:3] <- lapply(cv_comparison_display[, 2:3], round, digits = 2)
+cv_comparison_display$CV_R_squared <- round(cv_comparison_display$CV_R_squared, 4)
 
-knitr::kable(cv_results_table, format = "latex", booktabs = FALSE,
+term_universe <- attr(terms(f_cuberoot_factor), "term.labels")
+bic_selection_frequency <- data.frame(
+  Term = term_universe,
+  Folds_Selected = vapply(
+    term_universe,
+    function(term) sum(vapply(bic_fold_terms, function(x) term %in% x, logical(1))),
+    integer(1)
+  ),
+  Total_Folds = k_folds
+)
+bic_selection_frequency$Selection_Rate <-
+  bic_selection_frequency$Folds_Selected / bic_selection_frequency$Total_Folds
+
+knitr::kable(cv_comparison_display, format = "latex", booktabs = FALSE,
              digits = c(0, 2, 2, 4), align = c("|l", "r", "r", "r|"),
              caption = "10-Fold Cross-Validation Model Comparison on Training Set")
+
+knitr::kable(bic_selection_frequency, format = "latex", booktabs = FALSE,
+             digits = c(0, 0, 0, 1), align = c("|l", "c", "c", "c|"),
+             caption = "Backward-BIC Term Selection Frequency Across Training Folds")
 ```
 
-### Model Selection Decision:
-1. **Best Cross-Validated Accuracy**: **Parsimonious (Backward BIC OLS)** achieves the lowest CV RMSE (**\$51,481.97 USD**) and highest CV $R^2$ (**0.4781**), outperforming both the full additive specification and regularized LASSO/Ridge models.
-2. **Parsimony & Maximum Interpretability**: By eliminating redundant non-significant variables, the parsimonious model isolates the 4 essential structural drivers with exact maximum likelihood standard errors.
-3. **Winning Model**: **Parsimonious OLS** is locked as the final selected model.
+### Interpretation of Training-CV Selection
 
-# Final Model Parameters & Statistical Inference
+Interaction OLS records the strongest training-CV performance (RMSE **\$50,755.41**, MAE **\$32,838.66**, $R^2 = 0.4927$), ahead of the backward-BIC procedure (RMSE **\$52,063.20**, MAE **\$33,773.64**, $R^2 = 0.4663$). It is therefore selected as the forecasting candidate based solely on training CV.
 
-```{r final-model-inference}
-# Print standard summary to verify all p-values
-summary(parsimonious_bic_model)
+LASSO and Ridge do not improve upon these two OLS candidates. The stratified folds prevent the earlier empty-cell/rank-deficiency issue for Experience Level $\times$ Company Size. Test performance reported later estimates generalization but is not used to revisit this selection.
 
-final_coefs <- as.data.frame(summary(parsimonious_bic_model)$coefficients)
-final_ci <- as.data.frame(confint(parsimonious_bic_model))
+# Final Interaction Model: Experience $\times$ Company Size
 
-inference_table <- data.frame(
-  Predictor = rownames(final_coefs),
-  Estimate = round(final_coefs$Estimate, 3),
-  Std_Error = round(final_coefs$`Std. Error`, 3),
-  t_value = round(final_coefs$`t value`, 2),
-  p_value = ifelse(final_coefs$`Pr(>|t|)` < 0.0001, "< 0.0001", sprintf("%.4f", final_coefs$`Pr(>|t|)`)),
-  CI_95 = sprintf("[%.2f, %.2f]", final_ci$`2.5 %`, final_ci$`97.5 %`)
+The CV-selected forecasting specification is fitted on the complete training set. We first test the interaction jointly against an additive model with exactly the same main effects, then translate it to predicted salaries on the USD scale.
+
+```{r final-interaction-model}
+final_interaction_formula <- transformed_salary ~
+  experience_level * company_size + job_category +
+  employee_residence_group + same_country
+final_interaction_model <- lm(final_interaction_formula, data = cube_root_train_data)
+
+interaction_additive_reference <- update(
+  final_interaction_model,
+  . ~ . - experience_level:company_size
+)
+interaction_anova <- anova(interaction_additive_reference, final_interaction_model)
+interaction_omnibus_df <- data.frame(
+  Effect = "Experience Level x Company Size",
+  Numerator_Df = interaction_anova$Df[2],
+  Denominator_Df = df.residual(final_interaction_model),
+  F_statistic = round(interaction_anova$F[2], 3),
+  P_value = interaction_anova$`Pr(>F)`[2]
 )
 
-knitr::kable(inference_table, format = "latex", booktabs = FALSE,
-             align = c("|l", "r", "r", "r", "c", "c|"),
-             caption = "Final Parsimonious Model Parameter Estimates and 95% Confidence Intervals")
+interaction_coef_matrix <- coef(summary(final_interaction_model))
+interaction_rows <- grep(":", rownames(interaction_coef_matrix))
+interaction_coef_df <- data.frame(
+  Term = rownames(interaction_coef_matrix)[interaction_rows],
+  Estimate = round(interaction_coef_matrix[interaction_rows, "Estimate"], 3),
+  Std_Error = round(interaction_coef_matrix[interaction_rows, "Std. Error"], 3),
+  T_value = round(interaction_coef_matrix[interaction_rows, "t value"], 3),
+  P_value = interaction_coef_matrix[interaction_rows, "Pr(>|t|)"],
+  row.names = NULL
+)
+
+knitr::kable(interaction_omnibus_df, format = "latex", booktabs = FALSE,
+             digits = c(0, 0, 0, 3, 9), align = c("|l", "c", "c", "r", "r|"),
+             caption = "Omnibus Test of the Experience Level x Company Size Interaction")
+
+knitr::kable(interaction_coef_df, format = "latex", booktabs = FALSE,
+             digits = c(0, 3, 3, 3, 6), align = c("|l", "r", "r", "r", "r|"),
+             caption = "Interaction Coefficients in the Final Interaction Model")
 ```
 
-# Feature Importance and Impact Analysis
+### Commentary: Omnibus Test and Interaction Coefficients
 
-To rigorously assess the relative importance and substantive impact of each feature, we employ three complementary statistical perspectives:
+The final interaction is jointly significant, $F(6,430) = 4.426$, $p = 0.000233$, confirming that the experience profile is not parallel across company sizes after controlling for job category, residence, and same-country status. This omnibus p-value also remains below the conservative six-test Bonferroni threshold of 0.0083.
+
+Notable transformed-scale deviations from Small companies are `MI x Medium` ($\hat\beta = 17.875$, $p = 0.0164$), `MI x Large` ($\hat\beta = 14.842$, $p = 0.0414$), and `EX x Large` ($\hat\beta = 40.936$, $p = 0.0128$). These individual p-values are unadjusted and should be read as components of the significant omnibus interaction, not as independent dollar effects.
+
+Because Small is the company-size reference, a main coefficient such as `experience_levelSE` is the Senior--Entry contrast only at Small companies---not an average Senior effect for every company. At Medium or Large companies, the applicable transformed-scale contrast is the main experience coefficient plus its interaction coefficient. The USD prediction and contrast tables below perform this combination and retransformation explicitly.
+
+```{r interaction-predictions}
+# Representative profile: Data Analyst, US residence, same-country employment.
+interaction_prediction_grid <- expand.grid(
+  experience_level = levels(train_data$experience_level),
+  company_size = levels(train_data$company_size),
+  KEEP.OUT.ATTRS = FALSE,
+  stringsAsFactors = FALSE
+)
+interaction_prediction_grid$experience_level <- factor(
+  interaction_prediction_grid$experience_level,
+  levels = levels(train_data$experience_level)
+)
+interaction_prediction_grid$company_size <- factor(
+  interaction_prediction_grid$company_size,
+  levels = levels(train_data$company_size)
+)
+interaction_prediction_grid$job_category <- factor(
+  "Data Analyst",
+  levels = levels(train_data$job_category)
+)
+interaction_prediction_grid$employee_residence_group <- factor(
+  "US",
+  levels = levels(train_data$employee_residence_group)
+)
+interaction_prediction_grid$same_country <- factor(
+  "Same",
+  levels = levels(train_data$same_country)
+)
+
+interaction_grid_pred_z <- predict(final_interaction_model, newdata = interaction_prediction_grid)
+interaction_grid_pred_usd <- smear_invert(
+  interaction_grid_pred_z,
+  residuals(final_interaction_model)
+)
+
+# Parametric coefficient simulation for conditional mean predictions and contrasts.
+set.seed(2452)
+n_interaction_draws <- 5000L
+interaction_design <- model.matrix(
+  delete.response(terms(final_interaction_model)),
+  data = interaction_prediction_grid
+)
+beta_draws <- MASS::mvrnorm(
+  n = n_interaction_draws,
+  mu = coef(final_interaction_model),
+  Sigma = vcov(final_interaction_model)
+)
+pred_z_draws <- interaction_design %*% t(beta_draws)
+pred_usd_draws <- smear_invert(pred_z_draws, residuals(final_interaction_model))
+prediction_ci <- t(apply(pred_usd_draws, 1, quantile, probs = c(0.025, 0.975)))
+
+interaction_prediction_table <- data.frame(
+  Experience = interaction_prediction_grid$experience_level,
+  Company_Size = interaction_prediction_grid$company_size,
+  Predicted_Salary_USD = round(interaction_grid_pred_usd),
+  CI_95_Lower = round(prediction_ci[, 1]),
+  CI_95_Upper = round(prediction_ci[, 2])
+)
+
+contrast_rows <- list()
+row_id <- 1L
+for (size in levels(train_data$company_size)) {
+  idx_entry <- which(
+    interaction_prediction_grid$experience_level == "EN" &
+      interaction_prediction_grid$company_size == size
+  )
+  for (level in c("SE", "EX")) {
+    idx_level <- which(
+      interaction_prediction_grid$experience_level == level &
+        interaction_prediction_grid$company_size == size
+    )
+    draw_difference <- pred_usd_draws[idx_level, ] - pred_usd_draws[idx_entry, ]
+    point_difference <- interaction_grid_pred_usd[idx_level] - interaction_grid_pred_usd[idx_entry]
+    contrast_rows[[row_id]] <- data.frame(
+      Company_Size = size,
+      Contrast = paste0(level, " - EN"),
+      Salary_Difference_USD = round(point_difference),
+      CI_95_Lower = round(quantile(draw_difference, 0.025)),
+      CI_95_Upper = round(quantile(draw_difference, 0.975))
+    )
+    row_id <- row_id + 1L
+  }
+}
+interaction_contrast_table <- do.call(rbind, contrast_rows)
+row.names(interaction_contrast_table) <- NULL
+
+knitr::kable(interaction_prediction_table, format = "latex", booktabs = FALSE,
+             align = c("|c", "c", "r", "r", "r|"),
+             caption = "Predicted Salaries by Experience Level and Company Size for a US Data Analyst")
+
+knitr::kable(interaction_contrast_table, format = "latex", booktabs = FALSE,
+             align = c("|c", "c", "r", "r", "r|"),
+             caption = "Within-Company-Size Experience Contrasts on the USD Scale")
+```
+
+### Commentary: Predicted Salaries and Within-Size Contrasts
+
+For the representative US Data Analyst profile, the Senior--Entry contrast is positive in all company sizes: **\$72,435** at Small companies (95% CI **\$43,817--\$104,750**), **\$46,502** at Medium companies (**\$28,941--\$63,054**), and **\$49,160** at Large companies (**\$28,796--\$69,644**).
+
+The Executive--Entry contrast varies much more strongly by company size: **\$43,001** at Small companies (CI **--\$11,918--\$122,691**), **\$89,208** at Medium companies (**\$52,027--\$132,123**), and **\$183,077** at Large companies (**\$125,879--\$248,266**). The Small-company interval includes zero, while the Large-company premium is both much larger and more precisely separated from zero. Mid-level salary is slightly below Entry at Small companies in this profile but approximately \$29k and \$24k higher at Medium and Large companies, respectively, consistent with the positive `MI x Medium/Large` coefficients.
+
+These 95% intervals use parametric simulation of the fitted coefficient covariance matrix while holding the smearing residual distribution fixed. They quantify conditional model uncertainty but do not include uncertainty from transformation or specification selection, and all contrasts are associative rather than causal.
+
+```{r plot-interaction-profile, echo=FALSE, fig.width=6.5, fig.height=4.5, fig.cap="Interaction Profile Plot of Predicted Salary by Experience Level and Company Size"}
+experience_levels <- levels(train_data$experience_level)
+company_sizes <- levels(train_data$company_size)
+company_labels <- c(S = "Small", M = "Medium", L = "Large")
+plot_colors <- c(S = "#D55E00", M = "#0072B2", L = "#009E73")
+plot_offsets <- c(S = -0.08, M = 0, L = 0.08)
+
+plot(
+  NA,
+  xlim = c(0.7, length(experience_levels) + 0.3),
+  ylim = range(c(interaction_prediction_table$CI_95_Lower,
+                 interaction_prediction_table$CI_95_Upper)) / 1000,
+  xaxt = "n",
+  xlab = "Experience Level",
+  ylab = "Predicted Annual Salary (USD, thousands)",
+  main = "Experience x Company Size: Predicted Salary"
+)
+axis(1, at = seq_along(experience_levels), labels = experience_levels)
+grid(col = "grey90")
+
+for (size in company_sizes) {
+  rows <- which(interaction_prediction_table$Company_Size == size)
+  rows <- rows[order(match(interaction_prediction_table$Experience[rows], experience_levels))]
+  x_pos <- seq_along(experience_levels) + plot_offsets[[size]]
+  y_pos <- interaction_prediction_table$Predicted_Salary_USD[rows] / 1000
+  lower <- interaction_prediction_table$CI_95_Lower[rows] / 1000
+  upper <- interaction_prediction_table$CI_95_Upper[rows] / 1000
+  lines(x_pos, y_pos, type = "b", pch = 19, lwd = 2, col = plot_colors[[size]])
+  arrows(x_pos, lower, x_pos, upper, angle = 90, code = 3, length = 0.04,
+         col = plot_colors[[size]])
+}
+legend(
+  "topleft",
+  legend = unname(company_labels[company_sizes]),
+  col = plot_colors[company_sizes],
+  lwd = 2,
+  pch = 19,
+  bty = "n"
+)
+```
+
+### Commentary: Interaction Plot
+
+The clearly non-parallel profiles show how experience premiums depend on company size. The most pronounced divergence occurs for Executives: predicted salary rises to about **\$271k** at Large companies, compared with **\$167k** at Medium and **\$120k** at Small companies. The wider interval for Small-company Executives reflects the sparse observations in that subgroup. Vertical differences within one colored line---not a single main experience coefficient---are the relevant experience effects for that company size.
+
+# Primary Interpretable Additive Model and OLS Diagnostics
+
+The additive model returned by backward BIC is retained for compact main-effect interpretation. We inspect its coefficient summary and audit OLS assumptions, while recognizing that conventional inferential quantities are conditional on the selected formula.
+
+```{r final-model-summary}
+# Use the model returned directly by backward BIC---no manual refit formula.
+parsimonious_bic_model <- step_bic
+selected_formula <- formula(parsimonious_bic_model)
+
+selected_formula
+summary(parsimonious_bic_model)
+```
+
+```{r plot-diagnostics, echo=FALSE, fig.width=7, fig.height=6, fig.cap="Diagnostic Plots for the Primary Additive Model"}
+par(mfrow = c(2, 2), mar = c(4.5, 4.5, 2.5, 1))
+plot(
+  parsimonious_bic_model,
+  which = c(1, 2, 3, 5),
+  pch = 19,
+  col = rgb(0.2, 0.4, 0.7, 0.55),
+  caption = c(
+    "Residuals vs Fitted",
+    "Normal Q-Q",
+    "Scale-Location",
+    "Residuals vs Leverage"
+  )
+)
+par(mfrow = c(1, 1))
+```
+
+### Interpretation of the Final-Model Diagnostics
+
+- **Residuals vs Fitted:** Residuals are broadly centered around zero, but the smooth line shows mild curvature and a small downward tendency at high fitted values. The additive form is reasonable, though not perfect.
+- **Normal Q-Q:** The center follows the reference line closely, while both tails depart visibly. The cube-root transformation improves normality substantially, but tail normality remains only approximate.
+- **Scale-Location:** There is no pronounced funnel shape; only a modest change in spread across fitted values. This agrees with the transformed-model Breusch--Pagan result.
+- **Residuals vs Leverage:** A few labeled cases combine larger residuals or leverage and should be checked in a sensitivity analysis. They are diagnostic flags, not grounds for automatic deletion.
+
+### Statistical Interpretation of the Selected Model
+
+Backward BIC retains five factors: experience level, job category, company size, employee residence, and `same_country`. All five are significant in the Type II tests ($p = 0.0023$ for company size, $p = 0.0128$ for `same_country`, and $p < 0.0001$ for the other three factors). Conditional on these variables, cross-border employment has a positive transformed-scale coefficient ($\hat\beta = 8.902$, $p = 0.0128$), so it cannot be removed merely to force a four-factor model.
+
+These coefficients are on the cube-root transformed response scale, not in USD. Their signs and p-values describe conditional associations; practical dollar effects are reported using retransformed profile predictions in the next section.
+
+# Additive-Model Feature Importance and Impact Analysis
+
+To rigorously assess the relative importance and substantive impact of each feature, we analyze three complementary statistical perspectives:
+
+1. **Omnibus Factor Importance (Type II ANOVA)**: Evaluating the overall variance explained by each multi-level factor.
+2. **Standardized Coefficients ($\beta^*$) Ranking**: Comparing relative impact magnitudes on a standardized scale.
+3. **Economic Translation (Marginal Dollar Effects)**: Calculating expected salary changes on baseline profiles.
 
 ### 1. Omnibus Factor Importance (Type II ANOVA)
-To evaluate the overall statistical contribution of each multi-level categorical factor as a whole (rather than individual dummy contrasts), we compute the Type II Analysis of Variance table:
 
 ```{r anova-type-ii}
 anova_table <- car::Anova(parsimonious_bic_model, type = "II")
@@ -608,20 +986,27 @@ anova_df <- data.frame(
   Sum_Sq = round(anova_table$`Sum Sq`, 1),
   Df = anova_table$Df,
   F_value = round(anova_table$`F value`, 2),
-  P_value = ifelse(anova_table$`Pr(>F)` < 0.0001, "< 0.0001", sprintf("%.4f", anova_table$`Pr(>F)`))
+  P_value = ifelse(
+    anova_table$`Pr(>F)` < 0.0001,
+    "< 0.0001",
+    sprintf("%.4f", anova_table$`Pr(>F)`)
+  )
 )
 knitr::kable(anova_df, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "c", "r", "c|"),
              caption = "Type II ANOVA Omnibus Test of Factor Significance")
 ```
 
-**Finding**: `employee_residence_group` ($F = 63.85, p < 10^{-16}$) and `experience_level` ($F = 30.56, p < 10^{-16}$) are by far the dominant structural determinants of global salary variation, followed by `job_category` ($F = 11.23, p < 10^{-8}$) and `company_size` ($F = 5.92, p = 0.0029$).
+#### Commentary: Conditional Type II ANOVA
 
-### 2. Standardized Effect Sizes ($\beta^*$) & Relative Ranking
-Standardizing design matrix columns to unit variance allows direct comparisons of predictor impacts across different categories:
+Conditional on the BIC-selected additive specification, all five retained factors have Type II $p < 0.05$. Employee residence provides the strongest omnibus signal ($F = 63.71$), followed by experience level ($F = 30.71$) and job category ($F = 10.92$); company size has $p = 0.0023$ and `same_country` has $p = 0.0128$.
+
+These are descriptive conditional tests after data-dependent model selection. Their p-values may be optimistic and should not be treated as exact post-selection inference or causal evidence. The table is used to summarize the selected additive model, not to override the CV-selected forecasting candidate.
+
+### 2. Standardized Coefficients and Relative Ranking
 
 ```{r standardized-betas-table}
-x_mat_final <- model.matrix(f_bic_factor, data = cube_root_train_data)[, -1]
+x_mat_final <- model.matrix(selected_formula, data = cube_root_train_data)[, -1]
 s_x_final <- apply(x_mat_final, 2, sd)
 s_y_final <- sd(cube_root_train_data$transformed_salary)
 coefs_final <- coef(parsimonious_bic_model)[-1]
@@ -639,17 +1024,15 @@ row.names(std_ranking_df) <- NULL
 
 knitr::kable(std_ranking_df, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r", "r", "c|"),
-             caption = "Standardized Regression Coefficients (Beta*) and Importance Ranking")
+             caption = "Standardized Regression Coefficients ($\\beta^*$) and Importance Ranking")
 ```
 
-```{r plot-feature-importance-linear, echo=FALSE, fig.width=7, fig.height=4.5, fig.cap="Standardized Feature Importance Ranking in Final Continuous Model"}
-std_df_plot <- data.frame(
-  Feature = std_ranking_df$Feature,
-  Std_Beta = std_ranking_df$Std_Beta
-)
-std_df_plot <- std_df_plot[order(std_df_plot$Std_Beta), ]
+Relative to their reference levels, residence outside the explicitly retained countries and residence in India have the largest negative standardized coefficients. Senior and Executive experience have the largest positive experience effects, while ML/AI and Management/Lead roles show notable positive job-category effects.
+
+```{r plot-feature-importance-linear, echo=FALSE, fig.width=7, fig.height=5, fig.cap="Standardized Feature Importance Ranking in the Final Additive Model"}
+par(mar = c(4.5, 10.5, 2.5, 1))
+std_df_plot <- std_ranking_df[order(std_ranking_df$Std_Beta), ]
 bar_cols <- ifelse(std_df_plot$Std_Beta > 0, "steelblue", "coral")
-par(mar = c(4.5, 12, 2.5, 1))
 barplot(std_df_plot$Std_Beta, horiz = TRUE, names.arg = std_df_plot$Feature, las = 1,
         col = bar_cols, border = "white", cex.names = 0.75,
         xlab = "Standardized Regression Coefficient (Beta*)",
@@ -660,42 +1043,257 @@ legend("bottomright", legend = c("Positive Premium", "Negative Penalty"),
        fill = c("steelblue", "coral"), border = "white", bty = "n", cex = 0.85)
 ```
 
-### 3. Economic Translation: Marginal Effects in Dollar Terms
-To make the cube-root model estimates directly actionable, we evaluate expected compensation across key professional profile transitions:
-- **Baseline Profile** (Entry-level Data Analyst in a Medium US company): Expected Salary $\approx \mathbf{\$83{,}500\text{ USD}}$.
-- **Senior Experience Transition** (\texttt{EN} $\to$ \texttt{SE}): Increases expected salary by $\mathbf{+\$46{,}200\text{ USD}}$ ($\to \$129{,}700\text{ USD}$).
-- **Executive Transition** (\texttt{EN} $\to$ \texttt{EX}): Increases expected salary by $\mathbf{+\$112{,}400\text{ USD}}$ ($\to \$195{,}900\text{ USD}$).
-- **Role Specialization** (Data Analyst $\to$ ML/AI Engineer): Adds a $\mathbf{+\$38{,}100\text{ USD}}$ technical specialization premium.
-- **Geographic Relocation** (US $\to$ India): Reduces expected salary by $\mathbf{-\$62{,}800\text{ USD}}$ ($\to \$20{,}700\text{ USD}$).
+### 3. Economic Translation: Marginal Dollar Effects
 
-# Independent Test-Set Evaluation
+We construct representative profiles and change one characteristic at a time from an Entry-level Data Analyst working at a medium US company. Predictions are retransformed to USD using the same Duan smearing estimator as the selected model.
 
-The selected Parsimonious Model is evaluated on the untouched test set ($N=113$).
-
-```{r test-set-evaluation}
-test_pred_z <- predict(parsimonious_bic_model, newdata = test_data)
-test_pred_salary <- smear_invert(test_pred_z, residuals(parsimonious_bic_model))
-actual_test_salary <- test_data$salary_in_usd
-
-test_perf_summary <- data.frame(
-  Metric = c("Root Mean Squared Error (RMSE)", "Mean Absolute Error (MAE)", "Test R-squared",
-             "Cube-Root Scale RMSE", "Cube-Root Scale MAE", "Cube-Root Scale R-squared"),
-  USD_Scale = c(
-    sprintf("$%.2f", rmse(actual_test_salary, test_pred_salary)),
-    sprintf("$%.2f", mae(actual_test_salary, test_pred_salary)),
-    sprintf("%.4f", r2(actual_test_salary, test_pred_salary)),
-    sprintf("%.4f", rmse((actual_test_salary)^(1/3), test_pred_z / 3 + 1)),
-    sprintf("%.4f", mae((actual_test_salary)^(1/3), test_pred_z / 3 + 1)),
-    sprintf("%.4f", r2((actual_test_salary)^(1/3), test_pred_z / 3 + 1))
+```{r marginal-effects}
+marginal_profiles <- data.frame(
+  Scenario = c(
+    "Baseline: Entry-level Data Analyst",
+    "Senior experience (EN to SE)",
+    "Executive experience (EN to EX)",
+    "ML/AI role (Data Analyst to ML/AI Engineer)",
+    "Residence change (US to India)",
+    "Cross-border employment (Same to Different)"
+  ),
+  work_year = factor(rep(2022, 6), levels = levels(train_data$work_year)),
+  experience_level = factor(
+    c("EN", "SE", "EX", "EN", "EN", "EN"),
+    levels = levels(train_data$experience_level)
+  ),
+  employment_type = factor(rep("FT", 6), levels = levels(train_data$employment_type)),
+  job_category = factor(
+    c("Data Analyst", "Data Analyst", "Data Analyst", "ML/AI Engineer", "Data Analyst", "Data Analyst"),
+    levels = levels(train_data$job_category)
+  ),
+  remote_ratio = factor(rep(100, 6), levels = levels(train_data$remote_ratio)),
+  company_size = factor(rep("M", 6), levels = levels(train_data$company_size)),
+  employee_residence_group = factor(
+    c("US", "US", "US", "US", "IN", "US"),
+    levels = levels(train_data$employee_residence_group)
+  ),
+  same_country = factor(
+    c("Same", "Same", "Same", "Same", "Same", "Different"),
+    levels = levels(train_data$same_country)
   )
 )
 
-knitr::kable(test_perf_summary, format = "latex", booktabs = FALSE,
-             align = c("|l", "c|"),
-             caption = "Independent Test-Set Performance of Selected Parsimonious Model")
+profile_pred_z <- predict(parsimonious_bic_model, newdata = marginal_profiles)
+profile_pred_usd <- smear_invert(profile_pred_z, residuals(parsimonious_bic_model))
+baseline_salary <- profile_pred_usd[1]
+
+marginal_effects <- data.frame(
+  Scenario = marginal_profiles$Scenario,
+  Predicted_Salary_USD = round(profile_pred_usd),
+  Marginal_Dollar_Effect = round(profile_pred_usd - baseline_salary)
+)
+
+format_usd <- function(x) paste0("$", format(abs(x), big.mark = ",", scientific = FALSE, trim = TRUE))
+format_effect <- function(x) ifelse(
+  x > 0, paste0("+", format_usd(x)),
+  ifelse(x < 0, paste0("-", format_usd(x)), "$0")
+)
+
+marginal_effects_display <- data.frame(
+  Scenario = marginal_effects$Scenario,
+  Predicted_Salary_USD = format_usd(marginal_effects$Predicted_Salary_USD),
+  Difference_from_Baseline = format_effect(marginal_effects$Marginal_Dollar_Effect),
+  check.names = FALSE
+)
+knitr::kable(marginal_effects_display, format = "latex", booktabs = FALSE,
+             align = c("|l", "r", "r|"),
+             caption = "Marginal Dollar Effects Relative to the Baseline Profile")
 ```
 
-```{r plot-observed-predicted, echo=FALSE, fig.width=6, fig.height=4.5, fig.cap="Observed versus Predicted Salaries on Independent Test Set"}
+Relative to the \$79,423 baseline profile, Senior experience is associated with **+\$46,927**, Executive experience with **+\$111,119**, and an ML/AI role with **+\$42,119** in predicted annual salary. Changing residence from the US to India is associated with **--\$65,010**, while changing otherwise identical status from same-country to cross-border is associated with **+\$17,202**.
+
+Because retransformation is nonlinear, these contrasts depend on the chosen profile and should be treated as model-based associations rather than universal or causal salary effects.
+
+# Independent Test-Set Evaluation
+
+We evaluate the selected backward-BIC model on the untouched test set and compare it with the training-mean baseline.
+
+```{r test-set-evaluation}
+# Evaluate both candidates locked before viewing test outcomes.
+# Independent-test predictions on the original USD scale.
+test_pred_z <- predict(parsimonious_bic_model, newdata = test_data)
+test_pred_salary <- smear_invert(test_pred_z, residuals(parsimonious_bic_model))
+
+interaction_test_pred_z <- predict(final_interaction_model, newdata = test_data)
+interaction_test_pred_salary <- smear_invert(
+  interaction_test_pred_z,
+  residuals(final_interaction_model)
+)
+
+actual_test_salary <- test_data$salary_in_usd
+baseline_test_salary <- rep(mean(train_data$salary_in_usd), nrow(test_data))
+
+cv_rmse_lookup <- setNames(cv_comparison_table$CV_RMSE_USD, cv_comparison_table$Model)
+model_comparison_df <- data.frame(
+  Model = c("Interaction OLS", "Backward-BIC OLS"),
+  CV_RMSE_USD = c(
+    cv_rmse_lookup[["Cube-Root Interaction OLS"]],
+    cv_rmse_lookup[["Backward BIC Selection Procedure"]]
+  ),
+  Test_RMSE_USD = c(
+    rmse(actual_test_salary, interaction_test_pred_salary),
+    rmse(actual_test_salary, test_pred_salary)
+  ),
+  Test_MAE_USD = c(
+    mae(actual_test_salary, interaction_test_pred_salary),
+    mae(actual_test_salary, test_pred_salary)
+  ),
+  Test_R_squared = c(
+    r2(actual_test_salary, interaction_test_pred_salary),
+    r2(actual_test_salary, test_pred_salary)
+  )
+)
+
+baseline_test_metrics <- data.frame(
+  Model = "Training-Mean Baseline",
+  Test_RMSE_USD = rmse(actual_test_salary, baseline_test_salary),
+  Test_MAE_USD = mae(actual_test_salary, baseline_test_salary),
+  Test_R_squared = r2(actual_test_salary, baseline_test_salary)
+)
+
+test_improvement_df <- data.frame(
+  Metric = c("BIC RMSE reduction vs baseline", "BIC MAE reduction vs baseline"),
+  Percent_Improvement = 100 * c(
+    1 - model_comparison_df$Test_RMSE_USD[2] / baseline_test_metrics$Test_RMSE_USD,
+    1 - model_comparison_df$Test_MAE_USD[2] / baseline_test_metrics$Test_MAE_USD
+  )
+)
+
+transformed_test_metrics <- data.frame(
+  Metric = c("BIC transformed-scale RMSE", "BIC transformed-scale MAE", "BIC transformed-scale R-squared"),
+  Value = c(
+    rmse(actual_test_salary^(1 / 3), test_pred_z / 3 + 1),
+    mae(actual_test_salary^(1 / 3), test_pred_z / 3 + 1),
+    r2(actual_test_salary^(1 / 3), test_pred_z / 3 + 1)
+  )
+)
+
+model_comparison_display <- model_comparison_df
+model_comparison_display[, c("CV_RMSE_USD", "Test_RMSE_USD", "Test_MAE_USD")] <-
+  round(model_comparison_display[, c("CV_RMSE_USD", "Test_RMSE_USD", "Test_MAE_USD")], 2)
+model_comparison_display$Test_R_squared <- round(model_comparison_display$Test_R_squared, 4)
+baseline_test_metrics[, c("Test_RMSE_USD", "Test_MAE_USD")] <-
+  round(baseline_test_metrics[, c("Test_RMSE_USD", "Test_MAE_USD")], 2)
+baseline_test_metrics$Test_R_squared <- round(baseline_test_metrics$Test_R_squared, 4)
+test_improvement_df$Percent_Improvement <- round(test_improvement_df$Percent_Improvement, 1)
+transformed_test_metrics$Value <- round(transformed_test_metrics$Value, 4)
+
+knitr::kable(model_comparison_display, format = "latex", booktabs = FALSE,
+             align = c("|l", "r", "r", "r", "r|"),
+             caption = "Independent Test-Set Performance of the Two Locked Candidates")
+
+knitr::kable(baseline_test_metrics, format = "latex", booktabs = FALSE,
+             align = c("|l", "r", "r", "r|"),
+             caption = "Training-Mean Baseline Performance on the Test Set")
+
+knitr::kable(test_improvement_df, format = "latex", booktabs = FALSE,
+             align = c("|l", "r|"),
+             caption = "Relative Improvement of Backward-BIC over the Baseline")
+
+knitr::kable(transformed_test_metrics, format = "latex", booktabs = FALSE,
+             align = c("|l", "r|"),
+             caption = "Backward-BIC Transformed-Scale Test Metrics")
+```
+
+### Bootstrap Uncertainty and Direct Model Comparison
+
+We quantify uncertainty in the test metrics with a paired bootstrap and directly compare the two locked candidates on the same resampled observations.
+
+```{r bootstrap-ci}
+# Paired bootstrap: BIC metric uncertainty and Interaction-minus-BIC differences.
+set.seed(452)
+n_boot <- 5000L
+n_test <- length(actual_test_salary)
+
+bootstrap_metrics <- replicate(n_boot, {
+  bootstrap_index <- sample.int(n_test, size = n_test, replace = TRUE)
+  actual_boot <- actual_test_salary[bootstrap_index]
+  bic_boot <- test_pred_salary[bootstrap_index]
+  interaction_boot <- interaction_test_pred_salary[bootstrap_index]
+
+  bic_rmse <- rmse(actual_boot, bic_boot)
+  bic_mae <- mae(actual_boot, bic_boot)
+  bic_r2 <- r2(actual_boot, bic_boot)
+  interaction_rmse <- rmse(actual_boot, interaction_boot)
+  interaction_mae <- mae(actual_boot, interaction_boot)
+
+  c(
+    BIC_RMSE = bic_rmse,
+    BIC_MAE = bic_mae,
+    BIC_R_squared = bic_r2,
+    RMSE_Difference_Interaction_minus_BIC = interaction_rmse - bic_rmse,
+    MAE_Difference_Interaction_minus_BIC = interaction_mae - bic_mae
+  )
+})
+
+bic_metric_names <- c("BIC_RMSE", "BIC_MAE", "BIC_R_squared")
+bic_bootstrap_ci <- t(apply(
+  bootstrap_metrics[bic_metric_names, , drop = FALSE],
+  1,
+  quantile,
+  probs = c(0.025, 0.975),
+  na.rm = TRUE
+))
+bic_point_estimates <- c(
+  BIC_RMSE = rmse(actual_test_salary, test_pred_salary),
+  BIC_MAE = mae(actual_test_salary, test_pred_salary),
+  BIC_R_squared = r2(actual_test_salary, test_pred_salary)
+)
+bootstrap_ci_df <- data.frame(
+  Metric = c("RMSE", "MAE", "R-squared"),
+  Point_Estimate = unname(bic_point_estimates),
+  CI_95_Lower = bic_bootstrap_ci[, 1],
+  CI_95_Upper = bic_bootstrap_ci[, 2],
+  row.names = NULL
+)
+bootstrap_ci_df[1:2, 2:4] <- round(bootstrap_ci_df[1:2, 2:4], 2)
+bootstrap_ci_df[3, 2:4] <- round(bootstrap_ci_df[3, 2:4], 4)
+
+difference_names <- c(
+  "RMSE_Difference_Interaction_minus_BIC",
+  "MAE_Difference_Interaction_minus_BIC"
+)
+difference_ci <- t(apply(
+  bootstrap_metrics[difference_names, , drop = FALSE],
+  1,
+  quantile,
+  probs = c(0.025, 0.975),
+  na.rm = TRUE
+))
+difference_point <- c(
+  rmse(actual_test_salary, interaction_test_pred_salary) - rmse(actual_test_salary, test_pred_salary),
+  mae(actual_test_salary, interaction_test_pred_salary) - mae(actual_test_salary, test_pred_salary)
+)
+paired_difference_df <- data.frame(
+  Difference = c("RMSE: Interaction - BIC", "MAE: Interaction - BIC"),
+  Point_Estimate_USD = round(difference_point, 2),
+  CI_95_Lower_USD = round(difference_ci[, 1], 2),
+  CI_95_Upper_USD = round(difference_ci[, 2], 2),
+  Includes_Zero = difference_ci[, 1] <= 0 & difference_ci[, 2] >= 0,
+  row.names = NULL
+)
+
+knitr::kable(bootstrap_ci_df, format = "latex", booktabs = FALSE,
+             align = c("|l", "r", "r", "r|"),
+             caption = "Bootstrap 95% Confidence Intervals for Backward-BIC Test Metrics")
+
+knitr::kable(paired_difference_df, format = "latex", booktabs = FALSE,
+             align = c("|l", "r", "r", "r", "c|"),
+             caption = "Paired Bootstrap Comparison of Interaction OLS versus Backward-BIC OLS")
+```
+
+Backward-BIC has lower test-sample point errors, but the direct paired comparison is not conclusive. The RMSE difference, Interaction minus BIC, is **+\$3,697.43** with a 95% bootstrap interval of **--\$311.84 to +\$8,602.33**. The MAE difference is **+\$2,091.30** with an interval of **--\$132.38 to +\$4,598.43**. Positive values favor BIC, but both intervals contain zero.
+
+Therefore, Backward-BIC OLS performs better on this particular test sample, but there is insufficient evidence that its population test error is truly lower than Interaction OLS. These paired intervals use the same resampled observations for both locked models and remain conditional on the fitted candidates; they do not include uncertainty from training, transformation choice, BIC selection, or interaction selection.
+
+```{r plot-observed-predicted, echo=FALSE, fig.width=6.5, fig.height=4.5, fig.cap="Observed versus Predicted Salaries on the Independent Test Set"}
+par(mar = c(4.5, 4.5, 2.5, 1))
 plot(actual_test_salary / 1000, test_pred_salary / 1000, pch = 19,
      col = rgb(0.15, 0.45, 0.75, 0.7),
      xlab = "Actual Salary (Thousands USD)", ylab = "Predicted Salary (Thousands USD)",
@@ -706,19 +1304,15 @@ legend("topleft", legend = c("Test observations", "Perfect Prediction Line (y = 
        col = c(rgb(0.15, 0.45, 0.75, 0.7), "firebrick"), pch = c(19, NA), lty = c(NA, 2), lwd = c(NA, 2), bty = "n")
 ```
 
-### Brief Test-Set Interpretation
+### Balanced Interpretation of Predictive Performance
 
-On the original USD scale, the model explains **54.7%** of test-set salary
-variation ($R^2 = 0.5469$). The RMSE (**\$51,088.94**) is larger than the MAE
-(**\$34,082.88**), indicating that a small number of large prediction errors
-have a noticeable effect. Test performance is slightly better than the OOF-CV
-result ($R^2 = 0.4781$), so this split shows no substantial generalization loss;
-however, the difference should be interpreted cautiously because the test set
-contains only 113 observations.
+Interaction OLS is the forecasting candidate selected solely by training CV. Its CV RMSE is **\$50,755.41**, compared with **\$52,063.20** for Backward-BIC OLS. Test outcomes do not alter this selection.
 
-# Sensitivity Analysis: Deduplicated Data vs. Data with Duplicates
+On the independent test sample, Backward-BIC has lower point-estimate errors: RMSE **\$51,258.68**, MAE **\$34,044.39**, and $R^2 = 0.5439$, compared with Interaction RMSE **\$54,956.11**, MAE **\$36,135.69**, and $R^2 = 0.4758$. However, paired-bootstrap intervals for both error differences include zero. The apparent BIC test advantage is therefore sample-specific and not statistically conclusive.
 
-We execute the identical modeling pipeline across the deduplicated dataset ($N=565$) and the dataset with duplicates retained ($N=607$):
+# Duplicate Sensitivity Analysis ($N=565$ vs. $N=607$)
+
+We rerun the same backward-BIC procedure on a duplicate-retained 80/20 split. The selected terms are allowed to differ because feature selection is part of the modeling pipeline. This sensitivity analysis is descriptive; the deduplicated analysis remains primary because duplicate profiles can otherwise appear in both training and testing data.
 
 ```{r duplicates-sensitivity}
 raw_df <- read.csv("../dataset/ds_salaries.csv")
@@ -736,69 +1330,80 @@ df_with_dups <- raw_no_x %>%
 set.seed(452)
 n_train_b <- floor(0.80 * nrow(df_with_dups))
 train_idx_b <- sample(seq_len(nrow(df_with_dups)), size = n_train_b, replace = FALSE)
-train_b <- df_with_dups[train_idx_b, ]
-test_b <- df_with_dups[-train_idx_b, ]
+train_b <- df_with_dups[train_idx_b, , drop = FALSE]
+test_b <- df_with_dups[-train_idx_b, , drop = FALSE]
 
 emp_sp_b <- make_location_spec(train_b$employee_residence)
 comp_sp_b <- make_location_spec(train_b$company_location)
-
 tr_df_b <- prepare_full_model_data(train_b, emp_sp_b, comp_sp_b)
 te_df_b <- prepare_full_model_data(test_b, emp_sp_b, comp_sp_b)
 
-y_tr_z_b <- ((tr_df_b$salary_in_usd)^(1/3) - 1) / (1/3)
-m_bic_b <- lm(f_bic_factor, data = data.frame(transformed_salary = y_tr_z_b, tr_df_b))
+y_tr_z_b <- (tr_df_b$salary_in_usd^(1 / 3) - 1) / (1 / 3)
+train_transformed_b <- data.frame(transformed_salary = y_tr_z_b, tr_df_b)
+full_model_b <- lm(f_cuberoot_factor, data = train_transformed_b)
+selected_bic_b <- MASS::stepAIC(
+  full_model_b,
+  direction = "backward",
+  trace = 0,
+  k = log(nrow(tr_df_b))
+)
+selected_terms_b <- attr(terms(selected_bic_b), "term.labels")
 
-test_pred_b <- smear_invert(predict(m_bic_b, newdata = te_df_b), residuals(m_bic_b))
+test_pred_b <- smear_invert(
+  predict(selected_bic_b, newdata = te_df_b),
+  residuals(selected_bic_b)
+)
 actual_test_b <- te_df_b$salary_in_usd
 
-dup_comp_table <- data.frame(
-  Dimension = c("Total Sample Size (N)", "Exact Duplicates", "Training Observations", "Testing Observations",
-                "Selected Model on CV", "Test RMSE (USD)", "Test MAE (USD)", "Test R-squared"),
-  Deduplicated_N565 = c("565", "0 (Removed 42)", "452", "113",
-                        "Backward BIC Parsimonious OLS", "$51,088.94", "$34,082.88", "0.5469"),
-  With_Duplicates_N607 = c("607", "42 Retained", "485", "122",
-                          "Backward BIC Parsimonious OLS",
-                          sprintf("$%.2f", rmse(actual_test_b, test_pred_b)),
-                          sprintf("$%.2f", mae(actual_test_b, test_pred_b)),
-                          sprintf("%.4f", r2(actual_test_b, test_pred_b)))
-)
+model_terms_primary <- paste(attr(terms(parsimonious_bic_model), "term.labels"), collapse = ", ")
+model_terms_duplicates <- paste(selected_terms_b, collapse = ", ")
 
+dup_comp_table <- data.frame(
+  Dimension = c(
+    "Total Sample Size (N)", "Exact Duplicates", "Training Observations", "Testing Observations",
+    "Backward-BIC Selected Terms", "Test RMSE (USD)", "Test MAE (USD)", "Test R-squared"
+  ),
+  Deduplicated_N565 = c(
+    "565", "0 (Removed 42)", "452", "113", model_terms_primary,
+    sprintf("$%.2f", rmse(actual_test_salary, test_pred_salary)),
+    sprintf("$%.2f", mae(actual_test_salary, test_pred_salary)),
+    sprintf("%.4f", r2(actual_test_salary, test_pred_salary))
+  ),
+  With_Duplicates_N607 = c(
+    "607", "42 Retained", as.character(nrow(tr_df_b)), as.character(nrow(te_df_b)),
+    model_terms_duplicates,
+    sprintf("$%.2f", rmse(actual_test_b, test_pred_b)),
+    sprintf("$%.2f", mae(actual_test_b, test_pred_b)),
+    sprintf("%.4f", r2(actual_test_b, test_pred_b))
+  ),
+  check.names = FALSE
+)
 knitr::kable(dup_comp_table, format = "latex", booktabs = FALSE,
              align = c("|l", "c", "c|"),
              caption = "Continuous Regression Sensitivity: Deduplicated ($N=565$) vs. With Duplicates ($N=607$)")
 ```
 
+### Brief Interpretation of Duplicate Sensitivity
+
+With duplicates removed, backward BIC retains `same_country` and produces test RMSE **\$51,258.68**, MAE **\$34,044.39**, and $R^2 = 0.5439$. With duplicates retained, BIC drops `same_country` and the apparent metrics improve to RMSE **\$35,286.75**, MAE **\$27,044.69**, and $R^2 = 0.5718$. This does not establish better generalization because identical profiles can cross the train/test boundary; it also demonstrates that duplication can change the selected model structure.
+
 # Addressing Research Question 1: Salary Forecasting & Key Drivers Identification
 
-\begin{quote}
-\textbf{Research Question 1:} \textit{How accurately can we predict the salary (salary-in-usd) of a Data Science professional globally, and which key factors play a crucial role in determining income levels?}
-\end{quote}
+Interaction OLS was selected as the forecasting candidate based solely on training cross-validation. Its predictive advantage did not clearly generalize to the independent test sample, where Backward-BIC OLS obtained lower point-estimate RMSE (**\$51,258.68** versus **\$54,956.11**) and MAE (**\$34,044.39** versus **\$36,135.69**). Paired-bootstrap intervals for Interaction-minus-BIC RMSE (**--\$311.84 to +\$8,602.33**) and MAE (**--\$132.38 to +\$4,598.43**) both include zero, so the observed test difference is inconclusive and does not retroactively change the CV selection.
 
-### 1. Global Salary Forecasting Accuracy:
-Evaluated on an independent, untouched test set ($N=113$):
-- **Mean Absolute Error (MAE)**: **\$34,082.88 USD** (Average prediction deviation is \$34.1k USD across a global salary distribution ranging from \$4,000 to \$450,000 USD).
-- **Root Mean Squared Error (RMSE)**: **\$51,088.94 USD** (Reduces prediction error by **32.7% in RMSE** and **40.3% in MAE** relative to the naive mean baseline of \$57,131.19).
-- **Coefficient of Determination ($R^2$)**: **0.5469 (54.7%)** on the original USD scale (and **60.8%** on the variance-stabilized cube-root scale). Over 54% of global Data Science salary variation is captured by our 4 core features.
+Backward-BIC OLS is retained as the primary interpretable additive model. It identifies five conditional salary drivers: experience level, job category, company size, employee residence, and same-country status. Employee residence has the largest standardized additive effects, followed by experience level. Because the model was selected on the same training data, its p-values are conditional exploratory summaries and may be optimistic; dollar effects are communicated through retransformed predictions rather than direct interpretation of cube-root-scale coefficients.
 
-### 2. Key Determinants of Compensation:
-The 4 statistically significant structural drivers isolated via Backward BIC ($p < 0.05$) ranked by importance:
-1. **Experience Level (\#1 Positive Factor)**: Executive Level (\texttt{EX}, $\hat{\beta} = +44.75$, $p < 0.0001$) and Senior Level (\texttt{SE}, $\hat{\beta} = +22.04$, $p < 0.0001$) relative to Entry Level.
-2. **Employee Residence (\#1 Geographic Factor)**: US residence commands the highest global compensation baseline; residing in India ($\hat{\beta} = -59.50$, $p < 0.0001$), Other countries ($\hat{\beta} = -40.17$), Germany ($\hat{\beta} = -26.96$), and Great Britain ($\hat{\beta} = -19.98$) results in major downward adjustments.
-3. **Job Category**: ML/AI Engineers ($\hat{\beta} = +20.25$, $p < 0.0001$) and Management/Lead roles ($\hat{\beta} = +18.42$, $p < 0.0001$) earn the highest premiums over Data Analysts.
-4. **Company Size**: Large companies (\texttt{L}, $\hat{\beta} = +9.50$, $p = 0.0021$) pay higher salaries than small firms.
+# Addressing Research Question 2: Main Effects and Candidate Interactions
 
-# Addressing Research Question 2: Impact & Multi-Factor Interaction Analysis
+Experience Level $\times$ Company Size was prespecified from the research question and is jointly significant in the final Interaction OLS model, $F(6,430) = 4.426$, $p = 0.000233$. The predicted-salary analysis shows that the Executive--Entry contrast increases from approximately **\$43k** at Small companies to **\$89k** at Medium and **\$183k** at Large companies. This provides substantive evidence that experience and company size may not operate independently.
 
-\begin{quote}
-\textbf{Research Question 2:} \textit{Are there statistically significant differences in salary across experience levels, company sizes, or geographic locations? Do these factors operate independently, or do they exhibit interaction effects with one another in shaping compensation?}
-\end{quote}
+Interaction OLS was selected as the forecasting candidate using training CV only. Its CV advantage did not clearly generalize to the test sample, but paired-bootstrap comparisons show that the test difference between Interaction and BIC is inconclusive. Backward-BIC OLS is therefore presented as the primary interpretable additive model---with explicit post-selection caveats---while Interaction OLS is essential for answering the multi-factor interaction question.
 
-### 1. Significant Main Effect Differences:
-- **Experience Level**: Statistically significant ($F$-test $p < 10^{-15}$), showing steep wage escalation from Entry to Executive tiers.
-- **Geographic Location**: Statistically significant ($F$-test $p < 10^{-15}$), creating the largest cross-market salary gap in the dataset.
-- **Company Size**: Statistically significant ($F$-test $p = 0.0015$), with large enterprises offering systematically higher pay scales.
+# Limitations and Potential Improvements
 
-### 2. Independence vs. Multi-Factor Interaction Effects:
-- **In-Sample Screening**: Candidate interaction screening identified an empirical in-sample interaction between Experience Level and Company Size (\texttt{experience\_level:company\_size}, $F = 5.513, p = 1.8 \times 10^{-5}$), suggesting senior talent earns an extra premium in large firms.
-- **Out-of-Sample Validation & Generalization Decision**: However, when tested under 10-fold cross-validation on the training set, adding this interaction term **increased cross-validated prediction error** ($\text{CV RMSE} = \$52,643.12$ vs.\ $\$51,466.46$ for the additive model) and degraded test RMSE (\$54,554 vs.\ \$51,258).
-- **Substantive Conclusion**: While localized empirical patterns exist in training samples, **these factors operate predominantly as independent, additive main effects in predicting global compensation**. Including multiplicative interaction terms overfits the sample and degrades out-of-sample generalization.
+1. **Assess model-comparison stability:** Use repeated nested cross-validation to estimate the distribution of the RMSE and MAE differences between Interaction OLS and the backward-BIC procedure. This would show whether the single 10-fold CV advantage of Interaction OLS is stable across alternative resamples.
+2. **Regularize interaction effects:** Fit Elastic Net or a hierarchy-preserving regularized interaction model. Shrinkage may retain useful Experience $\times$ Company Size structure while reducing the variance and overfitting risk associated with sparse interaction cells.
+3. **Compare alternative regression targets and error structures:** Evaluate robust regression for outlier resistance, quantile regression for the conditional median or upper salary quantiles, and a Gamma GLM with a suitable link for the strictly positive and right-skewed salary response. Nonlinear tree-based models---including regression trees, random forests, and gradient boosting---could capture thresholds and higher-order interactions that linear specifications miss. Every candidate should be compared under the same nested-CV protocol.
+4. **Use partial pooling for sparse groups:** Hierarchical or mixed-effects models can estimate country- and job-category effects with partial pooling instead of combining heterogeneous low-frequency levels into `Other`. This would preserve more geographic and occupational information while stabilizing sparse estimates.
+5. **Strengthen data splitting and external validation:** Assign identical or near-identical profiles to the same fold or split using group-aware resampling so duplicates cannot cross training and validation boundaries. After internal validation, test the locked model on future-year or genuinely external data to assess temporal and geographic transportability.
+6. **Report individual prediction uncertainty:** Add prediction intervals---not only confidence intervals for the conditional mean---especially for rare subgroups and high salaries. Bootstrap or conformal prediction intervals would better communicate the uncertainty of a future individual's salary under model misspecification and heavy-tailed residuals.

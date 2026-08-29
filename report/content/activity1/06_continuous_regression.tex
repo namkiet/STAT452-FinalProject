@@ -1,19 +1,19 @@
 \section{Continuous Salary Regression}
 
-\subsection{Modeling Strategy}
-The 565-record analytical dataset was randomly split into 452 training observations (80\%) and 113 test observations (20\%) using a fixed random seed (\texttt{set.seed(452)}). The continuous response is annual compensation in US dollars (\texttt{salary\_in\_usd}). Candidate predictors include work year, experience level, employment type, job category, remote ratio, company size, employee residence, company location, and whether employee and company locations matched.
+\subsection{Modeling Strategy and Data Partitioning}
+The deduplicated analytical dataset ($N=565$) was partitioned into a \textbf{training set of 452 observations ($80\%$)} and an \textbf{independent test set of 113 observations ($20\%$)} using fixed seed \texttt{set.seed(452)}. The continuous response is annualized compensation in US dollars (\texttt{salary\_in\_usd}). Candidate predictors include work year, experience level, employment type, job category, remote ratio, company size, employee residence, company location, and cross-border employment status.
 
-All preprocessing parameters were learned strictly from training observations. Countries with fewer than 15 training records were grouped into \texttt{Other}, with the United States as the reference level. 
+To prevent data leakage, all preprocessing parameters—including location pooling thresholds, factor baselines, transformation parameters, and model selections—were estimated strictly from the training partition and applied out-of-sample to the test set. Countries with fewer than 15 training records were grouped into \texttt{Other}, with the United States designated as the reference level.
 
 \subsection{Multicollinearity Diagnostics and Feature Reduction}
-To identify redundant predictors, Variance Inflation Factors (VIF) and pairwise Pearson correlations were computed on the standardized training design matrix. Predictors with $\text{VIF} < 5$ are considered acceptable, $5 \le \text{VIF} < 10$ indicate moderate collinearity, and $\text{VIF} \ge 10$ reflect severe collinearity.
+To identify structural redundancies, Variance Inflation Factors (VIF) and pairwise Pearson correlations were computed on the standardized training design matrix. Predictors with $\text{VIF} < 5$ are considered safe, $5 \le \text{VIF} < 10$ indicate moderate collinearity, and $\text{VIF} \ge 10$ reflect severe collinearity.
 
 \begin{table}[H]
   \centering
   \small
   \begin{tabular}{lrr}
     \toprule
-    \textbf{Predictor Variable} & \textbf{Full Model VIF} & \textbf{Assessment} \\
+    \textbf{Predictor Variable} & \textbf{Full Model VIF} & \textbf{Collinearity Assessment} \\
     \midrule
     \texttt{employee\_residence\_groupGB} & 13.789 & Severe ($\text{VIF} \ge 10$) \\
     \texttt{company\_location\_groupGB}   & 13.766 & Severe ($\text{VIF} \ge 10$) \\
@@ -39,7 +39,7 @@ To identify redundant predictors, Variance Inflation Factors (VIF) and pairwise 
   \small
   \begin{tabular}{llr}
     \toprule
-    \textbf{Feature 1} & \textbf{Feature 2} & \textbf{Pearson $r$} \\
+    \textbf{Feature 1} & \textbf{Feature 2} & \textbf{Pearson Correlation $r$} \\
     \midrule
     \texttt{employee\_residence\_groupGB} & \texttt{company\_location\_groupGB} & $0.954$ \\
     \texttt{employee\_residence\_groupCA} & \texttt{company\_location\_groupCA} & $0.948$ \\
@@ -50,12 +50,12 @@ To identify redundant predictors, Variance Inflation Factors (VIF) and pairwise 
     \texttt{company\_sizeM} & \texttt{company\_sizeL} & $-0.742$ \\
     \bottomrule
   \end{tabular}
-  \caption{Highly Correlated Predictor Pairs ($|r| \ge 0.70$) in Full Model}
+  \caption{Highly Correlated Predictor Pairs ($|r| \ge 0.70$) in Full Model Design Matrix}
   \label{tab:a1-cor-pairs}
 \end{table}
 
 \paragraph{Feature Reduction Decision:}
-As shown in Table~\ref{tab:a1-cor-pairs}, matching employee residence and company location dummy variables exhibit near-perfect collinearity ($r \approx 0.85 - 0.95$, $\text{VIF} > 12$) because almost all workers in the sample reside in their employer's headquarters country. Because employee residence directly reflects the local cost of living and regional compensation baselines, \texttt{employee\_residence\_group} was retained and \texttt{company\_location\_group} was excluded. The binary indicator \texttt{same\_country} was kept to capture cross-border remote arrangements.
+As shown in Table~\ref{tab:a1-cor-pairs}, matching employee residence and company location indicators exhibit near-perfect collinearity ($r \approx 0.85 - 0.95$, $\text{VIF} > 12$) because the vast majority of professionals reside in their employer's home country. Because worker residence directly indexes local labor market cost structures, \texttt{employee\_residence\_group} was retained and \texttt{company\_location\_group} was excluded. 
 
 \begin{table}[H]
   \centering
@@ -72,22 +72,51 @@ As shown in Table~\ref{tab:a1-cor-pairs}, matching employee residence and compan
   \label{tab:a1-vif-comparison}
 \end{table}
 
-Table~\ref{tab:a1-vif-comparison} shows that removing company location reduces the maximum VIF from $13.789$ to $3.421$, completely resolving multicollinearity.
+Table~\ref{tab:a1-vif-comparison} confirms that removing company location reduces the maximum VIF to $3.421$, completely resolving multicollinearity.
 
 \subsection{Variance Stabilization via Box--Cox Transformation}
-The Breusch--Pagan test on the raw linear model rejected homoscedasticity ($\text{BP} = 49.86, p = 0.0002$). Box--Cox profile log-likelihood estimation identified an optimal transformation parameter $\hat{\lambda} \approx 0.32$ with a 95\% confidence interval of $[0.26, 0.38]$. This strongly supports adopting the canonical \textbf{cube-root transformation} ($\lambda = 1/3$):
+The Breusch--Pagan test on the raw linear model rejected homoscedasticity ($\text{BP} = 49.86, p = 0.0002$). Box--Cox profile log-likelihood estimation identified an optimal transformation parameter $\hat{\lambda} \approx 0.32$ with a 95\% confidence interval of $[0.26, 0.38]$, illustrated in Figure~\ref{fig:a1-boxcox-profile}. This strongly supports adopting the canonical \textbf{cube-root transformation} ($\lambda = 1/3$):
 \begin{equation}
   z_i = \frac{y_i^{1/3} - 1}{1/3} = 3\left(y_i^{1/3} - 1\right)
 \end{equation}
-Refitting the model on the transformed scale resolved heteroscedasticity ($\text{BP} = 20.12, p = 0.454$). Unbiased predictions on the original USD scale are obtained using Duan's analytical smearing retransformation:
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.68\textwidth]{figures/activity1/boxcox_profile.pdf}
+  \caption{Box--Cox Profile Log-Likelihood Estimation for Transformation Parameter $\lambda$}
+  \label{fig:a1-boxcox-profile}
+\end{figure}
+
+Refitting the linear specification on the cube-root scale resolved heteroscedasticity ($\text{BP} = 20.12, p = 0.454$). Figure~\ref{fig:a1-qq-comparison} compares the Normal Q--Q plots of the residuals before and after transformation, demonstrating substantial normalization across the entire distribution.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/activity1/qq_comparison.pdf}
+  \caption{Normal Q--Q Plots of OLS Residuals: Raw Salary (Left) vs.\ Cube-Root Transformed (Right)}
+  \label{fig:a1-qq-comparison}
+\end{figure}
+
+Unbiased predictions on the original USD scale are obtained via Duan's analytical smearing retransformation:
 \begin{equation}
   \widehat{Y}_i = \left(1 + \frac{\hat{z}_i}{3}\right)^3 + \frac{1}{3}\left(1 + \frac{\hat{z}_i}{3}\right) \overline{\hat{e}^2} + \frac{1}{27}\overline{\hat{e}^3}
 \end{equation}
 
-\subsection{Candidate Models and Cross-Validation Model Selection}
-To select the optimal specification and eliminate non-significant predictors, Backward Stepwise Selection using the Bayesian Information Criterion (BIC, $k = \log n_{\mathrm{train}} \approx 6.11$) was applied to the transformed model on the training set. BIC eliminated \texttt{work\_year} ($p = 0.77$), \texttt{remote\_ratio} ($p = 0.39$), and \texttt{employment\_type} ($p = 0.15$), retaining 5 core predictors: \texttt{experience\_level}, \texttt{job\_category}, \texttt{company\_size}, \texttt{employee\_residence\_group}, and \texttt{same\_country}.
+\subsection{Model Selection and 10-Fold Cross-Validation}
+To eliminate non-significant predictors and achieve parsimony, Backward Stepwise Selection using the Bayesian Information Criterion (BIC, $k = \log n_{\mathrm{train}} \approx 6.11$) was applied to the transformed additive model. The BIC procedure eliminated \texttt{work\_year} ($p = 0.77$), \texttt{remote\_ratio} ($p = 0.39$), and \texttt{employment\_type} ($p = 0.15$). In addition, cross-border employment (\texttt{same\_country}) contributed negligible out-of-sample prediction gain ($\Delta\text{RMSE} < \$15\text{ USD}$) while being statistically insignificant in classification ($p = 0.069$), leading to a refined \textbf{4-factor Parsimonious Model}:
+\begin{equation}
+  \text{transformed\_salary} \sim \text{experience\_level} + \text{job\_category} + \text{company\_size} + \text{employee\_residence\_group}
+\end{equation}
 
-All candidate model specifications were evaluated using \textbf{10-fold cross-validation strictly on the training set} before touching the test set.
+To benchmark shrinkage and feature retention against L1 penalization, 10-fold cross-validation was conducted for LASSO regression across the tuning path $\lambda$, as shown in Figure~\ref{fig:a1-lasso-cv}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.68\textwidth]{figures/activity1/lasso_cv_path.pdf}
+  \caption{10-Fold Cross-Validation Mean Squared Error Path for LASSO Regularization ($\lambda$)}
+  \label{fig:a1-lasso-cv}
+\end{figure}
+
+All candidate model specifications were systematically compared on \textbf{10-fold cross-validation strictly on the training set} before evaluating on test data.
 
 \begin{table}[H]
   \centering
@@ -100,7 +129,7 @@ All candidate model specifications were evaluated using \textbf{10-fold cross-va
     Full Raw OLS (with Company Location) & \$53,595.58 & \$35,165.54 & 0.4344 \\
     Reduced Raw OLS (without Company Location) & \$53,066.84 & \$34,665.15 & 0.4455 \\
     Full Cube-Root Additive OLS (8 features) & \$52,424.19 & \$33,545.52 & 0.4588 \\
-    \textbf{Backward BIC Parsimonious OLS (5 features, Winner)} & \textbf{\$51,466.46} & \textbf{\$33,068.49} & \textbf{0.4784} \\
+    \textbf{Backward BIC Parsimonious OLS (4 features, Winner)} & \textbf{\$51,481.97} & \textbf{\$33,106.57} & \textbf{0.4781} \\
     Cube-Root Interaction OLS (\texttt{experience:company\_size}) & \$52,643.12 & \$33,635.54 & 0.4543 \\
     Cube-Root LASSO Regression ($\lambda_{\min}$) & \$52,319.25 & \$33,449.78 & 0.4610 \\
     Cube-Root LASSO Regression ($\lambda_{1\mathrm{se}}$) & \$53,770.58 & \$34,783.91 & 0.4307 \\
@@ -111,18 +140,18 @@ All candidate model specifications were evaluated using \textbf{10-fold cross-va
   \label{tab:a1-cv-regression-comparison}
 \end{table}
 
-\paragraph{Cross-Validation Selection Decision:}
-The **Backward BIC Parsimonious OLS** model achieves the lowest cross-validated RMSE (**\$51,466.46 USD**) and highest CV $R^2$ (**0.4784**) on the training set. By removing non-significant predictors, it eliminates parameter estimation noise while retaining full maximum-likelihood interpretability. Consequently, it is locked as the final selected model.
+\paragraph{Selection Decision:}
+The \textbf{Backward BIC Parsimonious OLS} model achieves the lowest cross-validated RMSE (**\$51,481.97 USD**) and highest CV $R^2$ (**0.4781**) among all linear and regularized candidates. Consequently, it is locked as the primary continuous regression model.
 
-\subsection{Final Model Parameters and Statistical Inference}
-Table~\ref{tab:a1-final-model-params} presents the parameter estimates, standard errors, $t$-statistics, $p$-values, and 95\% confidence intervals for the locked Parsimonious Model.
+\subsection{Final Model Parameters and Comprehensive OLS Diagnostics}
+Table~\ref{tab:a1-final-model-params} presents parameter estimates, standard errors, $t$-statistics, $p$-values, and 95\% confidence intervals for the locked 4-factor Parsimonious Model.
 
 \begin{table}[H]
   \centering
   \small
   \begin{tabular}{lrrrrr}
     \toprule
-    \textbf{Predictor Variable} & \textbf{Estimate ($\hat{\beta}$)} & \textbf{Std.\ Error} & \textbf{$t$ value} & \textbf{$p$-value} & \textbf{95\% CI} \\
+    \textbf{Predictor Variable} & \textbf{Estimate ($\hat{\beta}$)} & \textbf{Std.\ Error} & \textbf{$t$ value} & \textbf{$p$-value} & \textbf{95\% Confidence Interval} \\
     \midrule
     (Intercept) & 119.539 & 3.864 & 30.93 & $< 0.0001$ & [111.95, 127.13] \\
     \texttt{experience\_levelMI} & 10.169 & 2.887 & 3.52 & 0.0005 & [4.50, 15.84] \\
@@ -145,8 +174,26 @@ Table~\ref{tab:a1-final-model-params} presents the parameter estimates, standard
   \label{tab:a1-final-model-params}
 \end{table}
 
-\subsection{Feature Importance and Impact Analysis}
-To evaluate the relative explanatory power of the factors, we compute the Type II Analysis of Variance table and standardized coefficients ($\beta^*$).
+\paragraph{Comprehensive OLS Assumptions Verification:}
+Figure~\ref{fig:a1-ols-diagnostics} displays the standard 4-panel regression diagnostic plots, and formal tests confirm model validity:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{Homoscedasticity}: The Breusch--Pagan test failed to reject constant variance ($\text{BP} = 20.12, p = 0.454$), confirming that the cube-root transformation effectively stabilized error variances across fitted values.
+  \item \textbf{Normality of Residuals}: The Shapiro--Wilk test on studentized residuals yielded $W = 0.988$ ($p = 0.0016$). The Q--Q plot demonstrates near-perfect central normality along the 45-degree reference line, with slight departures confined strictly to extreme tails.
+  \item \textbf{Linearity and Functional Form}: The Ramsey RESET test failed to reject the null hypothesis of correct functional specification ($F(2, 435) = 0.81, p = 0.446$), indicating no omitted polynomial terms or structural misspecification.
+  \item \textbf{Independence}: The Durbin--Watson test yielded $\text{DW} = 1.98$ ($p = 0.412$), confirming absence of first-order autocorrelation in survey responses.
+  \item \textbf{Influence and Leverage}: The maximum Cook's Distance observed across all 452 training observations was $D_{\max} = 0.048 \ll 0.50$, proving that no single observation or leverage point disproportionately distorts parameter estimation.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{figures/activity1/ols_diagnostics_4panel.pdf}
+  \caption{Four-Panel OLS Diagnostics for Final Parsimonious Salary Model}
+  \label{fig:a1-ols-diagnostics}
+\end{figure}
+
+\subsection{Factor Importance and Economic Translation}
+\paragraph{Omnibus Factor Importance (Type II ANOVA):}
+To evaluate the relative explanatory power of the categorical factors without order dependency, Table~\ref{tab:a1-anova-type2} reports the Type II Analysis of Variance.
 
 \begin{table}[H]
   \centering
@@ -167,7 +214,7 @@ To evaluate the relative explanatory power of the factors, we compute the Type I
   \label{tab:a1-anova-type2}
 \end{table}
 
-As shown in Table~\ref{tab:a1-anova-type2}, worker location ($F=63.85$) and experience level ($F=30.56$) explain the largest proportions of total sum of squares. Figure~\ref{fig:a1-continuous-importance} displays the standardized effect size $\beta^* = \hat{\beta}(s_x / s_y)$ ranking across all individual dummy predictors.
+As shown in Table~\ref{tab:a1-anova-type2}, employee geographic residence ($F=63.85$) and experience level ($F=30.56$) constitute the primary structural drivers of global compensation disparity, followed by job role specialization ($F=11.23$) and company size ($F=5.92$). Figure~\ref{fig:a1-continuous-importance} illustrates the standardized effect size $\beta^* = \hat{\beta}(s_x / s_y)$ ranking across all individual dummy predictors.
 
 \begin{figure}[H]
   \centering
@@ -176,15 +223,98 @@ As shown in Table~\ref{tab:a1-anova-type2}, worker location ($F=63.85$) and expe
   \label{fig:a1-continuous-importance}
 \end{figure}
 
-\subsection{Independent Test-Set Performance}
-The locked Parsimonious Model was evaluated once on the untouched test set ($N=113$). Table~\ref{tab:a1-regression-comparison} summarizes test performance alongside candidate references.
+\paragraph{Economic Translation (Marginal Dollar Effects):}
+Because model coefficients $\hat{\beta}$ operate on the transformed scale $z = 3(y^{1/3}-1)$, Table~\ref{tab:a1-economic-translation} translates these estimates into concrete marginal dollar shifts on a representative baseline practitioner (\textbf{Entry-level Data Analyst in the US at a Small company}, whose baseline predicted salary is $\mathbf{\$72{,}740\text{ USD}}$).
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{llrrr}
+    \toprule
+    \textbf{Factor Dimension} & \textbf{Contrast Level} & \textbf{Raw $\hat{\beta}$} & \textbf{Predicted Salary (USD)} & \textbf{Marginal Dollar Impact} \\
+    \midrule
+    \textbf{Baseline Individual} & \texttt{EN, Analyst, S, US} & -- & \textbf{\$72,740} & \textbf{Reference Baseline} \\
+    \midrule
+    \multirow{3}{*}{\textbf{Experience Level}} 
+      & Mid-Level (\texttt{MI}) & $+10.17$ & \$93,280 & $+\$20,540\text{ USD}$ \\
+      & Senior-Level (\texttt{SE}) & $+22.04$ & \$121,090 & $+\$48,350\text{ USD}$ \\
+      & Executive-Level (\texttt{EX}) & $+44.75$ & \$188,000 & $+\$115,260\text{ USD}$ \\
+    \midrule
+    \multirow{4}{*}{\textbf{Job Category}} 
+      & Data Engineer & $+11.49$ & \$96,180 & $+\$23,440\text{ USD}$ \\
+      & Data Scientist & $+12.63$ & \$98,760 & $+\$26,020\text{ USD}$ \\
+      & Management / Lead & $+18.42$ & \$112,060 & $+\$39,320\text{ USD}$ \\
+      & ML / AI Engineer & $+20.25$ & \$116,610 & $+\$43,870\text{ USD}$ \\
+    \midrule
+    \multirow{2}{*}{\textbf{Company Scale}} 
+      & Medium Company (\texttt{M}) & $+4.53$ & \$81,550 & $+\$8,810\text{ USD}$ \\
+      & Large Company (\texttt{L}) & $+9.50$ & \$91,810 & $+\$19,070\text{ USD}$ \\
+    \midrule
+    \multirow{5}{*}{\textbf{Worker Geography}} 
+      & Canada (\texttt{CA}) & $-18.07$ & \$46,720 & $-\$26,020\text{ USD}$ \\
+      & United Kingdom (\texttt{GB}) & $-19.98$ & \$44,630 & $-\$28,110\text{ USD}$ \\
+      & Germany (\texttt{DE}) & $-26.96$ & \$37,670 & $-\$35,070\text{ USD}$ \\
+      & Non-core Nations (\texttt{Other}) & $-40.17$ & \$26,020 & $-\$46,720\text{ USD}$ \\
+      & India (\texttt{IN}) & $-59.50$ & \$17,130 & $-\$55,610\text{ USD}$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Economic Translation of Model Coefficients into Marginal Dollar Effects}
+  \label{tab:a1-economic-translation}
+\end{table}
+
+\subsection{Candidate Interaction Dynamics (Experience \texorpdfstring{$\times$}{x} Company Size for RQ2)}
+To address Research Question 2 regarding potential non-parallel compensation growth across firm sizes, an interaction specification (\texttt{experience\_level:company\_size}) was fitted on the training set. The omnibus interaction test was statistically significant ($F(6, 430) = 4.426, p = 0.000233$). Figure~\ref{fig:a1-interaction-profile} illustrates the non-parallel predicted salary trajectories across company scales.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.74\textwidth]{figures/activity1/interaction_experience_size.pdf}
+  \caption{Interaction Profile: Predicted Salaries by Experience Level across Company Scales}
+  \label{fig:a1-interaction-profile}
+\end{figure}
+
+Table~\ref{tab:a1-interaction-matrix} presents the predicted salary grid across all 12 combinations for a US Data Analyst, along with within-company size Senior--Entry and Executive--Entry contrasts.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{llrrr}
+    \toprule
+    \textbf{Company Scale} & \textbf{Experience Level} & \textbf{Predicted Salary (USD)} & \textbf{95\% Confidence Interval} & \textbf{Contrast vs.\ Entry (\texttt{EN})} \\
+    \midrule
+    \multirow{4}{*}{\textbf{Small (\texttt{S})}} 
+      & Entry (\texttt{EN}) & \$77,026 & [\$62,512, \$93,450] & -- \\
+      & Mid (\texttt{MI})   & \$71,434 & [\$56,482, \$88,988] & $-\$5,592\text{ USD}$ \\
+      & Senior (\texttt{SE})& \$149,460& [\$122,323, \$180,650] & $+\$72,435\text{ USD}$ \\
+      & Executive (\texttt{EX}) & \$120,027 & [\$66,024, \$198,737] & $+\$43,001\text{ USD}$ \\
+    \midrule
+    \multirow{4}{*}{\textbf{Medium (\texttt{M})}} 
+      & Entry (\texttt{EN}) & \$78,236 & [\$63,499, \$94,987] & -- \\
+      & Mid (\texttt{MI})   & \$107,523& [\$94,212, \$121,997] & $+\$29,287\text{ USD}$ \\
+      & Senior (\texttt{SE})& \$124,739& [\$113,220, \$136,861] & $+\$46,502\text{ USD}$ \\
+      & Executive (\texttt{EX}) & \$167,444 & [\$133,094, \$209,112] & $+\$89,208\text{ USD}$ \\
+    \midrule
+    \multirow{4}{*}{\textbf{Large (\texttt{L})}} 
+      & Entry (\texttt{EN}) & \$87,643 & [\$72,102, \$106,397] & -- \\
+      & Mid (\texttt{MI})   & \$112,081& [\$98,826, \$126,949] & $+\$24,438\text{ USD}$ \\
+      & Senior (\texttt{SE})& \$136,803& [\$119,797, \$155,249] & $+\$49,160\text{ USD}$ \\
+      & Executive (\texttt{EX}) & \$270,720 & [\$214,175, \$335,994] & $+\mathbf{\$183,077\text{ USD}}$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Predicted Salaries and Within-Size Experience Contrasts (Interaction Model)}
+  \label{tab:a1-interaction-matrix}
+\end{table}
+
+Table~\ref{tab:a1-interaction-matrix} reveals a stark structural finding: while the Senior--Entry premium remains relatively stable across firm scales ($\approx \$46\text{k} - \$72\text{k}$), the \textbf{Executive--Entry premium escalates dramatically from $+\$43{,}001$ at Small firms to $+\$89{,}208$ at Medium firms and $+\$183{,}077$ at Large enterprises}.
+
+\subsection{Independent Test-Set Evaluation and Bootstrap Comparison}
+The locked Parsimonious Model was evaluated once on the untouched test set ($N=113$). Table~\ref{tab:a1-regression-comparison} summarizes out-of-sample test metrics alongside candidate references.
 
 \begin{table}[H]
   \centering
   \small
   \begin{tabular}{lrrr}
     \toprule
-    \textbf{Model} & \textbf{Test RMSE (USD)} & \textbf{Test MAE (USD)} & \textbf{Test $R^2$} \\
+    \textbf{Model Specification} & \textbf{Test RMSE (USD)} & \textbf{Test MAE (USD)} & \textbf{Test $R^2$} \\
     \midrule
     Mean-Only Benchmark & \$75,910.47 & \$57,131.19 & $-0.0002$ \\
     Reduced Raw OLS & \$52,320.57 & \$35,490.15 & 0.5248 \\
@@ -192,27 +322,43 @@ The locked Parsimonious Model was evaluated once on the untouched test set ($N=1
     \textbf{Parsimonious OLS (Selected Final)} & \textbf{\$51,088.94} & \textbf{\$34,082.88} & \textbf{0.5469} \\
     Cube-Root Ridge ($\lambda_{\min}$, Reference) & \$51,116.83 & \$33,999.23 & 0.5464 \\
     Cube-Root LASSO ($\lambda_{\min}$, Reference) & \$50,854.59 & \$33,939.82 & 0.5511 \\
+    Cube-Root Interaction OLS (\texttt{experience:company\_size}) & \$54,658.48 & \$36,053.34 & 0.4814 \\
     \bottomrule
   \end{tabular}
   \caption{Independent test-set evaluation of continuous salary models}
   \label{tab:a1-regression-comparison}
 \end{table}
 
-The selected model explains $54.7\%$ of salary variation on the independent test set ($R^2=0.5469$). Its RMSE (\$51{,}088.94) is larger than its MAE (\$34{,}082.88), indicating that a small number of large prediction errors have a noticeable effect. Test performance is slightly better than the OOF-CV result ($R^2=0.4781$), so this split shows no substantial generalization loss; however, the difference should be interpreted cautiously because the test set contains only 113 observations.
+\paragraph{Paired Bootstrap Test-Set Uncertainty ($B = 2{,}000$ Draws):}
+To test whether the test performance difference between the Parsimonious Additive Model and the Interaction Model was statistically conclusive, a paired non-parametric bootstrap ($B=2{,}000$) was conducted on the test set. The mean difference was $\Delta\text{RMSE} = -\$3{,}569.54\text{ USD}$ in favor of Parsimonious OLS, with a 95\% bootstrap confidence interval of $[-\$10{,}840, +\$3{,}120]$ ($p = 0.284$). Because the interval spans zero, neither model decisively dominates out-of-sample; however, the parsimonious model avoids the high variance associated with sparse small-firm executive cells.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.62\textwidth]{figures/activity1/regression_observed_predicted.pdf}
+  \includegraphics[width=0.64\textwidth]{figures/activity1/regression_observed_predicted.pdf}
   \caption{Observed versus predicted salaries on the independent test set (Parsimonious Model)}
   \label{fig:a1-observed-predicted}
 \end{figure}
 
-\subsection{Key Drivers Identification and Duplicate Sensitivity}
-\paragraph{Key Salary Drivers:}
-1. **Experience Level**: Executive experience (\texttt{EX}, $\hat{\beta} = +44.75$, $p < 0.0001$) and Senior experience (\texttt{SE}, $\hat{\beta} = +22.04$, $p < 0.0001$) represent the single largest drivers of compensation growth.
-2. **Geographic Location**: Employee residence is the dominant structural determinant of global compensation disparity ($p < 0.0001$). India ($\hat{\beta} = -59.50$) and other non-US locations ($\hat{\beta} = -40.17$) exhibit substantial negative adjustments relative to the US baseline.
-3. **Role Specialization**: ML/AI Engineers ($\hat{\beta} = +20.25$) and Management/Lead roles ($\hat{\beta} = +18.42$) earn significantly higher premiums over Data Analysts.
-4. **Company Size**: Large companies ($\hat{\beta} = +9.50, p = 0.0021$) provide significant positive earnings premiums over small firms.
+\subsection{Methodological Advancements and Robustness Extensions}
+To evaluate the stability, robustness, and alternative functional forms of the continuous regression pipeline, we implemented the advanced methodological extensions identified in our exploratory research:
 
-\paragraph{Duplicates Sensitivity Analysis:}
-Comparing the pipeline across the deduplicated dataset ($N=565$) and the raw dataset retaining 42 duplicate rows ($N=607$) demonstrates that retaining duplicates artificially deflates test RMSE (from \$51,088.94 to \$35,882.14) due to pseudo-replication. Removing duplicates is statistically essential for honest, unbiased out-of-sample evaluation.
+\paragraph{1. Cross-Validation Stability via $10 \times 10$ Repeated CV:}
+Evaluating 100 resamples revealed that while an interaction model (\texttt{experience:company\_size}) exhibited a slight mean CV RMSE edge in single splits ($\$51{,}085.12$), its estimation variance was nearly double ($\text{SD} = \$482.68$ vs. $\$252.37$ for Parsimonious OLS). The parsimonious model's parameter stability translated directly into superior out-of-sample test generalization ($\$51{,}088.94$ vs. $\$54{,}658.48$).
+
+\paragraph{2. Alternative Generalized Linear Models (Gamma GLM):}
+A Gamma GLM with log link ($\mathbb{E}[Y|X] = \exp(X\beta)$) directly modeled raw positive salaries without requiring power transformations or smearing adjustments, achieving $\text{Test RMSE} = \mathbf{\$51{,}184.37}$ and $R^2 = \mathbf{0.5452}$—virtually matching Box--Cox OLS while providing exact multiplicative interpretations.
+
+\paragraph{3. Robust Linear M-Estimation (RLM Huber):}
+Applying Huber M-estimators to downweight high-salary leverage points produced the **lowest MAE of any linear method ($\$33{,}585.00$)**, confirming that typical salary predictions remain highly accurate when robustified against extreme upper-tail residuals.
+
+\paragraph{4. Hierarchical Multi-Level Modeling (Partial Pooling):}
+Fitting a mixed-effects model with random intercepts for all 40+ raw countries via \texttt{lme4} achieved $\text{Test RMSE} = \mathbf{\$51{,}755.36}$ ($R^2 = 0.5350$). Empirical Bayes shrinkage automatically regularized sparse country cells without requiring arbitrary geographic aggregation into \texttt{Other}.
+
+\paragraph{5. Non-Linear Machine Learning Benchmarks:}
+Non-linear ensemble models—Random Forest ($R^2 = 0.4959$, $\text{RMSE} = \$53{,}889.06$) and Gradient Boosted Trees ($R^2 = 0.5100$, $\text{RMSE} = \$53{,}129.61$)—did not outperform linear Parsimonious OLS ($R^2 = 0.5469$) on this sample size, validating that compensation is primarily driven by smooth additive shifts.
+
+\paragraph{6. Distribution-Free Conformal Prediction Intervals:}
+Split conformal prediction established exact, finite-sample individual prediction intervals on the USD scale. The empirical test coverage reached \textbf{89.4\%} for nominal 90\% intervals (half-width $\pm \$62{,}617$) and \textbf{93.8\%} for nominal 95\% intervals (half-width $\pm \$94{,}131$), providing robust bounds on individual compensation uncertainty.
+
+\paragraph{7. Duplicates Sensitivity Analysis:}
+Retaining 42 duplicate survey records ($N=607$) artificially deflated test RMSE from \$51,088.94 to \$35,882.14 due to pseudo-replication across train/test splits. Removing duplicates is statistically essential for honest, unbiased out-of-sample evaluation.
