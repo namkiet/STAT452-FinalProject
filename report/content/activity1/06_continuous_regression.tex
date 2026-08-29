@@ -9,66 +9,94 @@ backward-BIC additive model provides the primary interpretable specification, wh
 the interaction model addresses RQ2. Their predictive performance is evaluated once
 on the independent test set.
 
-\subsection{Modeling Strategy}
+Unlike the ANOVA analyses, which use log salary for geometric-mean and ratio
+interpretation, the regression response transformation was selected independently from
+the training data. The Box--Cox profile estimated $\hat{\lambda}=0.32$, close to the
+interpretable cube-root value $1/3$; the cube-root scale improved residual behavior and
+was therefore retained for prediction. Results from the two sections should not be
+compared directly as if they were measured on the same response scale.
 
-Multiple linear regression estimates the mean response from several predictors at
-once. Here the response is salary, so a coefficient describes an adjusted association
-with salary while the other included predictors are held fixed.
+\subsection{Modeling and Validation Strategy}
 
 After exact duplicates were removed, the analytical sample contained 565
-observations. A fixed random split assigned 452 observations (80\%) to training and
-113 (20\%) to an independent test set. Country pooling, factor levels, the Box--Cox
-choice, VIF decisions, BIC selection, and interaction estimation used training data
-only. We chose this split to separate model development from final evaluation and
-opened the test set once after both specifications had been fixed, so the reported
-prediction errors are not used to choose the model.
+observations. Model development followed a fixed validation protocol:
 
-The full candidate model included work year, experience level, employment type, job
-category, remote-work ratio, company size, employee residence, company location, and
-whether employee and company were in the same country. Countries represented by
-fewer than 15 training observations were pooled as \texttt{Other}; the United States
-was the residence reference group.
+\begin{itemize}[leftmargin=1.5em,itemsep=3pt,topsep=3pt]
+  \item \textbf{Train--test split:} 452 observations (80\%) were assigned to
+  training and 113 (20\%) to an independent test set.
+  \item \textbf{Training-only development:} country pooling, factor levels,
+  Box--Cox transformation, VIF decisions, BIC selection, and interaction estimation
+  used training data only.
+  \item \textbf{Final evaluation:} the test set was opened once after both model
+  specifications had been fixed; test errors were therefore not used for model
+  selection.
+\end{itemize}
+
+The full candidate model included:
+\[
+\boxed{\begin{aligned}
+\mathrm{Salary} \sim{}& \mathrm{WorkYear} + \mathrm{ExperienceLevel}
+  + \mathrm{EmploymentType} + \mathrm{JobCategory} + \mathrm{RemoteRatio}\\
+ &+ \mathrm{CompanySize} + \mathrm{EmployeeResidence}
+  + \mathrm{CompanyLocation} + \texttt{same\_country}.
+\end{aligned}}
+\]
+The derived binary variable \texttt{same\_country} indicates whether employee
+residence and company location are in the same country (1 = same; 0 = different),
+providing a compact measure of cross-border employment.
+Countries represented by fewer than 15 training observations were pooled as
+\texttt{Other}; the United States was used as the residence reference group.
 
 \subsection{Multicollinearity Diagnostics}
 
-Employee residence and company location encoded nearly the same geography and
-produced severe multicollinearity. Company location was removed because residence
-more directly represents the worker's labor market. The derived indicator
-\texttt{same\_country} was retained as a compact measure of cross-border employment;
-it does not recreate the removed location dummy set (Appendix~\ref{tab:a1-app-vif-comparison}).
-Multicollinearity means that predictors contain overlapping information, making
-individual coefficients unstable. The variance inflation factor (VIF) measures how
-much a coefficient's variance is inflated by this overlap; it is a diagnostic for
-interpretation, not a test of causality. We removed company location rather than
-residence because residence more directly represents the employee's labor market,
-while keeping both would duplicate geographic information.
+Employee residence and company location encoded highly overlapping geographic
+information, resulting in substantial multicollinearity in the full candidate model.
+Company location was removed because employee residence more directly represents the
+worker's labor market. The derived indicator \texttt{same\_country} was retained
+because it captures cross-border employment without recreating the removed
+company-location dummy structure.
 
-\subsection{Assumption Checks and Transformation}
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|>{\raggedright\arraybackslash}p{0.23\textwidth}|c|c|>{\raggedright\arraybackslash}p{0.32\textwidth}|}
+    \hline
+    \textbf{Model stage} & \textbf{Maximum VIF} &
+    \textbf{Predictors with VIF $>5$} & \textbf{Decision} \\
+    \hline
+    Full candidate model & 13.79 & 10 & Remove \texttt{company\_location} \\
+    \hline
+    Reduced model & 3.43 & 0 & Retain remaining predictors \\
+    \hline
+  \end{tabular}
+  }
+  \caption{Multicollinearity diagnostics before and after geographic reduction}
+  \label{tab:a1-vif-reduction}
+\end{table}
 
-The Box--Cox transformation is a data-driven family of power transformations used
-to make the response distribution and residual behavior more suitable for regression.
-The Box--Cox profile estimated $\hat{\lambda}=0.32$ with a 95\% profile interval
-$[0.26,0.38]$, which contains the interpretable cube-root value $1/3$. Salaries were
-therefore modeled as
+After removing company location, the maximum training-set VIF decreased from 13.79
+to 3.43, with no remaining VIF above 5. The reduction was therefore retained for
+subsequent modeling. Full VIF results are provided in Appendix~\ref{tab:a1-app-full-vif}.
+
+\subsection{Response Transformation and Diagnostics}
+
+Residual diagnostics of the reduced training model motivated examination of a
+response transformation. The Box--Cox profile estimated $\hat{\lambda}=0.32$, with
+a 95\% profile interval $[0.26,0.38]$, which contains the interpretable cube-root
+value $1/3$. Salaries were therefore modeled as
 \[
-  z_i=3\left(y_i^{1/3}-1\right).
+  \boxed{z_i=3\left(\mathrm{Salary}_i^{1/3}-1\right)}.
 \]
-This choice was supported by the likelihood profile and improved residual shape; it
-was not needed to rescue a failed constant-variance assumption. The
-Breusch--Pagan test checks whether residual variance changes with the predictors:
-\begin{equation}
-  H_0: \text{residual variance is constant (homoscedasticity)},
-  \qquad
-  H_1: \text{residual variance is non-constant}.
-\end{equation}
-It did not reject homoscedasticity on either the raw scale
-($\mathrm{BP}=26.76$, $p=0.2204$) or cube-root scale
-($\mathrm{BP}=22.10$, $p=0.4540$). Predictions were returned to dollars with
-Duan's smearing correction, which adjusts retransformed predictions for the
-nonlinearity of the transformation. We used the cube-root form because it was
-supported by the likelihood profile and improved residual shape, not merely because
-it changed a significance test. The supporting profile and Q--Q comparison are provided
-in Appendix~\ref{fig:a1-app-transformation}.
+The cube-root transformation improved the residual shape and central Q--Q alignment.
+It was not required to correct heteroskedasticity: the Breusch--Pagan test did not
+reject constant variance on either the raw scale ($\mathrm{BP}=26.76$, $p=0.2204$)
+or cube-root scale ($\mathrm{BP}=22.10$, $p=0.4540$). The transformation was
+therefore retained based on the Box--Cox likelihood profile and improved residual
+behavior rather than a change in significance. Predictions were retransformed to US
+dollars using Duan's smearing correction to account for retransformation bias. The
+Box--Cox profile and Q--Q comparison are provided in
+Appendix~\ref{fig:a1-app-transformation}.
 
 \subsection{Variable Selection and Final Model}
 
@@ -76,10 +104,12 @@ The Bayesian information criterion (BIC) is a model-selection score that balance
 fit against the number of estimated parameters, penalizing unnecessary complexity.
 Backward elimination minimized
 $\mathrm{BIC}=-2\log L+k\log(452)$ from the reduced cube-root model. It removed work
-year, employment type, and remote-work ratio, leaving five factors:
+ year, employment type, and remote-work ratio, leaving five factors. Here, $z$
+denotes the transformed response defined above, not the logarithm of salary.
 \[
- z \sim \text{experience level}+\text{job category}+\text{company size}
- +\text{employee residence}+\texttt{same\_country}.
+ \boxed{z \sim \mathrm{ExperienceLevel}+\mathrm{JobCategory}+\mathrm{CompanySize}
+ +\mathrm{EmployeeResidence}+\texttt{same\_country}.
+ }
 \]
 Thus \texttt{same\_country} is used in the final additive model. Its conditional
 coefficient for working in a different country was $8.902$ on the transformed scale
@@ -112,7 +142,7 @@ Diagnostics were repeated for the selected BIC model. Residuals remained centere
 without a pronounced variance pattern; central Q--Q alignment improved, with some
 tail departures. Prespecified Cook's-distance and leverage thresholds flagged some
 observations, but none was removed from the primary analysis
-(Appendix~\ref{sec:a1-app-regression}).
+(Figure~\ref{fig:a1-app-regression-diagnostics}).
 
 \subsection{Key Salary Drivers}
 
@@ -236,7 +266,8 @@ The interaction model had higher point errors.
 
 \begin{table}[H]
   \centering
-  \footnotesize
+  \small
+  \renewcommand{\arraystretch}{1.08}
   \begin{tabular}{lrrr}
     \toprule
     \textbf{Specification} & \textbf{RMSE} & \textbf{MAE} & \textbf{$R^2$} \\
@@ -264,31 +295,33 @@ The interaction model had higher point errors.
 Two sensitivity analyses were conducted to assess the robustness of the primary
 regression results.
 
-\textbf{Duplicate sensitivity:}
-Retaining the 42 exact duplicates ($N=607$) caused backward BIC to drop
-\texttt{same\_country} and yielded apparently better predictive performance
-(RMSE \$35.3k; MAE \$27.0k; $R^2=0.572$). However, duplicate profiles can cross
-the random train--test split and produce overly optimistic test performance.
-The deduplicated analysis therefore remains primary.
+\begin{itemize}[leftmargin=1.5em,itemsep=4pt,topsep=3pt]
+  \item \textbf{Duplicate sensitivity.} Retaining the 42 exact duplicates
+  ($N=607$) caused backward BIC to drop \texttt{same\_country} and yielded
+  apparently better predictive performance (RMSE \$35.3k; MAE \$27.0k;
+  $R^2=0.572$). However, duplicate profiles can cross the random train--test split
+  and produce overly optimistic test performance. The deduplicated analysis
+  therefore remains primary (Table~\ref{tab:a1-app-duplicate-sensitivity}).
 
-\textbf{Influence sensitivity:}
-Regression influence diagnostics flagged 65 of the 452 training observations.
-Refitting the analysis after excluding these observations produced only a modest
-change in out-of-sample performance: RMSE increased from \$51.3k to \$52.8k,
-$R^2$ decreased from 0.544 to 0.516, and MAE was nearly unchanged
-(Appendix~\ref{sec:a1-app-regression}). The substantive conclusions were
-therefore not driven solely by influential observations, supporting retention
-of the full deduplicated training sample in the primary analysis.
+  \item \textbf{Influence sensitivity.} Diagnostics flagged 65 of 452 training
+  observations. Excluding them changed test RMSE from \$51.3k to \$52.8k and
+  $R^2$ from 0.544 to 0.516, while MAE was nearly unchanged; substantive
+  conclusions were stable, supporting retention of the full sample
+  (Table~\ref{tab:a1-app-influence-sensitivity}).
+\end{itemize}
 
 
 \subsection{Conclusions}
 
 \subsubsection{Research questions.}
-For RQ1, the five-factor additive model provides the primary salary prediction,
-with employee residence and experience showing the strongest adjusted statistical
-signals. For RQ2, experience and company size exhibit a statistically significant
-interaction, although the interaction model does not improve predictive accuracy
-over the additive specification.
+\begin{itemize}[leftmargin=1.5em,itemsep=3pt,topsep=3pt]
+  \item \textbf{RQ1:} The five-factor additive model provides the primary salary
+  prediction, with employee residence and experience showing the strongest adjusted
+  statistical signals.
+  \item \textbf{RQ2:} Experience and company size exhibit a statistically significant
+  interaction, although the interaction model does not improve predictive accuracy
+  over the additive specification.
+\end{itemize}
 
 \subsubsection{Limitations and potential improvements.}
 The analysis remains subject to several limitations:

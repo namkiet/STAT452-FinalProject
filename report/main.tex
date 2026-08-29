@@ -9,6 +9,7 @@
 \usepackage{microtype}
 \usepackage{setspace}
 \onehalfspacing
+\setlength{\parindent}{0pt}
 \usepackage{titlesec}
 \usepackage{tikz}
 \usetikzlibrary{positioning,arrows.meta}
@@ -38,13 +39,14 @@
   {\thesection.}
   {0.75em}
   {}
-\titlespacing*{\section}{0pt}{12pt}{16pt}
+\titlespacing*{\section}{0pt}{12pt}{8pt}
 \titleformat{name=\section,numberless}[block]
   {\normalfont\LARGE\bfseries}
   {}
   {0pt}
   {}
-\titlespacing*{name=\section,numberless}{0pt}{12pt}{16pt}
+\titlespacing*{name=\section,numberless}{0pt}{12pt}{8pt}
+\titlespacing*{\subsection}{0pt}{8pt}{4pt}
 
 % Start an activity without a standalone book-style part page.
 \newcommand{\activity}[1]{%
@@ -54,6 +56,9 @@
   \renewcommand{\activityname}{#1}%
   \phantomsection%
   \addcontentsline{toc}{part}{#1}%
+  {\Large\bfseries #1\par}
+  \vspace{0pt}
+  \nopagebreak[4]%
 }
 \renewcommand{\theHsection}{\arabic{part}.\arabic{section}}
 

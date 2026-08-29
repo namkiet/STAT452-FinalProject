@@ -1,32 +1,52 @@
 \section{Data Preprocessing}
 
+Key data-preparation decisions are summarized in Table~\ref{tab:a1-preparation-summary}.
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{|p{0.20\textwidth}|p{0.34\textwidth}|p{0.36\textwidth}|}
+    \hline
+    \textbf{Step} & \textbf{Action} & \textbf{Result / rationale} \\
+    \hline
+    Data quality & Checked missing and invalid values & No missing or invalid records \\
+    \hline
+    Index removal & Removed exported row index & Non-informative field removed \\
+    \hline
+    Duplicates & Removed 42 exact duplicates & 607 $\rightarrow$ 565 observations \\
+    \hline
+    Salary variables & Retained \texttt{salary\_in\_usd} & Common comparable response \\
+    \hline
+    Outliers & Flagged using the 1.5-IQR rule & 10 flagged; retained for primary analysis \\
+    \hline
+    Job titles & Grouped into five categories & Reduced sparse factor levels \\
+    \hline
+  \end{tabular}
+  \caption{Summary of data-preparation decisions for Activity 1}
+  \label{tab:a1-preparation-summary}
+\end{table}
+
 \subsection{Data Cleaning}
 
-The raw dataset contains 607 observations and 12 variables. Checks of missing values,
-categorical codes, remote-work ratios, and salary values found no missing or invalid records.
-The exported row-index variable was removed, followed by the identification of 42 exact
-duplicate profiles across the remaining fields. After removing one copy of each exact duplicate
-profile, 565 records remained for analysis. We decided to remove these duplicates
-because retaining identical profiles would give repeated records disproportionate
-influence in group comparisons and could make predictive performance look better than
-it is.
+The raw dataset contained 607 observations and 12 variables. After validity checks and
+removal of the exported row index, 42 exact duplicate profiles were identified and one
+copy of each was removed, leaving 565 records. This prevents duplicated profiles from
+receiving disproportionate influence in comparisons or prediction. Detailed checks are
+provided in Appendix~\ref{sec:a1-app-preprocessing}.
 
 \subsection{Variable Preparation and Outlier Screening}
 
-Salary is analyzed using \texttt{salary\_in\_usd}, which provides a common currency across
-observations. The original \texttt{salary} and \texttt{salary\_currency} variables were
-removed because salaries in different currencies are not directly comparable and the information
-is already represented by the standardized response. The 1.5-IQR rule flags 10 unusually high salaries above the upper
-fence of \$283,864.50. These observations are positive and are not confirmed data errors, so
-they are retained for the primary analysis and examined further through model diagnostics and
-sensitivity checks.
+The standardized response \texttt{salary\_in\_usd} was retained, while the original currency
+fields were removed. The 1.5-IQR rule flagged 10 salaries above the upper fence of
+\$283,864.50; because they were plausible values rather than confirmed errors, they were
+retained and assessed through diagnostics and sensitivity checks. The complete review is
+documented in Appendix~\ref{sec:a1-app-preprocessing}.
 
 \subsection{Feature Construction}
 
-The original job titles were grouped into five broader categories: Data Analyst, Data Engineer,
-Data Scientist, Management/Lead, and ML/AI Engineer. This grouping reduces sparse title levels
-and supports more stable, interpretable comparisons. The complete title-to-category mapping is
-provided in Appendix~\ref{sec:a1-app-preprocessing}, Table~\ref{tab:a1-job-title-mapping}.
+The original job titles were grouped into five broader categories—Data Analyst, Data Engineer,
+Data Scientist, Management/Lead, and ML/AI Engineer—to reduce sparse levels and support
+stable comparisons. The complete mapping is in Table~\ref{tab:a1-job-title-mapping}.
 
 \subsection{Modeling Preparation}
 

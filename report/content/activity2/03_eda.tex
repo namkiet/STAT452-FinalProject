@@ -20,15 +20,16 @@ statistics.
 
 \begin{table}[H]
   \centering
-  \small
-  \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{@{}cccccccc@{}}
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}cccccccccc@{}}
     \toprule
     \textbf{Mean} & \textbf{Std. Dev.} & \textbf{Median} & \textbf{Min} &
-    \textbf{Q1} & \textbf{Q3} & \textbf{Max} & \textbf{IQR} \\
+    \textbf{Q1} & \textbf{Q3} & \textbf{Max} & \textbf{IQR} &
+    \textbf{Skewness} & \textbf{Log-skew} \\
     \midrule
     \texteuro 1,135 & \texteuro 701 & \texteuro 989 & \texteuro 174 & \texteuro 609 & \texteuro 1,496 &
-    \texteuro 6,099 & \texteuro 888 \\
+    \texteuro 6,099 & \texteuro 888 & 1.51 & $-0.18$ \\
     \bottomrule
   \end{tabular}
   \caption{Descriptive statistics for laptop price in euros}
@@ -39,6 +40,7 @@ Price shows a clear right-skew with a long upper tail, reflecting a small number
 laptops that sit far above the typical market value. The log transformation reduces the skewness,
 which is useful for later regression diagnostics and coefficient interpretation.
 
+\clearpage
 \subsection{Price across Individual Factors}
 
 Figure~\ref{fig:a2-price-key-factors} compares price distributions across the key categorical
@@ -64,8 +66,10 @@ features: laptop type, touchscreen, and IPS display status.
 
 Laptop type shows the clearest price separation, with Gaming and Workstation models occupying the
 highest price range. Touchscreen and IPS configurations also tend to be more expensive. The sample
-composition is dominated by Windows-based laptops and brands such as Dell, Lenovo, and HP, with
-full detail provided in Appendix~\ref{sec:a2-app-composition}.
+composition is dominated by Windows-based laptops and brands such as Dell, Lenovo, and HP
+(Figure~\ref{fig:a2-app-sample-composition}). This concentration, together with
+smaller TypeName, manufacturer, operating-system, and touchscreen--IPS groups, affects the
+precision of later group comparisons and interaction estimates.
 
 \subsection{Numerical Relationships}
 
@@ -88,10 +92,13 @@ which has a much weaker association in the raw correlation matrix.
 \end{figure}
 
 The positive price trend is strongest for RAM and CPU performance, while the raw display-size variable
-is comparatively weak as a standalone predictor. This supports a modeling strategy that prioritizes
-specification variables with clearer price signals and checks interaction or multicollinearity effects
-among predictors.
+is comparatively weak as a standalone predictor. The correlation heatmap
+(Figure~\ref{fig:a2-app-correlation-heatmap}) also shows substantial
+dependence among hardware variables, including an approximately $r=0.83$ association between screen
+size and weight. This supports prioritizing interpretable specification variables and checking
+multicollinearity before regression inference.
 
+\clearpage
 \subsection{Categorical Associations and Joint Patterns}
 
 Figure~\ref{fig:a2-interaction} evaluates whether the price premium for touchscreen devices depends
@@ -106,15 +113,15 @@ for motivating the model-building step.
 \end{figure}
 
 The comparison suggests that the premium associated with touchscreen features may differ depending on
-whether the laptop also uses an IPS display. The full correlation heatmap and additional pairwise
-relationships are moved to Appendix~\ref{sec:a2-app-correlation} and
-Appendix~\ref{sec:a2-app-scatterplots} for detail, while the main report keeps the most actionable
-patterns only.
+whether the laptop also uses an IPS display. The visible pattern is descriptive and requires formal
+interaction testing. The
+Additional pairwise relationships are provided in Figure~\ref{fig:a2-app-extra-scatterplots};
+the main report keeps the most actionable patterns only.
 
 \subsection{EDA Summary}
 
-The price distribution is right-skewed and contains a long upper tail of premium devices, which makes
-log transformation a sensible preprocessing step. The clearest price differences appear across laptop
-TypeName, while hardware specifications such as RAM and CPU speed show the strongest numerical price
-associations. The interaction between touchscreen and IPS features is also relevant for later modeling.
-These descriptive findings motivate the formal ANOVA and regression analyses in the next sections.
+The price distribution is right-skewed, motivating a log-price transformation. TypeName provides the
+main one-way ANOVA grouping, while the touchscreen $\times$ IPS pattern motivates the two-way ANOVA
+interaction. RAM, CPU speed, storage, and display-density variables provide candidates for regression;
+their correlations and sparse categorical levels require multicollinearity checks, pooling, and
+cautious interpretation in the formal analyses that follow.

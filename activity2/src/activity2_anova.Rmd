@@ -1,0 +1,176 @@
+---
+title: "Activity 2: ANOVA for RQ1"
+author: "Applied Statistics Team"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+geometry: margin=1in
+header-includes:
+  - \usepackage{float}
+  - \usepackage{array}
+  - \usepackage{caption}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = normalizePath(".."))
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.pos = "H", fig.align = "center")
+library(ggplot2)
+library(car)
+library(xtable)
+print_table <- function(x, caption, digits = NULL) {
+  align <- c("l", rep("|l", ncol(x))); align[length(align)] <- paste0(align[length(align)], "|")
+  tab <- xtable::xtable(x, caption = caption, align = align, digits = digits)
+  latex <- print(tab, include.rownames = FALSE, table.placement = "H",
+                 caption.placement = "bottom", hline.after = c(-1, 0, nrow(x)),
+                 comment = FALSE, print.results = FALSE)
+  knitr::asis_output(latex)
+}
+format_p <- function(p) ifelse(p < .001, "<.001", sprintf("%.3f", p))
+```
+
+# Research Question and Data
+
+RQ1 asks whether listed laptop prices differ across laptop types (`TypeName`).
+The cleaned dataset is used after duplicate configuration removal and feature parsing.
+
+```{r load-data}
+df <- read.csv("dataset/laptop_price_clean.csv", stringsAsFactors = FALSE)
+df$TypeName <- factor(df$TypeName)
+df$log_price <- log(df$Price_euros)
+stopifnot(nrow(df) == 1275, all(is.finite(df$log_price)))
+dim(df)
+table(df$TypeName)
+```
+
+The response is analyzed on the log scale because raw prices are right-skewed.
+Effects on this scale are interpreted as ratios of geometric mean prices.
+
+# Descriptive Comparison
+
+```{r descriptive-table}
+descriptive <- aggregate(Price_euros ~ TypeName, df,
+                         function(x) c(n = length(x), mean = mean(x),
+                                        median = median(x),
+                                        geometric_mean = exp(mean(log(x))),
+                                        sd = sd(x)))
+descriptive <- do.call(data.frame, descriptive)
+names(descriptive) <- c("TypeName", "n", "mean", "median", "geometric_mean", "sd")
+descriptive[, -1] <- round(descriptive[, -1], 2)
+print_table(descriptive, "Price summaries by laptop type")
+```
+
+```{r type-plot, echo=FALSE, fig.width=8, fig.height=5, fig.cap="Log-price distributions by laptop type"}
+ggplot(df, aes(TypeName, log_price, fill = TypeName)) +
+  geom_boxplot(outlier.alpha = 0.35) + coord_flip() +
+  labs(x = "Laptop type", y = "Log price (euros)") +
+  theme_minimal(base_size = 10) + theme(legend.position = "none")
+```
+
+# One-Way ANOVA
+
+The model is
+
+\[
+\log(\mathrm{Price}) = \mu + \alpha_{\mathrm{TypeName}} + \varepsilon.
+\]
+
+\[
+H_0: \text{all mean log prices are equal},\qquad
+H_1: \text{at least one laptop-type mean differs}.
+\]
+
+```{r ordinary-anova}
+fit <- lm(log_price ~ TypeName, data = df)
+a <- anova(fit)
+ss_type <- a["TypeName", "Sum Sq"]
+eta2 <- ss_type / sum(a[, "Sum Sq"])
+ordinary <- data.frame(Effect = "TypeName",
+                       F_statistic = unname(a["TypeName", "F value"]),
+                       p_value = unname(a["TypeName", "Pr(>F)"]),
+                       eta_squared = eta2)
+ordinary[, -1] <- round(ordinary[, -1], 4)
+ordinary$p_display <- format_p(ordinary$p_value)
+ordinary_display <- ordinary[, c("Effect", "F_statistic", "p_display", "eta_squared")]
+names(ordinary_display)[3] <- "p_value"
+print_table(ordinary_display, "Conventional one-way ANOVA for laptop type")
+```
+
+# Assumptions and Welch Robustness
+
+```{r diagnostics}
+sw <- shapiro.test(residuals(fit))
+lev <- car::leveneTest(log_price ~ TypeName, data = df)
+diagnostics <- data.frame(
+  Test = c("Shapiro--Wilk", "Levene"),
+  Statistic = c(unname(sw$statistic), unname(lev[1, "F value"])),
+  p_value = c(sw$p.value, lev[1, "Pr(>F)"]))
+diagnostics[, -1] <- round(diagnostics[, -1], 4)
+print_table(diagnostics, "ANOVA assumption diagnostics")
+```
+
+```{r residual-plot, echo=FALSE, fig.width=7, fig.height=4.5, fig.cap="Residual diagnostics for the log-price ANOVA"}
+par(mfrow = c(1, 2)); plot(fit, which = 1); plot(fit, which = 2); par(mfrow = c(1, 1))
+```
+
+When equal variances are not supported, Welch's ANOVA is used as the primary
+omnibus inference.
+
+```{r welch-anova}
+welch <- oneway.test(log_price ~ TypeName, data = df, var.equal = FALSE)
+welch_result <- data.frame(Test = "Welch one-way ANOVA",
+                           F_statistic = unname(welch$statistic),
+                           df1 = unname(welch$parameter[1]),
+                           df2 = unname(welch$parameter[2]),
+                           p_value = welch$p.value)
+welch_result[, -1] <- round(welch_result[, -1], 4)
+welch_result$p_display <- format_p(welch_result$p_value)
+welch_display <- welch_result[, c("Test", "F_statistic", "df1", "df2", "p_display")]
+names(welch_display)[5] <- "p_value"
+print_table(welch_display, "Welch unequal-variance ANOVA")
+```
+
+# Games--Howell Pairwise Comparisons
+
+Because equal variance may be violated, Games--Howell comparisons are used instead
+of Tukey HSD. The function below uses Welch standard errors and the studentized-range
+distribution; its studentized-range p-values are reported without a second Holm adjustment.
+
+```{r games-howell}
+games_howell <- function(y, g) {
+  z <- split(y, droplevels(factor(g))); m <- vapply(z, mean, numeric(1))
+  v <- vapply(z, var, numeric(1)); n <- vapply(z, length, integer(1))
+  pairs <- combn(names(z), 2, simplify = FALSE)
+  out <- lapply(pairs, function(pair) {
+    i <- match(pair[1], names(z)); j <- match(pair[2], names(z))
+    se2 <- v[i]/n[i] + v[j]/n[j]
+    df_ij <- se2^2 / ((v[i]/n[i])^2/(n[i]-1) + (v[j]/n[j])^2/(n[j]-1))
+    q <- abs(m[i]-m[j]) / sqrt(se2)
+    p <- 1 - ptukey(q * sqrt(2), nmeans = length(z), df = df_ij)
+    data.frame(Comparison = paste(names(z)[i], "vs", names(z)[j]),
+               Price_ratio = exp(m[i]-m[j]), df = df_ij, p_value = p)
+  })
+  out <- do.call(rbind, out)
+  out$p_display <- format_p(out$p_value)
+  out$Interpretation <- ifelse(out$p_value < .05, "Evidence of a difference", "No clear difference")
+  out
+}
+gh <- games_howell(df$log_price, df$TypeName)
+gh_display <- gh[, c("Comparison", "Price_ratio", "p_display", "Interpretation")]
+gh_display$Price_ratio <- round(gh_display$Price_ratio, 3)
+names(gh_display)[3] <- "p_value"
+print_table(gh_display, "Games--Howell pairwise comparisons by laptop type")
+```
+
+# Conclusion for RQ1
+
+The conventional ANOVA provides the initial omnibus comparison. Welch's test is
+the primary inference when equal variances are not supported, and Games--Howell
+comparisons identify which laptop types differ. These are associations among the
+sampled listings and should not be interpreted as causal effects of laptop type.
+
+```{r session-info}
+sessionInfo()
+```

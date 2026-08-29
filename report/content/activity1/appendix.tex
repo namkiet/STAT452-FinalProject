@@ -1,173 +1,5 @@
-\section{Factorial ANOVA Supporting Analysis}
-\label{sec:a1-app-anova}
-
-\subsection{Country-to-Region Mapping}
-\label{sec:a1-app-anova-mapping}
-
-\begin{table}[H]
-  \centering
-  \small
-  \begin{tabular}{|l|p{0.62\textwidth}|r|}
-    \hline
-    \textbf{Region} & \textbf{Country codes} & \textbf{Count} \\
-    \hline
-    North America & US, CA, MX, PR & 349 \\
-    \hline
-    Europe & GB, FR, DE, ES, IT, NL, BE, CH, AT, DK, IE, PT, GR, PL, CZ, RO, BG, EE, HR, SI, LU, MT, MD, RS, UA, TR, RU & 156 \\
-    \hline
-    Asia & IN, CN, JP, HK, SG, MY, PH, VN, PK, KR & 38 \\
-    \hline
-    Other & All remaining company-location codes & 22 \\
-    \hline
-  \end{tabular}
-  \caption{Mapping of company locations to analysis regions}
-  \label{tab:a1-app-anova-region-mapping}
-\end{table}
-
-\subsection{Experience by Company-Size Cell Counts}
-\label{sec:a1-app-anova-cells}
-
-\begin{table}[H]
-  \centering
-  \begin{tabular}{|l|r|r|r|r|}
-    \hline
-    \textbf{Company size} & \textbf{Entry} & \textbf{Mid} & \textbf{Senior} & \textbf{Executive} \\
-    \hline
-    Small & 29 & 28 & 22 & 3 \\
-    \hline
-    Medium & 30 & 96 & 152 & 12 \\
-    \hline
-    Large & 29 & 84 & 69 & 11 \\
-    \hline
-  \end{tabular}
-  \caption{Cell frequencies for Experience Level $\times$ Company Size}
-  \label{tab:a1-app-anova-cell-counts}
-\end{table}
-
-\subsection{Factorial-Model Diagnostics}
-\label{sec:a1-app-anova-diagnostics}
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.90\textwidth]{anova_factorial_diagnostics.pdf}
-  \caption{Residual diagnostics for the factorial log-salary model}
-  \label{fig:a1-app-anova-factorial-diagnostics}
-\end{figure}
-
-The Shapiro--Wilk statistic was $W=0.940$ ($p<0.001$), and Levene's test returned
-$F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
-
-\subsection{Full HC3 Results}
-\label{sec:a1-app-anova-hc3}
-
-\begin{table}[H]
-  \centering
-  \begin{tabular}{|l|r|r|c|}
-    \hline
-    \textbf{Effect} & \textbf{df} & \textbf{HC3 $F$} & \textbf{$p$-value} \\
-    \hline
-    Experience level & 3 & 22.11 & $<0.001$ \\
-    \hline
-    Company size & 2 & 4.76 & 0.009 \\
-    \hline
-    Company region & 3 & 44.78 & $<0.001$ \\
-    \hline
-    Experience $\times$ company size & 6 & 1.71 & 0.115 \\
-    \hline
-  \end{tabular}
-  \caption{HC3 heteroskedasticity-robust Type~III tests}
-  \label{tab:a1-app-anova-hc3}
-\end{table}
-
-\subsection{Experience-Level Marginal Contrasts}
-\label{sec:a1-app-anova-exp-contrasts}
-
-\begin{table}[H]
-  \centering
-  \small
-  \begin{tabular}{|l|c|c|c|}
-    \hline
-    \textbf{Comparison} & \textbf{Salary ratio} & \textbf{Difference} & \textbf{Holm $p$} \\
-    \hline
-    Mid vs Entry & 1.205 & 20.5\% higher & 0.130 \\
-    \hline
-    Senior vs Entry & 1.983 & 98.3\% higher & $<0.001$ \\
-    \hline
-    Executive vs Entry & 2.801 & 180.1\% higher & $<0.001$ \\
-    \hline
-    Senior vs Mid & 1.645 & 64.5\% higher & $<0.001$ \\
-    \hline
-    Executive vs Mid & 2.325 & 132.5\% higher & $<0.001$ \\
-    \hline
-    Executive vs Senior & 1.413 & 41.3\% higher & 0.130 \\
-    \hline
-  \end{tabular}
-  \caption{HC3-adjusted marginal contrasts for experience level}
-  \label{tab:a1-app-anova-exp-contrasts}
-\end{table}
-
-\subsection{Company-Size Marginal Contrasts}
-\label{sec:a1-app-anova-size-contrasts}
-
-\begin{table}[H]
-  \centering
-  \begin{tabular}{|l|c|c|c|}
-    \hline
-    \textbf{Comparison} & \textbf{Salary ratio} & \textbf{Difference} & \textbf{Holm $p$} \\
-    \hline
-    Medium vs Small & 1.083 & 8.3\% higher & 0.607 \\
-    \hline
-    Large vs Small & 1.316 & 31.6\% higher & 0.157 \\
-    \hline
-    Large vs Medium & 1.215 & 21.5\% higher & 0.013 \\
-    \hline
-  \end{tabular}
-  \caption{HC3-adjusted marginal contrasts for company size}
-  \label{tab:a1-app-anova-size-contrasts}
-\end{table}
-
-\subsection{Company-Region Marginal Contrasts}
-\label{sec:a1-app-anova-region-contrasts}
-
-\begin{table}[H]
-  \centering
-  \small
-  \begin{tabular}{|l|c|c|}
-    \hline
-    \textbf{Comparison} & \textbf{Salary ratio} & \textbf{Holm $p$} \\
-    \hline
-    Europe vs North America & 0.566 & $<0.001$ \\
-    \hline
-    Asia vs North America & 0.300 & $<0.001$ \\
-    \hline
-    Other vs North America & 0.436 & 0.001 \\
-    \hline
-    Asia vs Europe & 0.530 & $<0.001$ \\
-    \hline
-    Other vs Europe & 0.770 & 0.359 \\
-    \hline
-    Other vs Asia & 1.453 & 0.359 \\
-    \hline
-  \end{tabular}
-  \caption{HC3-adjusted marginal contrasts for company region}
-  \label{tab:a1-app-anova-region-contrasts}
-\end{table}
-
-\subsection{Work-Year Supporting Analysis}
-\label{sec:a1-app-anova-year-support}
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.90\textwidth]{anova_year_diagnostics.pdf}
-  \caption{Residual diagnostics for the work-year model}
-  \label{fig:a1-app-anova-year-diagnostics}
-\end{figure}
-
-The work-year model returned Shapiro--Wilk $W=0.945$ ($p<0.001$) and Levene
-$F=15.66$ ($p<0.001$). Welch's unequal-variance test confirmed the overall
-year-group difference, $F(2,173.99)=21.92$, $p<0.001$.
-
-\section{Activity 1 Supplementary Material}
+\section{Activity 1: Data Science Job Salaries}
+\label{sec:a1-app-activity}
 
 \subsection{Preprocessing and Mappings}
 \label{sec:a1-app-preprocessing}
@@ -178,32 +10,6 @@ The raw data contain 607 observations and 12 variables. No missing values were f
 all categorical codes, remote-work ratios, and salary values passed the validity checks.
 After removing the exported row index, 42 exact duplicate records were identified and removed,
 leaving 565 distinct observations.
-
-\begin{table}[H]
-  \centering
-  \small
-  \begin{tabular}{|l|r|}
-    \hline
-    \textbf{Check} & \textbf{Result} \\
-    \hline
-    Missing cells & 0 \\
-    \hline
-    Invalid experience-level codes & 0 \\
-    \hline
-    Invalid employment-type codes & 0 \\
-    \hline
-    Invalid company-size codes & 0 \\
-    \hline
-    Invalid remote-ratio values & 0 \\
-    \hline
-    Non-positive salary values & 0 \\
-    \hline
-    Exact duplicate records & 42 \\
-    \hline
-  \end{tabular}
-  \caption{Summary of data-quality checks before analysis}
-  \label{tab:a1-data-quality-checks}
-\end{table}
 
 \subsubsection{Outlier Review}
 
@@ -413,6 +219,175 @@ distributions, the categorical association heatmap, and selected joint patterns.
   \label{fig:a1-app-joint}
 \end{figure}
 
+\subsection{Factorial ANOVA Supporting Analysis}
+\label{sec:a1-app-anova}
+
+\subsection{Country-to-Region Mapping}
+\label{sec:a1-app-anova-mapping}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|p{0.62\textwidth}|r|}
+    \hline
+    \textbf{Region} & \textbf{Country codes} & \textbf{Count} \\
+    \hline
+    North America & US, CA, MX, PR & 349 \\
+    \hline
+    Europe & GB, FR, DE, ES, IT, NL, BE, CH, AT, DK, IE, PT, GR, PL, CZ, RO, BG, EE, HR, SI, LU, MT, MD, RS, UA, TR, RU & 156 \\
+    \hline
+    Asia & IN, CN, JP, HK, SG, MY, PH, VN, PK, KR & 38 \\
+    \hline
+    Other & All remaining company-location codes & 22 \\
+    \hline
+  \end{tabular}
+  \caption{Mapping of company locations to analysis regions}
+  \label{tab:a1-app-anova-region-mapping}
+\end{table}
+
+\subsection{Experience by Company-Size Cell Counts}
+\label{sec:a1-app-anova-cells}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|r|r|r|r|}
+    \hline
+    \textbf{Company size} & \textbf{Entry} & \textbf{Mid} & \textbf{Senior} & \textbf{Executive} \\
+    \hline
+    Small & 29 & 28 & 22 & 3 \\
+    \hline
+    Medium & 30 & 96 & 152 & 12 \\
+    \hline
+    Large & 29 & 84 & 69 & 11 \\
+    \hline
+  \end{tabular}
+  \caption{Cell frequencies for Experience Level $\times$ Company Size}
+  \label{tab:a1-app-anova-cell-counts}
+\end{table}
+
+\subsection{Factorial-Model Diagnostics}
+\label{sec:a1-app-anova-diagnostics}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{anova_factorial_diagnostics.pdf}
+  \caption{Residual diagnostics for the factorial log-salary model}
+  \label{fig:a1-app-anova-factorial-diagnostics}
+\end{figure}
+
+The Shapiro--Wilk statistic was $W=0.940$ ($p<0.001$), and Levene's test returned
+$F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
+
+\subsection{Full HC3 Results}
+\label{sec:a1-app-anova-hc3}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|r|r|c|}
+    \hline
+    \textbf{Effect} & \textbf{df} & \textbf{HC3 $F$} & \textbf{$p$-value} \\
+    \hline
+    Experience level & 3 & 22.11 & $<0.001$ \\
+    \hline
+    Company size & 2 & 4.76 & 0.009 \\
+    \hline
+    Company region & 3 & 44.78 & $<0.001$ \\
+    \hline
+    Experience $\times$ company size & 6 & 1.71 & 0.115 \\
+    \hline
+  \end{tabular}
+  \caption{HC3 heteroskedasticity-robust Type~III tests}
+  \label{tab:a1-app-anova-hc3}
+\end{table}
+
+\subsection{Experience-Level Marginal Contrasts}
+\label{sec:a1-app-anova-exp-contrasts}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|c|c|c|}
+    \hline
+    \textbf{Comparison} & \textbf{Salary ratio} & \textbf{Difference} & \textbf{Holm $p$} \\
+    \hline
+    Mid vs Entry & 1.205 & 20.5\% higher & 0.130 \\
+    \hline
+    Senior vs Entry & 1.983 & 98.3\% higher & $<0.001$ \\
+    \hline
+    Executive vs Entry & 2.801 & 180.1\% higher & $<0.001$ \\
+    \hline
+    Senior vs Mid & 1.645 & 64.5\% higher & $<0.001$ \\
+    \hline
+    Executive vs Mid & 2.325 & 132.5\% higher & $<0.001$ \\
+    \hline
+    Executive vs Senior & 1.413 & 41.3\% higher & 0.130 \\
+    \hline
+  \end{tabular}
+  \caption{HC3-adjusted marginal contrasts for experience level}
+  \label{tab:a1-app-anova-exp-contrasts}
+\end{table}
+
+\subsection{Company-Size Marginal Contrasts}
+\label{sec:a1-app-anova-size-contrasts}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|c|c|c|}
+    \hline
+    \textbf{Comparison} & \textbf{Salary ratio} & \textbf{Difference} & \textbf{Holm $p$} \\
+    \hline
+    Medium vs Small & 1.083 & 8.3\% higher & 0.607 \\
+    \hline
+    Large vs Small & 1.316 & 31.6\% higher & 0.157 \\
+    \hline
+    Large vs Medium & 1.215 & 21.5\% higher & 0.013 \\
+    \hline
+  \end{tabular}
+  \caption{HC3-adjusted marginal contrasts for company size}
+  \label{tab:a1-app-anova-size-contrasts}
+\end{table}
+
+\subsection{Company-Region Marginal Contrasts}
+\label{sec:a1-app-anova-region-contrasts}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|c|c|}
+    \hline
+    \textbf{Comparison} & \textbf{Salary ratio} & \textbf{Holm $p$} \\
+    \hline
+    Europe vs North America & 0.566 & $<0.001$ \\
+    \hline
+    Asia vs North America & 0.300 & $<0.001$ \\
+    \hline
+    Other vs North America & 0.436 & 0.001 \\
+    \hline
+    Asia vs Europe & 0.530 & $<0.001$ \\
+    \hline
+    Other vs Europe & 0.770 & 0.359 \\
+    \hline
+    Other vs Asia & 1.453 & 0.359 \\
+    \hline
+  \end{tabular}
+  \caption{HC3-adjusted marginal contrasts for company region}
+  \label{tab:a1-app-anova-region-contrasts}
+\end{table}
+
+\subsection{Work-Year Supporting Analysis}
+\label{sec:a1-app-anova-year-support}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.90\textwidth]{anova_year_diagnostics.pdf}
+  \caption{Residual diagnostics for the work-year model}
+  \label{fig:a1-app-anova-year-diagnostics}
+\end{figure}
+
+The work-year model returned Shapiro--Wilk $W=0.945$ ($p<0.001$) and Levene
+$F=15.66$ ($p<0.001$). Welch's unequal-variance test confirmed the overall
+year-group difference, $F(2,173.99)=21.92$, $p<0.001$.
+
 \subsection{Regression Supplementary Material}
 \label{sec:a1-app-regression}
 
@@ -421,6 +396,73 @@ The complete model summaries and executable code are available in the
 {supporting regression notebook}. This appendix retains the
 diagnostics and detailed interaction predictions needed to audit the condensed
 results in Section~\ref{sec:a1-continuous-regression}.
+
+\begin{longtable}{|p{0.62\textwidth}|r|l|}
+  \hline
+  \textbf{Full candidate predictor} & \textbf{VIF} & \textbf{Assessment} \\
+  \hline
+  \endfirsthead
+  \hline
+  \textbf{Full candidate predictor} & \textbf{VIF} & \textbf{Assessment} \\
+  \hline
+  \endhead
+  employee\_residence\_groupGB & 13.789 & Severe \\
+  \hline
+  company\_location\_groupGB & 13.766 & Severe \\
+  \hline
+  employee\_residence\_groupCA & 12.510 & Severe \\
+  \hline
+  company\_location\_groupCA & 12.267 & Severe \\
+  \hline
+  employee\_residence\_groupOther & 9.454 & Moderate \\
+  \hline
+  company\_location\_groupOther & 7.451 & Moderate \\
+  \hline
+  employee\_residence\_groupIN & 5.962 & Moderate \\
+  \hline
+  employee\_residence\_groupDE & 5.853 & Moderate \\
+  \hline
+  company\_location\_groupDE & 5.813 & Moderate \\
+  \hline
+  company\_location\_groupIN & 5.395 & Moderate \\
+  \hline
+  work\_year2022 & 3.437 & Acceptable \\
+  \hline
+  company\_sizeM & 3.199 & Acceptable \\
+  \hline
+  experience\_levelSE & 2.929 & Acceptable \\
+  \hline
+  company\_sizeL & 2.663 & Acceptable \\
+  \hline
+  work\_year2021 & 2.627 & Acceptable \\
+  \hline
+  experience\_levelMI & 2.462 & Acceptable \\
+  \hline
+  same\_countryDifferent & 2.363 & Acceptable \\
+  \hline
+  job\_categoryData Scientist & 1.901 & Acceptable \\
+  \hline
+  job\_categoryData Engineer & 1.802 & Acceptable \\
+  \hline
+  remote\_ratio50 & 1.743 & Acceptable \\
+  \hline
+  job\_categoryManagement/Lead & 1.665 & Acceptable \\
+  \hline
+  job\_categoryML/AI Engineer & 1.546 & Acceptable \\
+  \hline
+  remote\_ratio100 & 1.541 & Acceptable \\
+  \hline
+  experience\_levelEX & 1.487 & Acceptable \\
+  \hline
+  employment\_typeFL & 1.311 & Acceptable \\
+  \hline
+  employment\_typePT & 1.121 & Acceptable \\
+  \hline
+  employment\_typeCT & 1.036 & Acceptable \\
+  \hline
+  \caption{Full-candidate-model variance inflation factors (training set)}
+  \label{tab:a1-app-full-vif}
+\end{longtable}
 
 \begin{table}[H]
   \centering

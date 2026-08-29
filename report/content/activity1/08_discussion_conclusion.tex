@@ -1,31 +1,27 @@
 \section{Summary}
 
-\noindent\textbf{RQ1 --- Salary Forecasting and Key Salary Drivers.}\par
-\noindent
-The five-factor backward-BIC cube-root OLS model provides the primary salary
-forecast, explaining 54.4\% of out-of-sample salary variation and substantially
-improving on the mean benchmark. Employee residence and experience level show
-the strongest adjusted statistical signals, followed by job category, company
-size, and cross-border status.
+The main findings are summarized by research question:
+\begin{itemize}[leftmargin=1.5em,itemsep=4pt,topsep=3pt]
+  \item \textbf{RQ1 --- Salary Forecasting and Key Salary Drivers.} The five-factor
+  backward-BIC cube-root OLS model provides the primary salary forecast, explaining
+  54.4\% of out-of-sample salary variation and substantially improving on the mean
+  benchmark. Employee residence and experience level showed the strongest adjusted
+  statistical signals, followed by job category, company size, and cross-border status.
 
-\medskip
-\noindent\textbf{RQ2 --- Group Differences and Interaction Effects.}\par
-\noindent
-Factorial ANOVA provides robust evidence of salary differences across experience
-level, company size, and company region, but the Experience Level $\times$ Company
-Size interaction is not retained under HC3 inference. In contrast, the multivariable
-regression identifies a significant interaction after adjustment for additional
-salary-related factors. Thus, evidence for the interaction is model-dependent. The
-interaction model also performs worse than the additive model on the test set, so
-the interaction should be interpreted cautiously rather than used for forecasting.
+  \item \textbf{RQ2 --- Group Differences and Interaction Effects.} Factorial ANOVA
+  provided robust evidence of salary differences across experience level, company size,
+  and company region, but the Experience Level $\times$ Company Size interaction was
+  not retained under HC3 inference. Although the interaction was significant in the
+  multivariable regression after adjustment for additional factors, it worsened test-set
+  predictive performance. Evidence for the interaction is therefore model-dependent and
+  should be interpreted cautiously rather than used for forecasting.
 
-\medskip
-\noindent\textbf{RQ3 --- Probability of Top-Tier Income.}\par
-\noindent
-The logistic classifier shows strong out-of-sample discrimination of top-quartile
-earners (ROC-AUC $=0.883$). Executive and Senior experience and ML/AI
-specialization show the strongest positive adjusted associations with top-tier
-salary status, while residence geography is also an important predictor.
+  \item \textbf{RQ3 --- Probability of Top-Tier Income.} The logistic classifier showed
+  strong out-of-sample discrimination of top-quartile earners (ROC-AUC $=0.883$).
+  Executive and Senior experience and ML/AI specialization showed the strongest positive
+  adjusted associations with top-tier salary status, while residence geography also
+  remained an important predictor.
+\end{itemize}
 
 \subsection{Recommendations}
 
@@ -52,6 +48,8 @@ observations for several country and factor combinations. Important salary-relat
 characteristics such as education, technical certifications, and industry sector are
 also unavailable. The reported relationships should therefore be interpreted as
 adjusted associations rather than causal effects.
+
+\smallskip
 
 \paragraph{Further Work.}
 Future data collection should include broader and repeated country samples together
