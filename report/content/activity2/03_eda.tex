@@ -1,24 +1,120 @@
 \section{Exploratory Data Analysis}
 
-\subsection{Descriptive Statistics}
+This analysis uses the 1,275-record cleaned dataset. The comparisons below are descriptive:
+they show distributions and associations, but do not establish causal effects or replace
+the formal tests and predictive models that follow. The complete calculations and figures
+are available in the supporting \href{../../activity2/src/activity2_eda.Rmd}{EDA R Markdown file}.
+
+\subsection{Price Distribution}
+
+Figure~\ref{fig:a2-price-distributions} shows the price distribution before and after log
+transformation, while Table~\ref{tab:a2-price-statistics} summarizes the main descriptive
+statistics.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{price_distributions.pdf}
+  \caption{Raw and log-scale price distributions}
+  \label{fig:a2-price-distributions}
+\end{figure}
+
 \begin{table}[H]
   \centering
-  \begin{tabular}{lrrrrr}
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{@{}cccccccc@{}}
     \toprule
-    \textbf{Variable} & \textbf{Mean} & \textbf{SD} & \textbf{Median} & \textbf{Min} & \textbf{Max} \\
+    \textbf{Mean} & \textbf{Std. Dev.} & \textbf{Median} & \textbf{Min} &
+    \textbf{Q1} & \textbf{Q3} & \textbf{Max} & \textbf{IQR} \\
     \midrule
-    Variable 1 & TBD & TBD & TBD & TBD & TBD \\
+    \texteuro 1,135 & \texteuro 701 & \texteuro 989 & \texteuro 174 & \texteuro 609 & \texteuro 1,496 &
+    \texteuro 6,099 & \texteuro 888 \\
     \bottomrule
   \end{tabular}
-  \caption{Descriptive statistics for Activity 2 numerical variables}
-  \label{tab:a2-descriptive-statistics}
+  \caption{Descriptive statistics for laptop price in euros}
+  \label{tab:a2-price-statistics}
 \end{table}
 
-\subsection{Univariate Analysis}
-\figureplaceholder{Distribution of the primary Activity 2 outcome}{fig:a2-outcome-distribution}
+Price shows a clear right-skew with a long upper tail, reflecting a small number of premium
+laptops that sit far above the typical market value. The log transformation reduces the skewness,
+which is useful for later regression diagnostics and coefficient interpretation.
 
-\subsection{Bivariate and Multivariable Patterns}
-\textit{Use tables and visualizations that directly motivate the selected statistical models.}
+\subsection{Price across Individual Factors}
+
+Figure~\ref{fig:a2-price-key-factors} compares price distributions across the key categorical
+features: laptop type, touchscreen, and IPS display status.
+
+\begin{figure}[H]
+  \vspace{0.6\baselineskip}
+  \centering
+
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{price_typename.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{price_touchscreen_ips.pdf}
+  \end{minipage}
+
+  \caption{Price distributions across laptop type, touchscreen, and IPS status}
+  \label{fig:a2-price-key-factors}
+  \vspace{0.3\baselineskip}
+\end{figure}
+
+Laptop type shows the clearest price separation, with Gaming and Workstation models occupying the
+highest price range. Touchscreen and IPS configurations also tend to be more expensive. The sample
+composition is dominated by Windows-based laptops and brands such as Dell, Lenovo, and HP, with
+full detail provided in Appendix~\ref{sec:a2-app-composition}.
+
+\subsection{Numerical Relationships}
+
+Figure~\ref{fig:a2-scatter-main} focuses on the two most informative numerical relationships for
+price: RAM and CPU speed. These are more directly tied to price variation than screen size alone,
+which has a much weaker association in the raw correlation matrix.
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{scatter_ram.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{scatter_cpu.pdf}
+  \end{minipage}
+  \caption{Scatterplots of price against RAM and CPU speed}
+  \label{fig:a2-scatter-main}
+\end{figure}
+
+The positive price trend is strongest for RAM and CPU performance, while the raw display-size variable
+is comparatively weak as a standalone predictor. This supports a modeling strategy that prioritizes
+specification variables with clearer price signals and checks interaction or multicollinearity effects
+among predictors.
+
+\subsection{Categorical Associations and Joint Patterns}
+
+Figure~\ref{fig:a2-interaction} evaluates whether the price premium for touchscreen devices depends
+on whether the laptop also has an IPS panel. This interaction is the most relevant categorical pattern
+for motivating the model-building step.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\textwidth]{touchscreen_ips_interaction.pdf}
+  \caption{Price by Touchscreen and IPS status}
+  \label{fig:a2-interaction}
+\end{figure}
+
+The comparison suggests that the premium associated with touchscreen features may differ depending on
+whether the laptop also uses an IPS display. The full correlation heatmap and additional pairwise
+relationships are moved to Appendix~\ref{sec:a2-app-correlation} and
+Appendix~\ref{sec:a2-app-scatterplots} for detail, while the main report keeps the most actionable
+patterns only.
 
 \subsection{EDA Summary}
-\textit{Summarize the main patterns and connect them to the research questions.}
+
+The price distribution is right-skewed and contains a long upper tail of premium devices, which makes
+log transformation a sensible preprocessing step. The clearest price differences appear across laptop
+TypeName, while hardware specifications such as RAM and CPU speed show the strongest numerical price
+associations. The interaction between touchscreen and IPS features is also relevant for later modeling.
+These descriptive findings motivate the formal ANOVA and regression analyses in the next sections.

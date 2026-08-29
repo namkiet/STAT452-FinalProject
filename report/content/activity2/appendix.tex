@@ -1,7 +1,65 @@
 \section{Activity 2 Supplementary Material}
 
-\subsection{Additional Tables and Figures}
-\textit{Insert detailed supporting results omitted from the main report.}
+\subsection{Sample Composition}
+\label{sec:a2-app-composition}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{brand_distribution.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{os_distribution.pdf}
+  \end{minipage}
+  \caption{Sample composition by brand and operating system}
+  \label{fig:a2-app-sample-composition}
+\end{figure}
+
+The sample is dominated by Windows laptops and by the major brands Dell, Lenovo, and HP. These
+composition patterns matter because some groups are much more common than others, which affects the
+precision of later comparisons and the stability of fitted coefficients.
+
+\subsection{Correlation Heatmap and Multicollinearity}
+\label{sec:a2-app-correlation}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{correlation_heatmap.pdf}
+  \caption{Correlation heatmap for key numerical laptop specifications}
+  \label{fig:a2-app-correlation-heatmap}
+\end{figure}
+
+The heatmap shows that several hardware attributes move together. In particular, screen size and
+weight exhibit a high correlation, which indicates potential multicollinearity. This is not a model
+failure by itself, but it warns against including highly redundant predictors without checking
+variance inflation or using a more compact display feature such as PPI.
+
+\subsection{Additional Numerical Relationships}
+\label{sec:a2-app-scatterplots}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{scatter_inches.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{scatter_weight.pdf}
+  \end{minipage}
+  \caption{Additional scatterplots for price against screen size and weight}
+  \label{fig:a2-app-extra-scatterplots}
+\end{figure}
+
+Additional hardware relationships are reported here for completeness. These plots support the main
+analysis by showing that not all continuous features carry equal explanatory weight, and by making it
+clear that the strongest price patterns are concentrated in the more informative display and hardware
+specifications.
 
 \subsection{Selected R Code}
-\textit{Insert or reference the R files included with the submission.}
+\label{sec:a2-app-r-code}
+
+The detailed EDA workflow and figure-generation code are retained in
+\href{../../activity2/src/activity2_eda.Rmd}{\texttt{activity2/src/activity2\_eda.Rmd}}.

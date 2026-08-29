@@ -1,0 +1,362 @@
+---
+title: "Activity 2 Exploratory Data Analysis"
+author: "Applied Statistics Team"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+    keep_tex: false
+geometry: margin=1in
+header-includes:
+  - \usepackage{float}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = normalizePath(".."))
+knitr::opts_chunk$set(
+  echo = FALSE,
+  message = FALSE,
+  warning = FALSE,
+  fig.align = "center",
+  fig.pos = "H",
+  fig.path = "output/activity2_eda_files/figure-latex/"
+)
+
+library(dplyr)
+library(ggplot2)
+library(scales)
+library(tidyr)
+
+fig_dir <- file.path("..", "report", "figures", "activity2")
+if (!dir.exists(fig_dir)) dir.create(fig_dir, recursive = TRUE)
+```
+
+```{r load-data}
+df <- read.csv("dataset/laptop_price_clean.csv", stringsAsFactors = FALSE)
+```
+
+# Overview
+
+This exploratory analysis summarizes the cleaned Activity 2 laptop dataset, which contains `r nrow(df)` laptop listings and `r ncol(df)` variables after preprocessing. The main response variable is `Price_euros`, and the key explanatory variables include laptop type, RAM, screen size, weight, storage, CPU clock speed, and display features such as touchscreen and IPS panels.
+
+The goal of the EDA is to describe the distribution of laptop prices, identify the strongest price differences across groups, and assess which numerical specifications show the clearest patterns before formal ANOVA and regression modeling.
+
+# Descriptive Statistics
+
+```{r price-summary}
+price_summary <- df %>%
+  summarise(
+    n = n(),
+    mean = mean(Price_euros, na.rm = TRUE),
+    median = median(Price_euros, na.rm = TRUE),
+    sd = sd(Price_euros, na.rm = TRUE),
+    min = min(Price_euros, na.rm = TRUE),
+    q1 = quantile(Price_euros, 0.25, na.rm = TRUE),
+    q3 = quantile(Price_euros, 0.75, na.rm = TRUE),
+    max = max(Price_euros, na.rm = TRUE),
+    iqr = IQR(Price_euros, na.rm = TRUE)
+  )
+
+price_summary %>%
+  mutate(across(where(is.numeric), ~ round(.x, 2))) %>%
+  knitr::kable(
+    caption = "Summary statistics for laptop price in euros",
+    digits = 2
+  )
+```
+
+The price distribution is right-skewed: the mean (`r dollar(price_summary$mean)`) is higher than the median (`r dollar(price_summary$median)`), and the maximum price of `r dollar(price_summary$max)` suggests a long upper tail. This pattern is consistent with a small number of premium gaming and workstation devices that sit well above the typical laptop price.
+
+# Outcome Distribution
+
+```{r price-distribution-plot, fig.width=10, fig.height=4.5, out.width="100%", fig.cap="Distribution of laptop prices and log-price"}
+price_hist <- ggplot(df, aes(x = Price_euros)) +
+  geom_histogram(aes(y = after_stat(density)), bins = 35, fill = "#2563EB", alpha = 0.8, color = "white") +
+  geom_density(color = "#1F2937", linewidth = 1) +
+  scale_x_continuous(labels = scales::label_dollar(prefix = "€", suffix = "")) +
+  labs(title = "Distribution of Price_euros", x = "Price (euros)", y = "Density") +
+  theme_minimal(base_size = 11)
+
+log_price_hist <- ggplot(df, aes(x = log(Price_euros))) +
+  geom_histogram(aes(y = after_stat(density)), bins = 35, fill = "#7C3AED", alpha = 0.8, color = "white") +
+  geom_density(color = "#111827", linewidth = 1) +
+  labs(title = "Log-Price Distribution", x = "log(Price)", y = "Density") +
+  theme_minimal(base_size = 11)
+
+gridExtra::grid.arrange(price_hist, log_price_hist, ncol = 2)
+ggsave(file.path(fig_dir, "price_distributions.pdf"), width = 10, height = 4.5, units = "in", dpi = 300)
+```
+
+```{r price-boxplot, fig.width=7, fig.height=4, fig.cap="Boxplot of laptop prices"}
+ggplot(df, aes(x = "Laptop price", y = Price_euros)) +
+  geom_boxplot(width = 0.4, fill = "#0F766E", color = "#134E4A", alpha = 0.8, outlier.alpha = 0.8) +
+  scale_y_continuous(labels = scales::label_dollar(prefix = "€")) +
+  labs(title = "Price spread and outliers", x = NULL, y = "Price (euros)") +
+  theme_minimal(base_size = 11)
+ggsave(file.path(fig_dir, "price_boxplot.pdf"), width = 7, height = 4, units = "in", dpi = 300)
+```
+
+The price distribution is not symmetric, and a few very expensive laptops create a long upper tail. A log transformation reduces the skewness somewhat and makes the underlying spread easier to interpret in later model diagnostics.
+
+# Group Comparisons
+
+## Price by Laptop Type
+
+```{r type-boxplot, fig.width=10, fig.height=5, out.width="100%", fig.cap="Laptop price by laptop type"}
+order_type <- df %>%
+  group_by(TypeName) %>%
+  summarise(median = median(Price_euros), .groups = "drop") %>%
+  arrange(median)
+
+df$TypeName <- factor(df$TypeName, levels = order_type$TypeName)
+
+ggplot(df, aes(x = TypeName, y = Price_euros, fill = TypeName)) +
+  geom_boxplot(width = 0.7, outlier.alpha = 0.7) +
+  scale_y_continuous(labels = scales::label_dollar(prefix = "€")) +
+  coord_flip() +
+  labs(title = "Laptop price by TypeName", x = "Laptop type", y = "Price (euros)") +
+  theme_minimal(base_size = 10) +
+  theme(legend.position = "none")
+ggsave(file.path(fig_dir, "price_typename.pdf"), width = 8, height = 5, units = "in", dpi = 300)
+```
+
+```{r type-summary}
+price_by_type <- df %>%
+  group_by(TypeName) %>%
+  summarise(
+    n = n(),
+    mean = mean(Price_euros),
+    median = median(Price_euros),
+    sd = sd(Price_euros),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(median))
+
+price_by_type %>%
+  mutate(across(c(mean, median, sd), ~ round(.x, 2))) %>%
+  knitr::kable(
+    caption = "Laptop price by TypeName",
+    digits = 2
+  )
+```
+
+Gaming, workstation, and premium ultrabook categories exhibit the highest median prices, while netbooks and lower-end notebooks sit at the lower end. These unadjusted group differences strongly motivate the formal ANOVA comparisons by laptop type.
+
+## Price by Touchscreen and IPS Panels
+
+```{r touch-ips-boxplot, fig.width=6, fig.height=4.5, out.width="80%", fig.align='center', fig.cap="Laptop price by touchscreen and IPS status"}
+df$Touchscreen <- factor(df$Touchscreen, levels = c("No", "Yes"))
+df$Ips <- factor(df$Ips, levels = c("No", "Yes"))
+
+p_touch <- ggplot(df, aes(x = Touchscreen, y = Price_euros, fill = Touchscreen)) +
+  geom_boxplot(width = 0.6, alpha = 0.8) +
+  scale_y_continuous(labels = scales::label_dollar(prefix = "€")) +
+  labs(title = "Price by Touchscreen", x = "Touchscreen", y = "Price (euros)") +
+  theme_minimal(base_size = 11) +
+  theme(plot.margin = margin(t = 10, r = 18, b = 10, l = 10, unit = "pt"))
+
+# IPS boxplot
+p_ips <- ggplot(df, aes(x = Ips, y = Price_euros, fill = Ips)) +
+  geom_boxplot(width = 0.6, alpha = 0.8) +
+  scale_y_continuous(labels = scales::label_dollar(prefix = "€")) +
+  labs(title = "Price by IPS Panel", x = "IPS", y = "Price (euros)") +
+  theme_minimal(base_size = 11) +
+  theme(plot.margin = margin(t = 10, r = 18, b = 10, l = 10, unit = "pt"))
+
+gridExtra::grid.arrange(p_touch, p_ips, ncol = 2)
+ggsave(file.path(fig_dir, "price_touchscreen_ips.pdf"), width = 8, height = 4.5, units = "in", dpi = 300)
+```
+
+```{r touchscreen-ips-interaction, fig.width=7, fig.height=5, out.width="85%", fig.align='center', fig.cap="Interaction of touchscreen and IPS status with laptop price"}
+interaction_df <- df %>%
+  mutate(Touchscreen_Ips = interaction(Touchscreen, Ips, sep = " / "))
+
+ggplot(interaction_df, aes(x = Touchscreen_Ips, y = Price_euros, fill = Touchscreen_Ips)) +
+  geom_boxplot(width = 0.7, alpha = 0.8, outlier.alpha = 0.7) +
+  scale_y_continuous(labels = scales::label_dollar(prefix = "€")) +
+  labs(title = "Price by Touchscreen and IPS status", x = "Touchscreen / IPS", y = "Price (euros)") +
+  theme_minimal(base_size = 10) +
+  theme(
+    legend.position = "none",
+    plot.margin = margin(t = 10, r = 25, b = 10, l = 10, unit = "pt")
+  ) +
+  coord_flip()
+ggsave(file.path(fig_dir, "touchscreen_ips_interaction.pdf"), width = 7, height = 5, units = "in", dpi = 300)
+```
+
+The touchscreen and IPS groups do not appear to be independent of price. Laptops with touchscreen or IPS screens appear to sell at higher prices, and the joint comparison suggests that the touchscreen effect may differ depending on IPS status. This pattern motivates the interaction analysis in the formal model section.
+
+# Numerical Relationships with Price
+
+## Correlation table
+
+```{r numeric-correlation}
+num_vars <- df %>%
+  select(
+    Price = Price_euros, 
+    Inches, 
+    Ram, 
+    Weight, 
+    Storage = TotalStorageGb, 
+    SSD = SsdGb, 
+    CPU = CpuGhz, 
+    Width = ScreenWidth, 
+    Height = ScreenHeight
+  )
+
+corr <- round(cor(num_vars, use = "complete.obs"), 2)
+knitr::kable(corr, caption = "Correlation matrix of key numerical price drivers")
+```
+
+The strongest numerical relationships with price appear to involve RAM, SSD capacity, display resolution, and CPU speed. In contrast, screen size alone has only a weak association with price in this dataset, so it is less informative than the display-quality and storage measures as a standalone predictor. These variables are the main candidates for the predictive regression model and should be interpreted jointly because they may also be correlated with one another.
+
+## Correlation heatmap
+
+```{r correlation-heatmap, fig.width=9, fig.height=8, out.width="90%", fig.cap="Correlation heatmap for key numerical specifications"}
+heatmap_df <- corr %>%
+  as.data.frame() %>%
+  tibble::rownames_to_column(var = "Variable") %>%
+  tidyr::pivot_longer(-Variable, names_to = "OtherVariable", values_to = "Correlation")
+
+ggplot(heatmap_df, aes(x = OtherVariable, y = Variable, fill = Correlation)) +
+  geom_tile(color = "white") +
+  scale_fill_gradient2(
+    low = "#1D4ED8",
+    mid = "#F8FAFC",
+    high = "#DC2626",
+    midpoint = 0,
+    limits = c(-1, 1)
+  ) +
+  labs(title = "Correlation heatmap of laptop price drivers", x = NULL, y = NULL, fill = "Correlation") +
+  theme_minimal(base_size = 10) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+ggsave(file.path(fig_dir, "correlation_heatmap.pdf"), width = 9, height = 8, units = "in", dpi = 300)
+```
+
+The heatmap highlights a notable pattern of multicollinearity: `Inches` and `Weight` are strongly correlated (about 0.83), as are several hardware variables that are expected to move together. In a multiple regression setting, this suggests that retaining all of them without checking variance inflation may make coefficient interpretation unstable. A practical solution is to keep the most interpretable variables or use dimension-reduction or variable-selection techniques before final modeling.
+
+## Feature engineering: display density (PPI)
+
+```{r ppi-definition}
+df <- df %>%
+  mutate(PPI = sqrt(ScreenWidth^2 + ScreenHeight^2) / Inches)
+
+ppi_summary <- data.frame(
+  Metric = c("Price vs PPI correlation", "PPI mean", "PPI median"),
+  Value = c(
+    round(cor(df$PPI, df$Price_euros, use = "complete.obs"), 3),
+    round(mean(df$PPI, na.rm = TRUE), 2),
+    round(median(df$PPI, na.rm = TRUE), 2)
+  )
+)
+
+knitr::kable(ppi_summary, caption = "Summary for the engineered PPI feature")
+```
+
+A more compact and interpretable display metric is the screen density index, computed as
+$PPI = \frac{\sqrt{ScreenWidth^2 + ScreenHeight^2}}{Inches}$. This captures display sharpness beyond the raw screen size or resolution values alone and can be a stronger predictor than using `Inches`, `ScreenWidth`, and `ScreenHeight` separately in the regression stage.
+
+## Scatterplots for the main price drivers
+
+```{r scatterplots, fig.width=12, fig.height=9, out.width="100%", fig.cap="Scatterplots of price against key numerical specifications, colored by laptop type"}
+plot_ram <- ggplot(df, aes(x = Ram, y = Price_euros, color = TypeName)) +
+  geom_point(alpha = 0.65) +
+  geom_smooth(method = "lm", se = FALSE, color = "#111827", aes(group = 1)) +
+  labs(title = "Price vs RAM", x = "RAM (GB)", y = "Price (euros)") +
+  theme_minimal(base_size = 10)
+
+plot_inches <- ggplot(df, aes(x = Inches, y = Price_euros, color = TypeName)) +
+  geom_point(alpha = 0.65) +
+  geom_smooth(method = "lm", se = FALSE, color = "#111827", aes(group = 1)) +
+  labs(title = "Price vs Screen Size", x = "Screen size (inches)", y = "Price (euros)") +
+  theme_minimal(base_size = 10)
+
+plot_weight <- ggplot(df, aes(x = Weight, y = Price_euros, color = TypeName)) +
+  geom_point(alpha = 0.65) +
+  geom_smooth(method = "lm", se = FALSE, color = "#111827", aes(group = 1)) +
+  labs(title = "Price vs Weight", x = "Weight (kg)", y = "Price (euros)") +
+  theme_minimal(base_size = 10)
+
+plot_cpu <- ggplot(df, aes(x = CpuGhz, y = Price_euros, color = TypeName)) +
+  geom_point(alpha = 0.65) +
+  geom_smooth(method = "lm", se = FALSE, color = "#111827", aes(group = 1)) +
+  labs(title = "Price vs CPU GHz", x = "CPU clock speed (GHz)", y = "Price (euros)") +
+  theme_minimal(base_size = 10)
+
+plot_storage <- ggplot(df, aes(x = TotalStorageGb, y = Price_euros, color = TypeName)) +
+  geom_point(alpha = 0.65) +
+  geom_smooth(method = "lm", se = FALSE, color = "#111827", aes(group = 1)) +
+  labs(title = "Price vs Total Storage", x = "Storage (GB)", y = "Price (euros)") +
+  theme_minimal(base_size = 10)
+
+gridExtra::grid.arrange(plot_ram, plot_inches, plot_weight, plot_cpu, plot_storage, ncol = 2)
+ggsave(file.path(fig_dir, "scatter_ram.pdf"), plot_ram, width = 6, height = 4.5, units = "in", dpi = 300)
+ggsave(file.path(fig_dir, "scatter_cpu.pdf"), plot_cpu, width = 6, height = 4.5, units = "in", dpi = 300)
+ggsave(file.path(fig_dir, "scatter_inches.pdf"), plot_inches, width = 6, height = 4.5, units = "in", dpi = 300)
+ggsave(file.path(fig_dir, "scatter_weight.pdf"), plot_weight, width = 6, height = 4.5, units = "in", dpi = 300)
+```
+
+These plots suggest a positive association between price and RAM, SSD/storage, display resolution, and CPU speed. In this dataset, the relationship with `Inches` alone is comparatively weak, whereas variables such as SSD capacity and screen resolution appear more informative for explaining price differences. Adding `TypeName` also shows that the premium price slope is especially sharp for gaming and workstation categories, indicating that a model with interaction terms or group-specific effects may be valuable in the next stage.
+
+## Outlier inspection: most expensive laptops
+
+```{r top-outliers}
+top_laptops <- df %>%
+  arrange(desc(Price_euros)) %>%
+  select(Product, Company, TypeName, Price_euros, Ram, CpuGhz, Inches, Weight, Touchscreen, Ips) %>%
+  head(10)
+
+knitr::kable(top_laptops, caption = "Top 10 most expensive laptops in the dataset", digits = 2)
+```
+
+The most expensive devices are dominated by premium gaming and workstation profiles. This helps interpret the long upper tail in the price distribution: the extreme values are not random anomalies, but rather genuinely high-specification configurations that warrant their own discussion in the modeling narrative.
+
+# Further Analysis
+
+The EDA reveals several patterns that naturally motivate the next steps in the statistical workflow.
+
+- **ANOVA:** We will test whether the mean laptop price differs meaningfully across `TypeName` and potentially across `Company` using one-way or factorial ANOVA. The boxplots suggest substantial group differences, but formal significance testing is still needed.
+- **Interaction analysis:** The `Touchscreen × IPS` comparison suggests that the extra cost of touchscreen functionality may depend on the panel type; this can be evaluated with an interaction term in the model.
+- **Multiple linear regression:** We will model `log(Price_euros)` using main hardware characteristics such as RAM, storage, screen size, CPU speed, and display density. Because several attributes are correlated, we will also check multicollinearity and variable-selection diagnostics before final interpretation.
+- **Model validation:** The regression stage will explicitly examine whether a log-transformed response improves model fit and whether the retained variables produce stable and interpretable estimates.
+
+These directions link the descriptive findings directly to the formal inferential procedures that follow.
+
+# Sample Composition
+
+```{r company-counts, fig.width=8, fig.height=4.5, out.width="100%", fig.cap="Distribution of laptops by company"}
+company_counts <- df %>%
+  count(Company, sort = TRUE)
+
+ggplot(company_counts, aes(x = reorder(Company, n), y = n, fill = Company)) +
+  geom_col() +
+  coord_flip() +
+  labs(title = "Laptop distribution by company", x = "Company", y = "Count") +
+  theme_minimal(base_size = 10) +
+  theme(legend.position = "none")
+ggsave(file.path(fig_dir, "brand_distribution.pdf"), width = 8, height = 4.5, units = "in", dpi = 300)
+```
+
+```{r opsys-counts, fig.width=8, fig.height=4, out.width="100%", fig.cap="Distribution of laptops by operating system"}
+opsys_counts <- df %>% count(OpSys, sort = TRUE)
+
+ggplot(opsys_counts, aes(x = reorder(OpSys, n), y = n, fill = OpSys)) +
+  geom_col() +
+  coord_flip() +
+  labs(title = "Laptop distribution by operating system", x = "Operating system", y = "Count") +
+  theme_minimal(base_size = 10) +
+  theme(legend.position = "none")
+ggsave(file.path(fig_dir, "os_distribution.pdf"), width = 8, height = 4, units = "in", dpi = 300)
+```
+
+The dataset is dominated by Windows laptops, with Dell, Lenovo, and HP collectively accounting for a large share of the sample. This composition matters because some categories are much more common than others, which affects the comparative precision of the later ANOVA and regression results.
+
+# EDA Summary
+
+The cleaned laptop dataset contains 1,275 observations and shows a strongly right-skewed price distribution with a few very expensive premium devices. Price varies noticeably across laptop type, with gaming and workstation models generally commanding the highest values. The relationships between price and numerical specifications such as RAM, screen size, storage, and CPU speed are all positive, suggesting that hardware specifications are key drivers of price.
+
+The comparison between touchscreen and IPS status indicates that higher-end display configurations are associated with higher prices, and the interaction between these two factors is a natural candidate for formal testing. Taken together, these patterns suggest that both categorical laptop characteristics and continuous hardware specifications should be modeled jointly in the next stages of the analysis.
+
+This EDA motivates the subsequent ANOVA and regression sections, where the observed patterns will be evaluated with formal statistical tests and predictive modeling.
