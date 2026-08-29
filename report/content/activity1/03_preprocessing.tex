@@ -11,7 +11,7 @@ because retaining identical profiles would give repeated records disproportionat
 influence in group comparisons and could make predictive performance look better than
 it is.
 
-\subsection{Variable Selection and Outliers}
+\subsection{Variable Preparation and Outlier Screening}
 
 Salary is analyzed using \texttt{salary\_in\_usd}, which provides a common currency across
 observations. The original \texttt{salary} and \texttt{salary\_currency} variables were
@@ -32,10 +32,11 @@ provided in Appendix~\ref{sec:a1-app-preprocessing}, Table~\ref{tab:a1-job-title
 
 For factorial ANOVA, categorical variables are used directly as factors, with the model handling
 their coding internally. Manual dummy encoding and predictor scaling are therefore unnecessary
-for that analysis. For the predictive models, any dummy-variable structure, reference levels,
-centering, and scaling are learned from the training data only and then applied unchanged to the
-test data to prevent information leakage. After preprocessing, the final analytical dataset contained
-565 observations and 10 variables.
+for that analysis. The cleaned dataset was used directly for descriptive and ANOVA analyses. For
+predictive modeling, all subsequent data-dependent preprocessing---including dummy-variable
+structure, reference levels, centering, and scaling---was estimated using the training data only and
+then applied unchanged to the test data to prevent information leakage. The final analytical dataset
+comprised 565 observations and 10 variables.
 
 \begin{figure}[htbp]
     \vspace{1.5\baselineskip}
