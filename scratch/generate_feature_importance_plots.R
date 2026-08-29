@@ -4,7 +4,7 @@ suppressPackageStartupMessages({
   library(car)
 })
 
-df <- read.csv("dataset/salaries_clean.csv")
+df <- read.csv("activity1/dataset/salaries_clean.csv")
 set.seed(452)
 n_train <- floor(0.80 * nrow(df))
 train_idx <- sample(seq_len(nrow(df)), size = n_train, replace = FALSE)

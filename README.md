@@ -29,15 +29,13 @@ Analyze a real-world dataset with at least two categorical and four numerical va
 ```text
 project/
 ├── setup.R                     # Install required R packages
-├── dataset/                    # Raw and cleaned datasets
-│   ├── ds_salaries.csv
-│   └── salaries_clean.csv
+├── activity1/                  # Activity 1 analysis
+│   ├── dataset/                # Raw and cleaned datasets
+│   ├── src/                    # R Markdown analysis source files
+│   └── output/                 # Rendered analysis outputs
+├── activity2/                  # Activity 2 analysis, datasets, and outputs
 ├── docs/                       # Project instructions and reference documents
 │   └── FinalProject_2026.pdf
-├── src/                        # R Markdown analysis source files
-│   ├── preprocessing.Rmd
-│   └── eda.Rmd
-├── output/                     # Rendered analysis outputs
 ├── report/                     # Main LaTeX report and bibliography
 │   ├── content/                # Report sections for Activities 1 and 2
 │   ├── figures/                # Figures grouped by activity

@@ -4,7 +4,7 @@ Based on [FinalProject_2026.pdf](FinalProject_2026.pdf).
 
 ## Linear
 
-Source: [linear.Rmd](../src/linear.Rmd)
+Source: [linear.Rmd](../activity1/src/activity1_linear.Rmd)
 
 - [ ] State clearly that the goals are salary prediction and identification of key salary drivers.
 - [ ] Interpret key variables from the selected cube-root model. The current standardized coefficients come from the raw full model, so they do not directly explain the selected model.
@@ -17,7 +17,7 @@ Source: [linear.Rmd](../src/linear.Rmd)
 
 ## Logistic
 
-Source: [logistic.Rmd](../src/logistic.Rmd)
+Source: [logistic.Rmd](../activity1/src/activity1_logistic.Rmd)
 
 - [ ] State clearly that the goal is to estimate and explain the probability of entering the top 25% salary group.
 - [ ] Prepare predictors using training-data rules and apply the same factor levels and rare-location grouping to the test set.
@@ -33,7 +33,7 @@ Source: [logistic.Rmd](../src/logistic.Rmd)
 
 ## Factorial ANOVA
 
-Nguồn: [anova.Rmd](../src/anova.Rmd) và [anova.pdf](../output/anova.pdf)
+Nguồn: [anova.Rmd](../activity1/src/activity1_anova.Rmd) và [anova.pdf](../activity1/output/activity1_anova.pdf)
 
 - [ ] Sửa kết luận về phương sai: các p-value của Levene đều nhỏ hơn 0.05, nên phải bác bỏ giả định phương sai bằng nhau ở cả bốn yếu tố, không phải ủng hộ giả định này.
 - [ ] Nêu và áp dụng cách xử lý heteroskedasticity, chẳng hạn robust standard errors, kiểm định robust, hoặc một phép biến đổi được giải thích rõ.

@@ -1,0 +1,285 @@
+---
+title: "Activity 2 Data Preprocessing"
+author: "Applied Statistics Team"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+geometry: margin=1in
+header-includes:
+  - \usepackage{float}
+  - \usepackage{array}
+  - \usepackage{caption}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = normalizePath(".."))
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.pos = "H", fig.align = "center")
+print_table <- function(x, caption, digits = NULL) {
+  align <- c("l", rep("|l", ncol(x)))
+  align[length(align)] <- paste0(align[length(align)], "|")
+  tab <- xtable::xtable(x, caption = caption,
+                        align = align, digits = digits)
+  latex <- print(tab, include.rownames = FALSE, table.placement = "H",
+                 caption.placement = "bottom", hline.after = c(-1, 0, nrow(x)),
+                 comment = FALSE, print.results = FALSE)
+  knitr::asis_output(latex)
+}
+```
+
+# Data Loading and Cleaning
+
+## Data Loading
+
+Load the raw laptop-price data and inspect its dimensions and variable types.
+
+```{r load-data}
+raw <- read.csv(
+  "dataset/laptop_price.csv",
+  fileEncoding = "latin1",
+  stringsAsFactors = FALSE,
+  check.names = FALSE
+)
+dim(raw)
+str(raw, width = 70, strict.width = "cut")
+```
+
+The raw file contains 1,303 records and 13 columns, including laptop
+identifiers, categorical specifications, and numerical measures. `Ram`,
+`Weight`, `ScreenResolution`, `Cpu`, `Memory`, and `Gpu` are stored as text and
+require parsing before analysis.
+
+## Missing Values
+
+Check missing and blank values before cleaning.
+
+```{r missing-audit}
+sum(is.na(raw))
+sum(vapply(raw, function(x) sum(trimws(as.character(x)) == ""), integer(1)))
+```
+
+`Ram` and `Weight` include units. `ScreenResolution`, `Cpu`, `Memory`, and
+`Gpu` contain multiple attributes and are parsed below.
+
+## Validity Checks
+
+Check the main numeric fields before creating new variables.
+
+```{r validity}
+validity <- data.frame(
+  Check = c("Price_euros > 0", "Inches > 0", "Ram is not blank",
+            "Weight is not blank"),
+  Invalid = c(
+    sum(raw$Price_euros <= 0),
+    sum(raw$Inches <= 0),
+    sum(trimws(raw$Ram) == ""),
+    sum(trimws(raw$Weight) == "")
+  )
+)
+print_table(validity, "Validity checks")
+```
+
+All validity checks should return zero invalid records.
+
+## Duplicate Records
+
+Remove repeated configurations, excluding the laptop identifier, and keep one
+copy of each configuration.
+
+```{r dup}
+sum(duplicated(raw[-1]))
+data <- raw[!duplicated(raw[-1]), ]
+row.names(data) <- NULL
+data <- subset(data, select = -laptop_ID)
+dim(data)
+```
+
+- **Result:** 28 repeated configurations are removed, leaving 1,275 records.
+- **Finding:** The first copy of each repeated configuration is retained to
+  avoid overweighting identical laptops.
+
+# Data Parsing
+
+## Storage Parsing
+
+Create a function to parse storage values such as `512GB SSD + 1TB HDD`.
+
+```{r storage-parser}
+parse_storage <- function(x, type = NULL) {
+  vapply(strsplit(x, "\\s*\\+\\s*"), function(parts) {
+    if (!is.null(type)) parts <- parts[grepl(type, parts, ignore.case = TRUE)]
+    if (!length(parts)) return(0)
+    values <- as.numeric(sub("^([0-9.]+).*$", "\\1", parts))
+    is_tb <- grepl("TB", parts, ignore.case = TRUE)
+    values[is_tb] <- 1024 * values[is_tb]
+    sum(values)
+  }, numeric(1))
+}
+
+```
+
+Extract total and SSD storage in GB.
+
+```{r storage-parsing}
+data$TotalStorageGb <- parse_storage(data$Memory)
+data$SsdGb <- parse_storage(data$Memory, "SSD")
+data$Memory <- NULL
+data[1, c("TotalStorageGb", "SsdGb")]
+```
+
+## CPU Parsing
+
+Extract CPU brand, family, and speed from the CPU description.
+
+```{r cpu-parsing}
+data$CpuBrand <- ifelse(grepl("^Intel", data$Cpu), "Intel",
+                  ifelse(grepl("^AMD", data$Cpu), "AMD",
+                  ifelse(grepl("^Samsung", data$Cpu), "Samsung", "Other")))
+data$CpuFamily <- ifelse(grepl("Core i3", data$Cpu), "Core i3",
+                   ifelse(grepl("Core i5", data$Cpu), "Core i5",
+                   ifelse(grepl("Core i7", data$Cpu), "Core i7",
+                   ifelse(grepl("Core M", data$Cpu), "Core M",
+                   ifelse(grepl("Celeron", data$Cpu), "Celeron",
+                   ifelse(grepl("Pentium", data$Cpu), "Pentium",
+                   ifelse(grepl("Atom", data$Cpu), "Atom",
+                   ifelse(grepl("Ryzen", data$Cpu), "Ryzen",
+                   ifelse(grepl("AMD A[0-9]+", data$Cpu), "AMD A-Series", "Other")))))))))
+data$CpuGhz <- as.numeric(sub(".* ([0-9.]+)GHz$", "\\1", data$Cpu))
+data$Cpu <- NULL
+data[1, c("CpuBrand", "CpuFamily", "CpuGhz")]
+```
+
+## RAM Parsing
+
+Extract the numeric RAM value.
+
+```{r ram-parsing}
+data$Ram <- as.numeric(sub("GB$", "", data$Ram))
+data[1, "Ram", drop = FALSE]
+```
+
+## Weight Parsing
+
+Extract the numeric weight value.
+
+```{r weight-parsing}
+data$Weight <- as.numeric(sub("kg$", "", data$Weight))
+data[1, "Weight", drop = FALSE]
+```
+
+## Screen Resolution Parsing
+
+Extract screen configuration from the resolution text.
+
+```{r resolution-parsing}
+resolution <- regmatches(
+  data$ScreenResolution,
+  regexpr("[0-9]+x[0-9]+$", data$ScreenResolution)
+)
+data$ScreenWidth <- as.numeric(sub("x.*", "", resolution))
+data$ScreenHeight <- as.numeric(sub(".*x", "", resolution))
+data$Touchscreen <- ifelse(grepl("Touchscreen", data$ScreenResolution), "Yes", "No")
+data$Ips <- ifelse(grepl("IPS", data$ScreenResolution), "Yes", "No")
+data$ScreenResolution <- NULL
+data[1, c("ScreenWidth", "ScreenHeight", "Touchscreen", "Ips")]
+```
+
+## GPU Parsing
+
+Extract GPU brand and family from the GPU description.
+
+```{r gpu-parsing}
+data$GpuBrand <- ifelse(grepl("^Intel", data$Gpu), "Intel",
+                   ifelse(grepl("^AMD", data$Gpu), "AMD",
+                   ifelse(grepl("^Nvidia", data$Gpu), "Nvidia", "Other")))
+data$GpuFamily <- ifelse(grepl("Iris", data$Gpu), "Iris",
+                    ifelse(grepl("HD Graphics", data$Gpu), "HD Graphics",
+                    ifelse(grepl("Radeon Pro", data$Gpu), "Radeon Pro",
+                    ifelse(grepl("Radeon R", data$Gpu), "Radeon R",
+                    ifelse(grepl("GeForce", data$Gpu), "GeForce",
+                    ifelse(grepl("Quadro", data$Gpu), "Quadro", "Other"))))))
+data$Gpu <- NULL
+data[1, c("GpuBrand", "GpuFamily")]
+```
+
+## Operating System Parsing
+
+Keep the main operating-system groups and replace the remaining values with
+`Other`.
+
+```{r operating-system-parsing}
+data$OpSys <- ifelse(grepl("Windows", data$OpSys), "Windows",
+              ifelse(grepl("Mac|macOS", data$OpSys), "macOS",
+              ifelse(data$OpSys == "Linux", "Linux",
+              ifelse(data$OpSys == "No OS", "No OS", "Other"))))
+data[1, "OpSys", drop = FALSE]
+```
+
+## Data Check
+
+The current data contain 1,275 rows and 19 columns. The main column changes are:
+
+- `laptop_ID` is removed because it is an identifier; `Product` is retained.
+- `Ram` and `Weight` are converted to numeric values in place.
+- `ScreenResolution` is replaced by `ScreenWidth`, `ScreenHeight`,
+  `Touchscreen`, and `Ips`.
+- `Memory` is replaced by `TotalStorageGb` and `SsdGb`.
+- `Cpu` is replaced by `CpuBrand`, `CpuFamily`, and `CpuGhz`.
+- `Gpu` is replaced by `GpuBrand` and `GpuFamily`.
+- `OpSys` is recoded in place; unlisted values become `Other`.
+
+```{r final-check}
+dim(data)
+names(data)
+```
+
+# Potential Outliers
+
+Use the 1.5 x IQR rule to flag unusual `Price_euros` values for review without
+deleting them automatically.
+
+```{r outliers}
+q <- quantile(data$Price_euros, c(0.25, 0.75))
+bounds <- c(lower = q[1] - 1.5 * IQR(data$Price_euros),
+            upper = q[2] + 1.5 * IQR(data$Price_euros))
+outliers <- data[data$Price_euros < bounds[1] |
+                 data$Price_euros > bounds[2], ]
+bounds
+nrow(outliers)
+sort(outliers$Price_euros)
+```
+
+- **Result:** The flagged values are retained because they are plausible laptop
+  prices rather than confirmed data errors.
+- **Decision:** Later analyses can use transformations and influence diagnostics
+  if these values affect model assumptions.
+
+# Output Dataset
+
+```{r export-clean-data}
+write.csv(data, "dataset/laptop_price_clean.csv", row.names = FALSE,
+          fileEncoding = "UTF-8")
+stopifnot(file.exists("dataset/laptop_price_clean.csv"), nrow(data) == 1275)
+```
+
+The cleaned dataset contains 1,275 observations and the parsed variables used
+by the Activity 2 analyses.
+
+# Summary
+
+- **Completed:**
+  - Loaded and inspected the raw laptop data.
+  - Checked missing values and basic validity conditions.
+  - Removed 28 repeated configurations, leaving 1,275 records.
+  - Parsed RAM, weight, screen resolution, storage, CPU, GPU, and operating system.
+  - Reviewed potential price outliers without deleting them.
+  - Saved the cleaned analytical dataset.
+- **Key findings:**
+  - No missing or invalid values were found.
+  - All CPU entries contain a numeric GHz value.
+  - The final data contain 1,275 records and 19 variables.
+- **Next steps:**
+  - Group or convert categorical variables as needed for ANOVA and regression.
+  - Check model assumptions and compare model performance on the test set.

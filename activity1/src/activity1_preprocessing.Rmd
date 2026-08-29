@@ -18,6 +18,16 @@ header-includes:
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, fig.pos = "H")
 library(dplyr)
+print_table <- function(x, caption, align = NULL, escape = TRUE,
+                        col.names = NULL) {
+  if (is.null(align)) align <- c("l", rep("|l", ncol(x)))
+  align[length(align)] <- paste0(align[length(align)], "|")
+  tab <- xtable::xtable(x, caption = caption, align = align)
+  print(tab, include.rownames = FALSE, table.placement = "H",
+        caption.placement = "bottom", hline.after = c(-1, 0, nrow(x)),
+        sanitize.text.function = if (escape) NULL else identity,
+        col.names = col.names, comment = FALSE, print.results = FALSE)
+}
 ```
 
 # Data Loading and Cleaning
@@ -61,8 +71,8 @@ validity <- data.frame(
     sum(df$salary_in_usd <= 0)
   )
 )
-knitr::kable(validity, format = "latex", booktabs = FALSE,
-             align = c("|l", "r|"))
+knitr::asis_output(print_table(validity, "Validity checks",
+                                align = c("|l", "r|")))
 ```
 
 All six checks return zero invalid records. No further treatment is needed.
@@ -163,14 +173,16 @@ job_mapping <- aggregate(job_title ~ job_category, df,
 job_mapping$Count <- as.integer(
   table(df$job_category)[job_mapping$job_category]
 )
-knitr::kable(job_mapping, format = "latex", longtable = TRUE,
-             align = c("|>{\\centering\\arraybackslash}m{0.18\\linewidth}",
-                       "m{0.63\\linewidth}",
-                       ">{\\centering\\arraybackslash}m{0.08\\linewidth}|"),
-             escape = FALSE, row.names = FALSE,
-             col.names = c("Job category",
-                           "\\multicolumn{1}{c|}{Exact job titles}",
-                           "Count"))
+knitr::asis_output(print_table(
+  job_mapping, "Job title mapping",
+  align = c("|>{\\centering\\arraybackslash}m{0.18\\linewidth}",
+            "m{0.63\\linewidth}",
+            ">{\\centering\\arraybackslash}m{0.08\\linewidth}|"),
+  escape = FALSE,
+  col.names = c("Job category",
+                "\\multicolumn{1}{c|}{Exact job titles}",
+                "Count")
+))
 ```
 
 # Encoding and Scaling
