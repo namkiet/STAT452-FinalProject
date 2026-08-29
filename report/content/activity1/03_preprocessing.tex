@@ -6,7 +6,10 @@ The raw dataset contains 607 observations and 12 variables. Checks of missing va
 categorical codes, remote-work ratios, and salary values found no missing or invalid records.
 The exported row-index variable was removed, followed by the identification of 42 exact
 duplicate profiles across the remaining fields. After removing one copy of each exact duplicate
-profile, 565 records remained for analysis.
+profile, 565 records remained for analysis. We decided to remove these duplicates
+because retaining identical profiles would give repeated records disproportionate
+influence in group comparisons and could make predictive performance look better than
+it is.
 
 \subsection{Variable Selection and Outliers}
 

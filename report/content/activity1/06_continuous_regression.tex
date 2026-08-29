@@ -11,11 +11,17 @@ on the independent test set.
 
 \subsection{Modeling Strategy}
 
+Multiple linear regression estimates the mean response from several predictors at
+once. Here the response is salary, so a coefficient describes an adjusted association
+with salary while the other included predictors are held fixed.
+
 After exact duplicates were removed, the analytical sample contained 565
 observations. A fixed random split assigned 452 observations (80\%) to training and
 113 (20\%) to an independent test set. Country pooling, factor levels, the Box--Cox
 choice, VIF decisions, BIC selection, and interaction estimation used training data
-only. The test set was opened once after both specifications had been fixed.
+only. We chose this split to separate model development from final evaluation and
+opened the test set once after both specifications had been fixed, so the reported
+prediction errors are not used to choose the model.
 
 The full candidate model included work year, experience level, employment type, job
 category, remote-work ratio, company size, employee residence, company location, and
@@ -30,9 +36,17 @@ produced severe multicollinearity. Company location was removed because residenc
 more directly represents the worker's labor market. The derived indicator
 \texttt{same\_country} was retained as a compact measure of cross-border employment;
 it does not recreate the removed location dummy set (Appendix~\ref{tab:a1-app-vif-comparison}).
+Multicollinearity means that predictors contain overlapping information, making
+individual coefficients unstable. The variance inflation factor (VIF) measures how
+much a coefficient's variance is inflated by this overlap; it is a diagnostic for
+interpretation, not a test of causality. We removed company location rather than
+residence because residence more directly represents the employee's labor market,
+while keeping both would duplicate geographic information.
 
 \subsection{Assumption Checks and Transformation}
 
+The Box--Cox transformation is a data-driven family of power transformations used
+to make the response distribution and residual behavior more suitable for regression.
 The Box--Cox profile estimated $\hat{\lambda}=0.32$ with a 95\% profile interval
 $[0.26,0.38]$, which contains the interpretable cube-root value $1/3$. Salaries were
 therefore modeled as
@@ -41,14 +55,25 @@ therefore modeled as
 \]
 This choice was supported by the likelihood profile and improved residual shape; it
 was not needed to rescue a failed constant-variance assumption. The
-Breusch--Pagan test did not reject homoscedasticity on either the raw scale
+Breusch--Pagan test checks whether residual variance changes with the predictors:
+\begin{equation}
+  H_0: \text{residual variance is constant (homoscedasticity)},
+  \qquad
+  H_1: \text{residual variance is non-constant}.
+\end{equation}
+It did not reject homoscedasticity on either the raw scale
 ($\mathrm{BP}=26.76$, $p=0.2204$) or cube-root scale
 ($\mathrm{BP}=22.10$, $p=0.4540$). Predictions were returned to dollars with
-Duan's smearing correction. The supporting profile and Q--Q comparison are provided
+Duan's smearing correction, which adjusts retransformed predictions for the
+nonlinearity of the transformation. We used the cube-root form because it was
+supported by the likelihood profile and improved residual shape, not merely because
+it changed a significance test. The supporting profile and Q--Q comparison are provided
 in Appendix~\ref{fig:a1-app-transformation}.
 
 \subsection{Variable Selection and Final Model}
 
+The Bayesian information criterion (BIC) is a model-selection score that balances
+fit against the number of estimated parameters, penalizing unnecessary complexity.
 Backward elimination minimized
 $\mathrm{BIC}=-2\log L+k\log(452)$ from the reduced cube-root model. It removed work
 year, employment type, and remote-work ratio, leaving five factors:
@@ -60,7 +85,9 @@ Thus \texttt{same\_country} is used in the final additive model. Its conditional
 coefficient for working in a different country was $8.902$ on the transformed scale
 ($p=0.0128$). Because selection and inference use the same training sample, individual
 post-selection $p$-values are descriptive; the independent test results provide the
-forecasting assessment.
+forecasting assessment. We retained BIC as the selection rule because the goal is a
+compact interpretable model, while the untouched test set determines whether that
+compactness costs predictive accuracy.
 
 \begin{table}[H]
   \centering
@@ -92,7 +119,14 @@ observations, but none was removed from the primary analysis
 Conditional Type~II tests show that employee residence has the strongest adjusted
 association with salary, followed by experience and job category. Company size and
 cross-border employment also remain significant after adjustment for the other
-selected factors.
+selected factors. For each factor, the Type~II test has:
+\begin{equation}
+  \begin{aligned}
+    H_0 &: \text{all coefficients for the factor are zero},\\
+    H_1 &: \text{at least one coefficient for the factor is nonzero}.
+  \end{aligned}
+\end{equation}
+Both hypotheses are conditional on the other terms in the model.
 
 \begin{table}[H]
   \centering
@@ -145,7 +179,15 @@ effect of relocating.
 
 RQ2 was addressed with one prespecified extension,
 \texttt{experience\_level:company\_size}, added to the five-factor model. Its omnibus
-training test was significant, $F(6,430)=4.426$, $p=0.000233$. The fitted profiles are
+training test was significant, $F(6,430)=4.426$, $p=0.000233$. The interaction test
+uses:
+\begin{equation}
+  \begin{aligned}
+    H_0 &: \text{all experience-by-size interaction coefficients are zero},\\
+    H_1 &: \text{at least one interaction coefficient is nonzero}.
+  \end{aligned}
+\end{equation}
+The fitted profiles are
 not parallel, with the largest difference appearing for executives in large
 companies.
 
@@ -187,7 +229,10 @@ cell-level associations are less stable because executive groups are sparse.
 
 On its single evaluation against the untouched test set, the additive BIC model
 reduced RMSE by 32.5\% and MAE by 40.4\% relative to the training-mean benchmark,
-with $R^2=0.5439$. The interaction model had higher point errors.
+with $R^2=0.5439$. RMSE is the square root of mean squared prediction error, so it
+penalizes large errors more strongly; MAE is the average absolute error; and $R^2$
+is the proportion of test-set variation explained relative to a mean benchmark.
+The interaction model had higher point errors.
 
 \begin{table}[H]
   \centering
@@ -219,18 +264,18 @@ with $R^2=0.5439$. The interaction model had higher point errors.
 Two sensitivity analyses were conducted to assess the robustness of the primary
 regression results.
 
-\textbf{Duplicate sensitivity.}
+\textbf{Duplicate sensitivity:}
 Retaining the 42 exact duplicates ($N=607$) caused backward BIC to drop
 \texttt{same\_country} and yielded apparently better predictive performance
-(RMSE \$35.3k; MAE \$27.0k; $R^2=.572$). However, duplicate profiles can cross
+(RMSE \$35.3k; MAE \$27.0k; $R^2=0.572$). However, duplicate profiles can cross
 the random train--test split and produce overly optimistic test performance.
 The deduplicated analysis therefore remains primary.
 
-\textbf{Influence sensitivity.}
+\textbf{Influence sensitivity:}
 Regression influence diagnostics flagged 65 of the 452 training observations.
 Refitting the analysis after excluding these observations produced only a modest
 change in out-of-sample performance: RMSE increased from \$51.3k to \$52.8k,
-$R^2$ decreased from .544 to .516, and MAE was nearly unchanged
+$R^2$ decreased from 0.544 to 0.516, and MAE was nearly unchanged
 (Appendix~\ref{sec:a1-app-regression}). The substantive conclusions were
 therefore not driven solely by influential observations, supporting retention
 of the full deduplicated training sample in the primary analysis.

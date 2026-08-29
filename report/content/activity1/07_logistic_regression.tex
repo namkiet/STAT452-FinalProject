@@ -1,5 +1,9 @@
 \section{Binary Logistic Regression}
 
+Binary logistic regression models the probability of an outcome with two categories.
+It links predictors to the log-odds of the outcome, keeping predicted probabilities
+between 0 and 1.
+
 \subsection{Binary Outcome Definition}
 To analyze the attributes that propel data professionals into the highest compensation tier, we define the binary response variable:
 \begin{equation}
@@ -10,14 +14,26 @@ To analyze the attributes that propel data professionals into the highest compen
   \end{cases}
 \end{equation}
 The 75th percentile salary threshold is estimated strictly from the 452 training observations as $Q_{3,\,\mathrm{training}} = \mathbf{\$150{,}000\text{ USD}}$. This definition creates a positive class prevalence of $25.7\%$ on the training set ($116/452$) and $25.7\%$ on the independent test set ($29/113$), maintaining zero data leakage across the partition.
+The 75th-percentile definition follows the assignment specification for the
+highest-compensation tier. The cutoff is estimated from training data so that the
+test outcomes do not influence the class definition.
 
 \subsection{Logistic Regression Specification and Separation Diagnostics}
 Candidate predictors include work year, experience level, employment type (grouped into Full-Time vs.\ Non-Full-Time), job category, remote work ratio, company size, employee residence group, and cross-border employer status (\texttt{same\_country}). 
 
-Contingency table audits confirm that all design matrix categories contain observations, avoiding complete separation. However, certain cells (e.g., Non-Full-Time contracts, European and Indian residences, Entry level) have few positive events, producing quasi-separation tendencies that widen Wald confidence intervals for extreme contrasts (e.g., Executive level).
+For an individual coefficient, the Wald test uses:
+\begin{equation}
+  H_0: \beta_j=0
+  \qquad \text{versus} \qquad
+  H_1: \beta_j\ne0.
+\end{equation}
+Thus, $H_0$ means that the predictor has no adjusted association with the log-odds.
+The reported $p$-values quantify evidence against this null hypothesis.
+
+Contingency table audits confirm that all design matrix categories contain observations, avoiding complete separation. Complete separation occurs when predictors perfectly divide the two outcome classes, so a finite logistic coefficient cannot be estimated. However, certain cells (e.g., Non-Full-Time contracts, European and Indian residences, Entry level) have few positive events, producing quasi-separation tendencies that widen Wald confidence intervals for extreme contrasts (e.g., Executive level).
 
 \subsection{Model Estimates, Odds Ratios, and Feature Importance}
-Table~\ref{tab:a1-logistic-estimates} reports the estimated slope coefficients ($\hat{\beta}$), standard errors, Wald $z$-values, odds ratios ($\text{OR} = \exp(\hat{\beta})$), 95\% Wald confidence intervals, and Average Marginal Effects (AME).
+Table~\ref{tab:a1-logistic-estimates} reports the estimated slope coefficients ($\hat{\beta}$), standard errors, Wald $z$-values, odds ratios ($\text{OR} = \exp(\hat{\beta})$), 95\% Wald confidence intervals, and Average Marginal Effects (AME). An odds ratio compares the odds for a one-unit or category change, while an AME is the average change in predicted probability across the observations.
 
 \begin{table}[H]
   \centering
@@ -58,7 +74,7 @@ Table~\ref{tab:a1-logistic-estimates} reports the estimated slope coefficients (
 \end{figure}
 
 \subsection{Cross-Validation Model Selection and Threshold Optimization}
-A stratified 5-fold cross-validation scheme with strict fold-local preprocessing was implemented to evaluate candidate specifications and optimize probability thresholds. For LASSO logistic regression, inner 5-fold CV was executed inside each outer training loop to tune $\lambda_{\min}$ without leakage.
+A stratified 5-fold cross-validation scheme repeatedly holds out each of five outcome-balanced folds to estimate out-of-sample performance. Strict fold-local preprocessing prevents information from a validation fold entering training. We selected the probability cutoff by cross-validation because the costs of false positives and false negatives need not be identical; the chosen cutoff therefore reflects the classification objective rather than the default value 0.5. For LASSO logistic regression, inner 5-fold CV was executed inside each outer training loop to tune $\lambda_{\min}$ without leakage. LASSO adds a penalty that shrinks some coefficients toward zero, which can simplify the model.
 
 \begin{table}[H]
   \centering
@@ -111,9 +127,11 @@ The locked model was evaluated on the untouched test set ($N=113$) at its pre-sp
   \label{tab:a1-logistic-confusion}
 \end{table}
 
-The test-set $\text{ROC-AUC} = 0.883$ and $\text{PR-AUC} = 0.722$ (nearly triple the $25.7\%$ naive class prior) confirm excellent discriminative capability. The Brier score of $0.123$ and Log-Loss of $0.364$ reflect well-calibrated predicted probabilities.
+The test-set $\text{ROC-AUC} = 0.883$ and $\text{PR-AUC} = 0.722$ (nearly triple the $25.7\%$ naive class prior) confirm excellent discriminative capability. ROC-AUC summarizes ranking performance across classification thresholds, while PR-AUC focuses on precision--recall trade-offs and is informative for an imbalanced positive class. The Brier score is the mean squared probability error, and Log-Loss penalizes confident wrong probabilities; lower values are better for both.
 
 \subsection{Substantive Drivers of Top-Tier Compensation}
-1. **Executive \& Senior Seniority**: Executive roles increase the odds of entering the top 25\% by $78\times$ ($\text{OR} = 78.00, p < 0.0001, \Delta P = +50.7\%$), while Senior roles increase odds by $17.5\times$ ($\text{OR} = 17.48, p = 0.0008, \Delta P = +33.3\%$).
-2. **Technical Specialization**: ML/AI Engineering increases top-tier odds by $20.0\times$ ($\text{OR} = 19.97, p < 0.0001, \Delta P = +34.8\%$), and Management/Lead roles increase odds by $7.8\times$ ($\text{OR} = 7.82, p = 0.0001, \Delta P = +23.9\%$) relative to Data Analysts.
-3. **Geographic Barrier**: International residency outside the United States is the primary structural barrier, reducing the probability of achieving top-quartile income by $30.6\%$ to $36.9\%$ percentage points.
+\begin{enumerate}
+  \item \textbf{Executive and seniority:} Executive roles increase the odds of entering the top 25\% by $78\times$ ($\text{OR} = 78.00, p < 0.0001, \Delta P = +50.7\%$), while Senior roles increase odds by $17.5\times$ ($\text{OR} = 17.48, p = 0.0008, \Delta P = +33.3\%$).
+  \item \textbf{Technical specialization:} ML/AI Engineering increases top-tier odds by $20.0\times$ ($\text{OR} = 19.97, p < 0.0001, \Delta P = +34.8\%$), and Management/Lead roles increase odds by $7.8\times$ ($\text{OR} = 7.82, p = 0.0001, \Delta P = +23.9\%$) relative to Data Analysts.
+  \item \textbf{Geographic barrier:} International residency outside the United States is the primary structural barrier, reducing the probability of achieving top-quartile income by $30.6\%$ to $36.9\%$ percentage points.
+\end{enumerate}
