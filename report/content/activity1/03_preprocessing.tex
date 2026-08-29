@@ -33,3 +33,51 @@ for that analysis. For the predictive models, any dummy-variable structure, refe
 centering, and scaling are learned from the training data only and then applied unchanged to the
 test data to prevent information leakage. After preprocessing, the final analytical dataset contained
 565 observations and 10 variables.
+
+\begin{figure}[htbp]
+    \vspace{1.5\baselineskip}
+    \centering
+    \resizebox{\textwidth}{!}{
+    \begin{tikzpicture}[
+        node distance=1.2cm,
+        box/.style={
+            draw,
+            rounded corners,
+            align=center,
+            minimum width=3cm,
+            minimum height=1.3cm,
+            inner sep=5pt
+        },
+        arrow/.style={-{Latex[length=2.5mm]}, thick}
+    ]
+
+    \node[box] (raw) {
+        \textbf{Raw Data}\\
+        $607 \times 12$
+    };
+
+    \node[box, right=of raw] (clean) {
+        \textbf{Cleaning}\\
+        Remove row index\\
+        $-42$ duplicates
+    };
+
+    \node[box, right=of clean] (feature) {
+        \textbf{Analytical Preparation}\\
+        5 job categories\\
+        10 outliers retained
+    };
+
+    \node[box, right=of feature] (final) {
+        \textbf{Final Data}\\
+        $565 \times 10$
+    };
+
+    \draw[arrow] (raw) -- (clean);
+    \draw[arrow] (clean) -- (feature);
+    \draw[arrow] (feature) -- (final);
+
+    \end{tikzpicture}
+    }
+    \caption{Data preprocessing pipeline for Activity 1.}
+\end{figure}

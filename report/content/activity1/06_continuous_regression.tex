@@ -214,18 +214,52 @@ with $R^2=0.5439$. The interaction model had higher point errors.
   \label{fig:a1-observed-predicted}
 \end{figure}
 
-\subsection{Sensitivity, Limitations, and Answers}
+\subsection{Sensitivity Analysis}
 
-Retaining 42 duplicates ($N=607$) caused BIC to drop \texttt{same\_country} and yielded
-apparently better metrics (RMSE \$35.3k; MAE \$27.0k; $R^2=.572$), but duplicate
-profiles can cross the split. Influence sensitivity flagged 65/452 rows; excluding
-them raised RMSE from \$51.3k to \$52.8k and lowered $R^2$ from .544 to .516,
-while MAE was nearly unchanged (Appendix~\ref{sec:a1-app-regression}). The primary
-model remains unchanged; results are associational because the survey is self-reported
-and geographically concentrated.
+Two sensitivity analyses were conducted to assess the robustness of the primary
+regression results.
 
-For RQ1, the five-factor additive model provides the primary salary prediction, with
-employee residence and experience showing the strongest adjusted statistical
+\textbf{Duplicate sensitivity.}
+Retaining the 42 exact duplicates ($N=607$) caused backward BIC to drop
+\texttt{same\_country} and yielded apparently better predictive performance
+(RMSE \$35.3k; MAE \$27.0k; $R^2=.572$). However, duplicate profiles can cross
+the random train--test split and produce overly optimistic test performance.
+The deduplicated analysis therefore remains primary.
+
+\textbf{Influence sensitivity.}
+Regression influence diagnostics flagged 65 of the 452 training observations.
+Refitting the analysis after excluding these observations produced only a modest
+change in out-of-sample performance: RMSE increased from \$51.3k to \$52.8k,
+$R^2$ decreased from .544 to .516, and MAE was nearly unchanged
+(Appendix~\ref{sec:a1-app-regression}). The substantive conclusions were
+therefore not driven solely by influential observations, supporting retention
+of the full deduplicated training sample in the primary analysis.
+
+
+\subsection{Conclusions}
+
+\subsubsection{Research questions.}
+For RQ1, the five-factor additive model provides the primary salary prediction,
+with employee residence and experience showing the strongest adjusted statistical
 signals. For RQ2, experience and company size exhibit a statistically significant
 interaction, although the interaction model does not improve predictive accuracy
 over the additive specification.
+
+\subsubsection{Limitations and potential improvements.}
+The analysis remains subject to several limitations:
+\begin{itemize}
+    \item \textbf{Model stability.} Results are based on a single train--test split;
+    repeated nested cross-validation could assess the stability of model selection
+    and predictive performance across resamples.
+
+    \item \textbf{Extreme salaries.} Although influence sensitivity did not materially
+    change the conclusions, robust or quantile regression could reduce sensitivity
+    to extreme observations and examine effects across the income distribution.
+
+    \item \textbf{Geographic sparsity.} Several countries have limited representation
+    and were pooled into \texttt{Other}; with more observations, hierarchical partial
+    pooling could provide more stable country-specific estimates.
+\end{itemize}
+
+\noindent The findings should therefore be interpreted as adjusted associations rather than
+causal effects.

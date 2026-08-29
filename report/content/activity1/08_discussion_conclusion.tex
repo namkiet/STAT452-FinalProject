@@ -1,52 +1,60 @@
-\section{Summary and Synthesis}
+\section{Summary}
 
-\subsection{Integrated Discussion}
 \subsubsection{RQ1: Salary Forecasting and Key Salary Drivers}
-Continuous salary is best represented by the five-factor backward-BIC cube-root OLS
-model. On the independent test set ($N=113$), it achieved RMSE \$51,258.68, MAE
-\$34,044.39, and $R^2=0.5439$. Employee residence ($F=63.71$) and experience level
-($F=30.71$) showed the strongest adjusted associations with salary, followed by job category
-($F=10.92$), company size ($F=6.17$), and cross-border status ($F=6.24$).
-Work year, employment type, and remote-work ratio were removed by backward BIC.
+
+The five-factor backward-BIC cube-root OLS model provides the primary salary
+forecast, explaining 54.4\% of out-of-sample salary variation and substantially
+improving on the mean benchmark. Employee residence and experience level show
+the strongest adjusted statistical signals, followed by job category, company
+size, and cross-border status.
 
 \subsubsection{RQ2: Group Differences and Interaction Effects}
-Substantial structural premiums characterize the global compensation distribution:
-\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Experience premium}: For a representative baseline profile, Senior
-  and Executive experience correspond to adjusted increases of \$46,927 and
-  \$111,119, respectively.
-  \item \textbf{Role specialization}: Changing the baseline role from Data Analyst
-  to ML/AI Engineer corresponds to an adjusted increase of \$42,119.
-  \item \textbf{Geographic disparity}: Changing residence from the United States to
-  India corresponds to an adjusted decrease of \$65,010; this is associational, not
-  a causal relocation effect.
-  \item \textbf{Interaction}: Experience by company size is significant in training
-  ($F(6,430)=4.426$, $p=0.000233$), with an Executive--Entry contrast of \$183,077
-  at large firms. Its test errors are nevertheless higher than the additive model.
-\end{itemize}
+
+Both factorial ANOVA and regression provide evidence of systematic salary
+differences across groups and a significant Experience Level $\times$ Company
+Size interaction. Regression further quantifies these differences on the adjusted
+dollar scale, with particularly large premiums for senior and executive experience.
+However, adding the interaction worsens out-of-sample prediction, so it is retained
+for structural interpretation rather than forecasting.
 
 \subsubsection{RQ3: Probability of Top-Tier Income}
-Entry into the top 25\% compensation tier ($> \$150{,}000\text{ USD}$) is accurately modeled by the **Unregularized Logistic Classifier**, achieving out-of-sample $\text{ROC-AUC} = \mathbf{0.883}$, $\text{PR-AUC} = \mathbf{0.722}$, $\text{Accuracy} = \mathbf{77.0\%}$, $\text{Recall} = \mathbf{69.0\%}$, and $\text{Specificity} = \mathbf{79.8\%}$ at the CV-optimized threshold $c^* = 0.355$. Executive experience ($\text{OR} = 78.00, \text{AME} = +50.7\%$), ML/AI engineering ($\text{OR} = 19.97, \text{AME} = +34.8\%$), Senior experience ($\text{OR} = 17.48, \text{AME} = +33.3\%$), and US residency are the paramount determinants of high-earner status.
 
-\subsection{Activity 1 Conclusions}
-\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Conclusion 1 (Forecasting)}: The five-factor additive model explains
-  54.4\% of out-of-sample salary variation and improves RMSE by 32.5\% over the
-  mean benchmark.
-  \item \textbf{Conclusion 2 (Structure)}: Executive compensation varies with
-  company size, but the simpler additive specification remains the primary forecast
-  because the interaction does not improve test point accuracy.
-  \item \textbf{Conclusion 3 (Classification)}: Top-quartile earners are identified with high discrimination ($\text{AUC} = 0.883$), primarily separated by seniority and technical domain specialization.
-\end{enumerate}
+The logistic classifier shows strong out-of-sample discrimination of top-quartile
+earners (ROC-AUC $=0.883$). Executive and Senior experience and ML/AI
+specialization show the strongest positive adjusted associations with top-tier
+salary status, while residence geography is also an important predictor.
 
 \subsection{Recommendations}
+
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{For Practitioners}: Transitioning from general analytics to specialized ML/AI engineering and attaining senior/executive milestones provide the highest return on compensation.
-  \item \textbf{For Organizations}: Global compensation strategies must account for geographic cost baselines while structuring competitive senior retention packages against US enterprise benchmarks.
+
+    \item \textbf{Model selection:} The additive regression specification should
+    remain the primary model for continuous salary forecasting. Although the
+    experience-by-company-size interaction is statistically significant, its
+    additional complexity does not improve out-of-sample predictive accuracy.
+
+    \item \textbf{Classification:} The logistic model can be used to characterize
+    profiles associated with top-tier compensation, but predictions for sparsely
+    represented groups should be interpreted cautiously because their effect
+    estimates have greater uncertainty.
+
 \end{itemize}
 
+
 \subsection{Limitations and Further Work}
-\paragraph{Limitations:} The dataset reflects self-reported survey observations with moderate sample size ($N=565$), geographic concentration (US/Europe), and unmeasured confounders (individual education, technical certifications, industry sector).
-\paragraph{Further Work:} A larger survey with education, industry, and repeated
-country samples would allow more stable interaction estimates and hierarchical
-country effects. External validation is needed before operational salary prediction.
+
+\paragraph{Limitations.}
+The dataset consists of self-reported observational data with a moderate sample size
+($N=565$), geographic concentration in the United States and Europe, and limited
+observations for several country and factor combinations. Important salary-related
+characteristics such as education, technical certifications, and industry sector are
+also unavailable. The reported relationships should therefore be interpreted as
+adjusted associations rather than causal effects.
+
+\paragraph{Further Work.}
+Future data collection should include broader and repeated country samples together
+with education, industry, and certification information. With larger geographic
+samples, hierarchical partial pooling could provide more stable country-level
+estimates than coarse country grouping. Repeated validation across resamples and
+external datasets would further assess model stability and generalizability before
+operational salary prediction.
