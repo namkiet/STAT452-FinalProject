@@ -1,6 +1,6 @@
 ---
-title: "Combined Sequential Two-Way ANOVA Analyses"
-author: "Kiet Trinh"
+title: "Focused ANOVA Analyses of Data Science Salaries"
+author: "Huy Tran"
 date: "`r Sys.Date()`"
 output:
   pdf_document:
@@ -9,407 +9,482 @@ output:
 knit: "(function(input, encoding) rmarkdown::render(input, output_dir = 'output', encoding = encoding))"
 header-includes:
   - \usepackage{float}
-  - \usepackage{booktabs}
 ---
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE, fig.pos = "H", message = FALSE, warning = FALSE)
-library(dplyr)
-library(ggplot2)
+knitr::opts_knit$set(root.dir = "..")
 library(car)
-library(emmeans)
-library(effectsize)
-# Set sum-to-zero contrasts for valid Type III tests
+library(sandwich)
 options(contrasts = c("contr.sum", "contr.poly"))
+
+bordered_table <- function(x, caption, digits = 4) {
+  align <- paste0("|", paste(c("l", rep("r", ncol(x) - 1)), collapse = "|"), "|")
+  cat("\\begin{table}[H]\n\\centering\n")
+  print(knitr::kable(x, format = "latex", booktabs = FALSE,
+                     align = align, digits = digits))
+  cat(sprintf("\\caption{%s}\n\\end{table}\n\n", caption))
+}
+
+format_p <- function(x) ifelse(x < 0.0001, "<0.0001", sprintf("%.4f", x))
 ```
 
-```{r load-data, include=FALSE}
+# 1. Data preparation
+
+```{r load-and-prepare}
 df <- read.csv("dataset/salaries_clean.csv")
-```
 
-```{r prep-factors, include=FALSE}
-df <- df %>%
-  mutate(
-    experience_level = factor(
-      experience_level, levels = c("EN", "MI", "SE", "EX")
-    ),
-    company_size = factor(company_size, levels = c("S", "M", "L")),
-    work_year = factor(work_year, levels = c("2020", "2021", "2022")),
-    job_category = factor(job_category),
-    remote_ratio = factor(remote_ratio, levels = c(0, 50, 100),
-                          labels = c("On-site", "Hybrid", "Fully remote")),
-    employment_type = factor(employment_type),
-    log_salary = log(salary_in_usd),
-    region_group = case_when(
-      employee_residence %in% c("US", "CA", "MX", "PR") ~ "North America",
-      employee_residence %in% c(
-        "GB", "FR", "DE", "ES", "IT", "NL", "BE", "CH", "AT", "DK",
-        "IE", "PT", "GR", "PL", "CZ", "RO", "BG", "EE", "HR", "SI",
-        "LU", "MT", "MD", "RS", "UA", "TR", "RU"
-      ) ~ "Europe",
-      employee_residence %in% c("IN", "CN", "JP", "HK", "SG", "MY", "PH", "VN", "PK", "KR") ~ "Asia",
-      TRUE ~ "Other"
-    ),
-    company_region_group = case_when(
-      company_location %in% c("US", "CA", "MX", "PR") ~ "North America",
-      company_location %in% c(
-        "GB", "FR", "DE", "ES", "IT", "NL", "BE", "CH", "AT", "DK",
-        "IE", "PT", "GR", "PL", "CZ", "RO", "BG", "EE", "HR", "SI",
-        "LU", "MT", "MD", "RS", "UA", "TR", "RU"
-      ) ~ "Europe",
-      company_location %in% c("IN", "CN", "JP", "HK", "SG", "MY", "PH", "VN", "PK", "KR") ~ "Asia",
-      TRUE ~ "Other"
-    )
-  ) %>%
-  mutate(
-    region_group = factor(region_group, levels = c("North America", "Europe", "Asia", "Other")),
-    company_region_group = factor(company_region_group, levels = c("North America", "Europe", "Asia", "Other"))
-  )
-```
-
-```{r result-helper, include=FALSE}
-show_full_model_results <- function(model, caption, anova_table = NULL) {
-  if (!is.null(anova_table)) {
-    print(knitr::kable(anova_table, format = "latex", booktabs = TRUE,
-                       caption = paste(caption, "ANOVA table")))
-  }
-
-  coefficient_table <- as.data.frame(summary(model)$coefficients)
-  print(knitr::kable(coefficient_table, format = "latex", booktabs = TRUE,
-                     digits = 5,
-                     caption = paste(caption, "coefficient summary")))
-
-  fit_table <- data.frame(
-    R_squared = summary(model)$r.squared,
-    Adjusted_R_squared = summary(model)$adj.r.squared,
-    Residual_standard_error = summary(model)$sigma,
-    Observations = nobs(model)
-  )
-  print(knitr::kable(fit_table, format = "latex", booktabs = TRUE,
-                     digits = 5,
-                     caption = paste(caption, "model fit statistics")))
-}
-```
-
-# 1. Data preparation and grouping
-
-The ANOVA analyses use the cleaned salary dataset. No train-test split is needed because these are inferential analyses rather than predictive model evaluation. The response variable is `log_salary = log(salary_in_usd)`.
-
-The categorical variables used in the analyses are `company_size`, `experience_level`, `work_year`, `job_category`, `remote_ratio`, and `employment_type`. The original geographic variables were grouped as follows:
-
-- `employee_residence` -> `region_group`
-- `company_location` -> `company_region_group`
-
-Both geographic variables were collapsed into North America, Europe, Asia, and Other. `remote_ratio` was converted from percentages into On-site, Hybrid, and Fully remote. These transformations reduce sparse categories and make the two-way comparisons interpretable.
-
-```{r grouping-summary, echo=FALSE}
-grouping_summary <- bind_rows(
-  as.data.frame(table(df$region_group)) %>% transmute(Variable = "region_group", Level = as.character(Var1), Count = Freq),
-  as.data.frame(table(df$company_region_group)) %>% transmute(Variable = "company_region_group", Level = as.character(Var1), Count = Freq),
-  as.data.frame(table(df$remote_ratio)) %>% transmute(Variable = "remote_ratio", Level = as.character(Var1), Count = Freq),
-  as.data.frame(table(df$employment_type)) %>% transmute(Variable = "employment_type", Level = as.character(Var1), Count = Freq)
+north_america <- c("US", "CA", "MX", "PR")
+europe <- c(
+  "GB", "FR", "DE", "ES", "IT", "NL", "BE", "CH", "AT", "DK",
+  "IE", "PT", "GR", "PL", "CZ", "RO", "BG", "EE", "HR", "SI",
+  "LU", "MT", "MD", "RS", "UA", "TR", "RU"
 )
-knitr::kable(grouping_summary, format = "latex", booktabs = TRUE,
-             caption = "Summary of grouped categorical variables")
+asia <- c("IN", "CN", "JP", "HK", "SG", "MY", "PH", "VN", "PK", "KR")
+
+df$company_region_group <- ifelse(
+  df$company_location %in% north_america, "North America",
+  ifelse(df$company_location %in% europe, "Europe",
+         ifelse(df$company_location %in% asia, "Asia", "Other"))
+)
+
+df$experience_level <- factor(df$experience_level,
+                              levels = c("EN", "MI", "SE", "EX"))
+df$company_size <- factor(df$company_size, levels = c("S", "M", "L"))
+df$company_region_group <- factor(
+  df$company_region_group,
+  levels = c("North America", "Europe", "Asia", "Other")
+)
+df$work_year <- factor(df$work_year, levels = c(2020, 2021, 2022))
+df$log_salary <- log(df$salary_in_usd)
 ```
 
-```{r location-cross-tab, echo=FALSE}
-knitr::kable(as.data.frame.matrix(table(df$region_group, df$company_region_group)),
-             format = "latex", booktabs = TRUE, align = "lcccc",
-             caption = "Employee residence region by company location region")
+Company location originally contains many countries represented by only a few
+observations. Fitting a separate effect for every country would create sparse or
+empty cells and unstable estimates. Countries are therefore grouped into North
+America, Europe, Asia, and Other. This retains broad geographic salary
+differences while keeping enough observations for estimation. The grouping is a
+practical approximation: it cannot represent economic differences among
+countries within the same region.
+
+Salary is analyzed on the natural-log scale because the original salary
+distribution is strongly right-skewed. Differences on this scale are
+multiplicative; exponentiating a mean log salary gives a geometric mean salary.
+
+```{r group-counts, results='asis', echo=FALSE}
+group_counts <- as.data.frame(table(df$company_region_group))
+names(group_counts) <- c("Company region", "Count")
+bordered_table(group_counts, "Observations in each grouped company region", 0)
 ```
 
-# 2. Two-way ANOVA analyses
+# 2. Experience, company size, and company region
 
-Each analysis tests a different pair of categorical factors against `log_salary`. Within each analysis, Phase 1 checks assumptions using Shapiro-Wilk, a residual Q-Q plot, and Levene's test. Phase 2 tests the interaction first and proceeds to simpler models only when the preceding model is not adequate.
+## 2.1 Problem statement
 
-## Analysis A: company size x experience level
+**Research question:** After controlling for company region, does mean log
+salary differ by experience level and company size, and does the association
+between company size and salary depend on experience level?
 
-This analysis follows the **generalized two-way ANOVA hierarchical framework** with the strict step-down reduction approach. The model hierarchy is tested in order: interaction → additive → single-factor → null. Once a model is adequate, later models are not fitted.
+The fitted model is
 
-Salary differences may depend jointly on employee experience and company size. The interaction tests whether the company-size salary difference changes across experience levels.
+\[
+\log(\text{salary}) \sim \text{experience level} \times
+\text{company size} + \text{company region}.
+\]
 
-The dependent variable is `Y = log_salary`, with two categorical factors:
-- `company_size` (S, M, L)
-- `experience_level` (EN, MI, SE, EX)
+Company region is included as an additive adjustment variable. The interaction
+of primary interest is experience level by company size.
 
-### Phase 1: Assumption diagnostics
+## 2.2 Model specification and fitted results
 
-Before interpreting any ANOVA models, you must verify the underlying assumptions. Fit the Full Interaction Model to extract the residuals for testing.
+The model is fitted on log salary using Type III tests because the group sizes
+are unbalanced.
 
-```{r levene-assumption, echo=FALSE}
-library(car)
-leveneTest(log_salary ~ company_size * experience_level, data = df)
-```
-
-**Hypothesis test:**
-
-**H0:** Variances across all company-size and experience-level combinations are equal; **H1:** at least two group variances are different.
-*   **Decision:** You want p $\geq$ 0.05 (Fail to reject H0). If p < 0.05, homogeneity assumption is VIOLATED. Consider data transformation or robust ANOVA.
-
-```{r shapiro-assumption, echo=FALSE}
-shapiro_resid <- shapiro.test(residuals(lm(log_salary ~ company_size * experience_level, data = df)))
-```
-
-**Hypothesis test:**
-
-**H0:** Residuals are normally distributed; **H1:** residuals are not normally distributed.
-*   **Decision:** You want p $\geq$ 0.05. (Note: For large sample sizes, rely more on visual Q-Q plots as Shapiro-Wilk becomes overly sensitive).
-
-```{r qq-plot-assumption, echo=FALSE, fig.height=4, fig.width=6}
-qqPlot(lm(log_salary ~ company_size * experience_level, data = df), main = "Residual Q-Q Plot")
-```
-
-The residual points should approximately follow the diagonal line. Strong curvature or large departures at the tails would indicate that the normality assumption is questionable. This plot should be interpreted together with the Shapiro-Wilk p-value, especially because the sample is large.
-
-### Phase 2: Model testing
-
-#### 2.1 Interaction model
-
-```{r primary-hierarchy, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-model_1 <- lm(log_salary ~ company_size * experience_level, data = df)
+```{r model-1-code}
+model_1 <- lm(
+  log_salary ~ experience_level * company_size + company_region_group,
+  data = df
+)
 anova_1 <- Anova(model_1, type = 3)
-p_int <- anova_1["company_size:experience_level", "Pr(>F)"]
+```
 
-cat("**H0:** There is no interaction between company size and experience level; symbolically, $(\\alpha\\beta)_{ij} = 0$ for all $i,j$.\n\n")
-cat("**H1:** There is an interaction between company size and experience level; symbolically, $(\\alpha\\beta)_{ij} \\ne 0$ for at least one $i,j$.\n\n")
-show_full_model_results(model_1, "Company size by experience level", anova_1)
-cat(sprintf("\nInteraction p-value: %.5f\n\n", p_int))
+```{r model-1-fit, results='asis', echo=FALSE}
+effect_rows_1 <- setdiff(rownames(anova_1), c("(Intercept)", "Residuals"))
 
-if (p_int < 0.05) {
-  final_model <- model_1
-  final_type <- "Interaction"
-  cat("**Decision: Reject H0. The interaction is significant. Stop here. The interaction model is retained, and additive, single-factor, and null models are not fitted.**\n\n")
-} else {
-  cat("**Decision: Fail to reject H0. Proceed to the additive model.**\n\n")
-  model_2 <- lm(log_salary ~ company_size + experience_level, data = df)
-  anova_2 <- Anova(model_2, type = 3)
-  p_A <- anova_2["company_size", "Pr(>F)"]
-  p_B <- anova_2["experience_level", "Pr(>F)"]
-  cat("#### 2.2 Additive model\n\n")
-  cat("**H0A:** company size has no main effect, $\\alpha_i = 0$ for all $i$; **H1A:** at least one $\\alpha_i \\ne 0$.\n\n")
-  cat("**H0B:** experience level has no main effect, $\\beta_j = 0$ for all $j$; **H1B:** at least one $\\beta_j \\ne 0$.\n\n")
-  show_full_model_results(model_2, "Company size and experience level additive model", anova_2)
-  cat(sprintf("\ncompany size p-value: %.5f; experience level p-value: %.5f\n\n", p_A, p_B))
+effects_1 <- data.frame(
+  Effect = effect_rows_1,
+  Df = anova_1[effect_rows_1, "Df"],
+  F = anova_1[effect_rows_1, "F value"],
+  `p-value` = anova_1[effect_rows_1, "Pr(>F)"],
+  `Partial eta-squared` = anova_1[effect_rows_1, "Sum Sq"] /
+    (anova_1[effect_rows_1, "Sum Sq"] + anova_1["Residuals", "Sum Sq"]),
+  check.names = FALSE
+)
+effects_1$`p-value` <- format_p(effects_1$`p-value`)
+bordered_table(effects_1, "Type III tests for the fitted log-salary model")
+```
 
-  if (p_A < 0.05 && p_B < 0.05) {
-    final_model <- model_2
-    final_type <- "Additive"
-    cat("**Decision: Reject both main-effect null hypotheses. Stop at the additive model; single-factor and null models are not fitted.**\n\n")
-  } else {
-    cat("**Decision: At least one main-effect null hypothesis is not rejected. Proceed to single-factor models.**\n\n")
-    model_3a <- lm(log_salary ~ company_size, data = df)
-    model_3b <- lm(log_salary ~ experience_level, data = df)
-    p_3a <- Anova(model_3a, type = 3)["company_size", "Pr(>F)"]
-    p_3b <- Anova(model_3b, type = 3)["experience_level", "Pr(>F)"]
-    cat("#### 2.3 Single-factor models\n\n")
-    cat("**H0:** all group means for the factor are equal; symbolically, $\\mu_1 = \\cdots = \\mu_k$. **H1:** at least one group mean differs; symbolically, $\\mu_i \\ne \\mu_j$ for at least one pair.\n\n")
-    cat(sprintf("company size p-value: %.5f; experience level p-value: %.5f\n\n", p_3a, p_3b))
-    show_full_model_results(model_3a, "Company size single-factor model", Anova(model_3a, type = 3))
-    show_full_model_results(model_3b, "Experience level single-factor model", Anova(model_3b, type = 3))
+The conventional tests find differences associated with experience, company
+size, and company region, plus a small experience-by-size interaction. These
+results are checked against the model assumptions below.
 
-    if (p_3a < 0.05 || p_3b < 0.05) {
-      final_model <- if (p_3a < 0.05) model_3a else model_3b
-      final_type <- if (p_3a < 0.05) "Single_company_size" else "Single_experience_level"
-      cat("**Decision: At least one single-factor null hypothesis is rejected. Stop here; the null model is not fitted.**\n\n")
-    } else {
-      final_model <- lm(log_salary ~ 1, data = df)
-      final_type <- "Null"
-      cat("#### 2.4 Null model\n\n")
-      cat("**H0:** all population means equal the grand mean, $\\mu_1 = \\cdots = \\mu_k = \\mu$. **H1:** at least one population mean differs, $\\mu_i \\ne \\mu$.\n\n")
-      cat("**Decision: Fail to reject both single-factor null hypotheses. Retain the null model; no post-hoc testing is required.**\n\n")
-      show_full_model_results(final_model, "Null model")
-    }
-  }
+## 2.3 Assumption checks
+
+Residual normality and equality of group variances are checked after fitting.
+
+```{r model-1-assumptions, results='asis', echo=FALSE}
+shapiro_1 <- shapiro.test(residuals(model_1))
+levene_1 <- leveneTest(
+  log_salary ~ interaction(experience_level, company_size,
+                           company_region_group),
+  data = df
+)
+
+assumptions_1 <- data.frame(
+  Test = c("Shapiro-Wilk", "Levene"),
+  Statistic = c(unname(shapiro_1$statistic), levene_1[1, "F value"]),
+  `p-value` = c(shapiro_1$p.value, levene_1[1, "Pr(>F)"]),
+  check.names = FALSE
+)
+assumptions_1$`p-value` <- format_p(assumptions_1$`p-value`)
+bordered_table(assumptions_1, "Assumption checks for Model 1")
+```
+
+```{r model-1-diagnostics, echo=FALSE, fig.width=7, fig.height=2.8, fig.cap="Residual diagnostics for Model 1"}
+par(mfrow = c(1, 2))
+qqnorm(residuals(model_1), main = "Normal Q-Q plot")
+qqline(residuals(model_1), col = "steelblue", lwd = 2)
+plot(fitted(model_1), residuals(model_1), pch = 16, col = "gray40",
+     xlab = "Fitted log salary", ylab = "Residual", main = "Residuals vs fitted")
+abline(h = 0, col = "steelblue", lwd = 2)
+par(mfrow = c(1, 1))
+```
+
+Both tests reject their null hypotheses. The log transformation does not fully
+resolve non-normality or unequal variance, and the smallest experience-by-size
+cell has only three observations. Conventional p-values are therefore treated
+as approximate.
+
+## 2.4 Remedy: HC3 robust tests
+
+HC3 replaces the conventional covariance estimate with one that is robust to
+heteroskedasticity and gives extra protection against influential observations.
+It does not make the residuals normal or repair sparse cells, but it provides a
+more defensible sensitivity analysis for the unequal variances observed here.
+
+```{r model-1-hc3, results='asis', echo=FALSE}
+hc3_1 <- Anova(model_1, type = 3, white.adjust = "hc3")
+hc3_rows <- setdiff(rownames(hc3_1), c("(Intercept)", "Residuals"))
+hc3_results <- data.frame(
+  Effect = hc3_rows,
+  Df = hc3_1[hc3_rows, "Df"],
+  `HC3 F` = hc3_1[hc3_rows, "F"],
+  `HC3 p-value` = hc3_1[hc3_rows, "Pr(>F)"],
+  check.names = FALSE
+)
+hc3_results$`HC3 p-value` <- format_p(hc3_results$`HC3 p-value`)
+bordered_table(hc3_results, "HC3 robust Type III tests for Model 1")
+```
+
+HC3 retains the experience, company-size, and region results but not the
+interaction (\(p=0.1154\)). Evidence for interaction is therefore not robust;
+the interaction plot is read descriptively. None of these associations
+establishes causality.
+
+## 2.5 HC3-adjusted marginal contrasts
+
+Ordinary Tukey HSD is not used because homogeneity of variance failed and final
+inference uses HC3. Pairwise contrasts of model-adjusted marginal means instead
+use the HC3 covariance matrix with Holm multiplicity correction.
+
+```{r model-1-robust-contrasts, results='asis', echo=FALSE}
+hc3_vcov <- vcovHC(model_1, type = "HC3")
+
+robust_marginal_contrasts <- function(variable) {
+  factor_levels <- levels(df[[variable]])
+  designs <- lapply(factor_levels, function(factor_level) {
+    grid <- expand.grid(
+      experience_level = levels(df$experience_level),
+      company_size = levels(df$company_size),
+      company_region_group = levels(df$company_region_group)
+    )
+    grid[[variable]] <- factor(factor_level, levels = factor_levels)
+    colMeans(model.matrix(delete.response(terms(model_1)), grid))
+  })
+  names(designs) <- factor_levels
+
+  comparisons <- combn(factor_levels, 2, simplify = FALSE)
+  result <- do.call(rbind, lapply(comparisons, function(pair) {
+    contrast <- designs[[pair[2]]] - designs[[pair[1]]]
+    estimate <- sum(contrast * coef(model_1))
+    standard_error <- sqrt(drop(t(contrast) %*% hc3_vcov %*% contrast))
+    p_value <- 2 * pt(-abs(estimate / standard_error), df.residual(model_1))
+    data.frame(
+      Comparison = paste(pair[2], "vs", pair[1]),
+      `Salary ratio` = exp(estimate),
+      `Raw p-value` = p_value,
+      check.names = FALSE
+    )
+  }))
+  result$`Holm p-value` <- p.adjust(result$`Raw p-value`, method = "holm")
+  result$`Raw p-value` <- format_p(result$`Raw p-value`)
+  result$`Holm p-value` <- format_p(result$`Holm p-value`)
+  result
 }
+
+experience_contrasts <- robust_marginal_contrasts("experience_level")
+size_contrasts <- robust_marginal_contrasts("company_size")
+region_contrasts <- robust_marginal_contrasts("company_region_group")
+
+bordered_table(experience_contrasts,
+               "HC3-adjusted marginal contrasts for experience level")
+bordered_table(size_contrasts,
+               "HC3-adjusted marginal contrasts for company size")
+bordered_table(region_contrasts,
+               "HC3-adjusted marginal contrasts for company region")
 ```
 
-```{r additional-anova-helper, include=FALSE}
-show_additional_model <- function(model, caption, levene_formula = NULL,
-                                  include_assumptions = TRUE) {
-  show_full_model_results(model, caption,
-                          Anova(model, type = 3, singular.ok = TRUE))
-  if (include_assumptions) {
-    shapiro_result <- shapiro.test(residuals(model))
-    cat("**Normality assumption: H0: residuals are normally distributed; H1: residuals are not normally distributed.**\n\n")
-    print(knitr::kable(data.frame(`W statistic` = unname(shapiro_result$statistic),
-                                  `p-value` = shapiro_result$p.value),
-                       format = "latex", booktabs = TRUE,
-                       caption = "Shapiro-Wilk test for normality of residuals"))
-    qqnorm(residuals(model), main = "Residual Q-Q plot")
-    qqline(residuals(model), col = "steelblue")
-    if (!is.null(levene_formula)) {
-      cat("**Homogeneity assumption: H0: residual variances are equal across groups; H1: at least two group variances are different.**\n\n")
-      print(knitr::kable(as.data.frame(leveneTest(levene_formula, data = df)),
-                         format = "latex", booktabs = TRUE,
-                         caption = "Levene test for equal variances"))
-    }
-  }
-}
+Senior and Executive salaries are higher than Entry and Mid-level salaries in
+the adjusted contrasts. Large companies differ clearly from Medium companies,
+while the other size contrasts are not clear. North America is higher than each
+other region. The contrasts are associations, not causal effects.
 
-run_additional_anova <- function(factor_a, factor_b, label_a, label_b) {
-  interaction_formula <- as.formula(paste("log_salary ~", factor_a, "*", factor_b), env = .GlobalEnv)
-  interaction_model <- do.call(lm, list(formula = interaction_formula, data = df))
-  interaction_table <- Anova(interaction_model, type = 3, singular.ok = TRUE)
-  p_interaction <- interaction_table[paste0(factor_a, ":", factor_b), "Pr(>F)"]
-  if (is.na(p_interaction)) p_interaction <- 1
+## 2.6 Adjusted interaction plot
 
-  cat("### Phase 1: Assumption diagnostics\n\n")
-  cat("The full interaction model is used to check assumptions before testing the ANOVA effects.\n\n")
-  cat("**Normality H0: residuals are normally distributed; H1: residuals are not normally distributed.**\n\n")
-  cat("**Homogeneity H0: variances are equal across all factor combinations; H1: variances are not equal across all factor combinations.**\n\n")
-  shapiro_result <- shapiro.test(residuals(interaction_model))
-  print(knitr::kable(data.frame(`W statistic` = unname(shapiro_result$statistic),
-                                `p-value` = shapiro_result$p.value),
-                     format = "latex", booktabs = TRUE,
-                     caption = "Shapiro-Wilk test for full-model residuals"))
-  qqnorm(residuals(interaction_model), main = "Q-Q plot: full interaction model")
-  qqline(residuals(interaction_model), col = "steelblue")
-  cat("The Q-Q plot should show residual points approximately following the diagonal line. Strong curvature or large tail departures would indicate questionable normality; this visual check is considered together with the Shapiro-Wilk p-value.\n\n")
-  print(knitr::kable(as.data.frame(leveneTest(interaction_formula, data = df)),
-                     format = "latex", booktabs = TRUE,
-                     caption = "Levene test for full interaction groups"))
-  cat("\n### Phase 2: Model testing\n\n")
-  cat("#### 2.1 Interaction model\n\n")
-  cat("Model: `log_salary ~", factor_a, "*", factor_b, "`\n\n")
-  cat("**H0: There is no interaction between", label_a, "and", label_b, "; symbolically, $(\\alpha\\beta)_{ij} = 0$ for all $i,j$.**\n\n")
-  cat("**H1: There is an interaction between", label_a, "and", label_b, "; symbolically, $(\\alpha\\beta)_{ij} \\ne 0$ for at least one $i,j$.**\n\n")
-  show_additional_model(interaction_model, paste("Interaction model:", label_a, "by", label_b),
-                        include_assumptions = FALSE)
-  cat(sprintf("\nInteraction p-value: %.5f\n\n", p_interaction))
+Adjusted mean log salaries are predicted from Model 1 and averaged with equal
+weight across the four company regions.
 
-  if (p_interaction < 0.05) {
-    cat("**Decision: Reject H0. The interaction is significant. Stop the sequence and retain the interaction model.**\n\n")
-    return(invisible(interaction_model))
-  }
-
-  cat("**Decision: Fail to reject H0. Proceed to the additive model.**\n\n")
-  additive_formula <- as.formula(paste("log_salary ~", factor_a, "+", factor_b), env = .GlobalEnv)
-  additive_model <- do.call(lm, list(formula = additive_formula, data = df))
-  additive_table <- Anova(additive_model, type = 3, singular.ok = TRUE)
-  p_a <- additive_table[factor_a, "Pr(>F)"]
-  p_b <- additive_table[factor_b, "Pr(>F)"]
-  if (is.na(p_a)) p_a <- 1
-  if (is.na(p_b)) p_b <- 1
-
-  cat("#### 2.2 Additive model\n\n")
-  cat("Model: `log_salary ~", factor_a, "+", factor_b, "`\n\n")
-  cat("**H0A: There is no main effect of", label_a, "; symbolically, $\\alpha_i = 0$ for all $i$.**\n\n")
-  cat("**H1A: There is a main effect of", label_a, "; symbolically, $\\alpha_i \\ne 0$ for at least one $i$.**\n\n")
-  cat("**H0B: There is no main effect of", label_b, "; symbolically, $\\beta_j = 0$ for all $j$.**\n\n")
-  cat("**H1B: There is a main effect of", label_b, "; symbolically, $\\beta_j \\ne 0$ for at least one $j$.**\n\n")
-  show_additional_model(additive_model, paste("Additive model:", label_a, "and", label_b), interaction_formula)
-  cat(sprintf("\n%s p-value: %.5f; %s p-value: %.5f\n\n", label_a, p_a, label_b, p_b))
-
-  if (p_a < 0.05 && p_b < 0.05) {
-    cat("**Decision: Reject both main-effect null hypotheses. The additive model is adequate. Stop the sequence.**\n\n")
-    return(invisible(additive_model))
-  }
-
-  cat("**Decision: At least one main-effect null hypothesis is not rejected. Proceed to both single-factor models.**\n\n")
-  p_single <- c()
-  for (factor_name in c(factor_a, factor_b)) {
-    single_formula <- as.formula(paste("log_salary ~", factor_name), env = .GlobalEnv)
-    single_model <- do.call(lm, list(formula = single_formula, data = df))
-    single_table <- Anova(single_model, type = 3, singular.ok = TRUE)
-    p_value <- single_table[factor_name, "Pr(>F)"]
-    if (is.na(p_value)) p_value <- 1
-    p_single[factor_name] <- p_value
-    factor_label <- if (factor_name == factor_a) label_a else label_b
-    cat("#### 2.3 Single-factor model for", factor_label, "\n\n")
-    cat("Model: `log_salary ~", factor_name, "`\n\n")
-    cat("**H0: All", factor_label, "group means are equal; symbolically, $\\mu_1 = \\mu_2 = \\cdots = \\mu_k$.**\n\n")
-    cat("**H1: At least one", factor_label, "group mean differs; symbolically, $\\mu_i \\ne \\mu_j$ for at least one pair.**\n\n")
-    show_additional_model(single_model, paste("Single-factor model:", factor_label), single_formula)
-    cat(sprintf("\n%s p-value: %.5f\n\n", factor_label, p_value))
-  }
-
-  if (any(p_single < 0.05)) {
-    cat("**Decision: At least one single-factor null hypothesis is rejected. Stop the sequence; the null model is not fitted.**\n\n")
-    return(invisible(p_single))
-  }
-
-  cat("**Decision: Fail to reject both single-factor null hypotheses. Proceed to the null model.**\n\n")
-  null_model <- lm(log_salary ~ 1, data = df)
-  cat("#### 2.4 Null model\n\n")
-  cat("Model: `log_salary ~ 1`\n\n")
-  cat("**H0: All population means equal the grand mean; symbolically, $\\mu_1 = \\mu_2 = \\cdots = \\mu_k = \\mu$.**\n\n")
-  cat("**H1: At least one population mean differs from the grand mean; symbolically, $\\mu_i \\ne \\mu$ for at least one $i$.**\n\n")
-  qqnorm(residuals(null_model), main = "Residual Q-Q plot: null model")
-  qqline(residuals(null_model), col = "steelblue")
-  cat("Levene's test is not applicable to the null model because it has no grouping factor.\n\n")
-  invisible(null_model)
-}
+```{r model-1-interaction-plot, echo=FALSE, fig.width=7, fig.height=4.2, fig.cap="Region-adjusted interaction plot for experience level and company size"}
+adjustment_grid <- expand.grid(
+  experience_level = levels(df$experience_level),
+  company_size = levels(df$company_size),
+  company_region_group = levels(df$company_region_group)
+)
+adjustment_grid$adjusted_log_salary <- predict(model_1, adjustment_grid)
+adjusted_means <- aggregate(
+  adjusted_log_salary ~ experience_level + company_size,
+  data = adjustment_grid,
+  FUN = mean
+)
+adjusted_matrix <- xtabs(
+  adjusted_log_salary ~ experience_level + company_size,
+  data = adjusted_means
+)
+matplot(
+  adjusted_matrix,
+  type = "b", pch = c(16, 17, 15), lty = 1,
+  col = c("#0072B2", "#D55E00", "#009E73"),
+  xaxt = "n", xlab = "Experience level", ylab = "Adjusted mean log salary"
+)
+axis(1, at = seq_len(nrow(adjusted_matrix)), labels = rownames(adjusted_matrix))
+legend("topleft", legend = colnames(adjusted_matrix), title = "Company size",
+       col = c("#0072B2", "#D55E00", "#009E73"), pch = c(16, 17, 15), lty = 1)
 ```
 
-## Analysis B: work year x experience level
+The adjusted lines are non-parallel under the conventional model, but HC3 does
+not retain the interaction. The plot is therefore a descriptive summary of the
+fitted means, not robust confirmation of interaction.
 
-Salary growth over time may differ between experience levels. The interaction tests whether the time trend changes by experience.
+## 2.7 Interpretation
 
-```{r additional-work-year-experience, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-run_additional_anova("work_year", "experience_level", "work year", "experience level")
+The robust results support associations of salary with experience level,
+company size, and company region. They do not provide clear evidence that the
+company-size association varies by experience level. Robust marginal contrasts
+and the adjusted plot describe the sample pattern without changing that conclusion.
+
+## 2.8 Summary
+
+Log salary is associated with experience level, company size, and company
+region. The conventional model suggests an experience-by-size interaction, but
+HC3 does not retain it. The safer conclusion is that the three main factors are
+associated with salary, while evidence for interaction is inconclusive.
+
+# 3. Salary differences across work years
+
+## 3.1 Problem statement
+
+**Research question:** Does mean log salary differ among 2020, 2021, and 2022?
+
+This comparison describes differences among the sampled years. It does not
+identify a causal effect of time because the composition of jobs and employees
+may differ by year.
+
+## 3.2 Model specification and fitted results
+
+The one-factor model is
+
+\[
+\log(\text{salary}) \sim \text{work year}.
+\]
+
+```{r model-2-code}
+model_2 <- aov(log_salary ~ work_year, data = df)
+anova_2 <- anova(model_2)
 ```
 
-## Analysis C: remote ratio x experience level
+```{r model-2-fit, results='asis', echo=FALSE}
+eta_squared_2 <- anova_2["work_year", "Sum Sq"] / sum(anova_2[, "Sum Sq"])
 
-The salary difference associated with remote work may depend on experience level. The interaction tests whether the remote-work effect changes by experience.
+effect_2 <- data.frame(
+  Effect = "work_year",
+  Df = anova_2["work_year", "Df"],
+  F = anova_2["work_year", "F value"],
+  `p-value` = anova_2["work_year", "Pr(>F)"],
+  `Eta-squared` = eta_squared_2,
+  check.names = FALSE
+)
+effect_2$`p-value` <- format_p(effect_2$`p-value`)
+bordered_table(effect_2, "One-way ANOVA for the fitted log-salary model")
 
-```{r additional-remote-experience, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-run_additional_anova("remote_ratio", "experience_level", "remote ratio", "experience level")
+year_summary <- aggregate(
+  salary_in_usd ~ work_year,
+  data = df,
+  FUN = function(x) c(n = length(x), geometric_mean = exp(mean(log(x))))
+)
+year_summary <- data.frame(
+  `Work year` = year_summary$work_year,
+  Count = year_summary$salary_in_usd[, "n"],
+  `Geometric mean salary (USD)` = year_summary$salary_in_usd[, "geometric_mean"],
+  check.names = FALSE
+)
+bordered_table(year_summary, "Salary summary by work year", 0)
 ```
 
-## Analysis D: remote ratio x company size
+The fitted model finds an overall difference among the sampled years and a
+modest eta-squared. Assumptions are checked in Section 3.3.
 
-The salary effect associated with remote work may depend on company size. The interaction tests whether the remote-work effect changes across company sizes.
+## 3.3 Assumption checks
 
-```{r additional-remote-size, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-run_additional_anova("remote_ratio", "company_size", "remote ratio", "company size")
+Residual normality and equal variance are checked after fitting.
+
+```{r model-2-assumptions, results='asis', echo=FALSE}
+shapiro_2 <- shapiro.test(residuals(model_2))
+levene_2 <- leveneTest(log_salary ~ work_year, data = df)
+
+assumptions_2 <- data.frame(
+  Test = c("Shapiro-Wilk", "Levene"),
+  Statistic = c(unname(shapiro_2$statistic), levene_2[1, "F value"]),
+  `p-value` = c(shapiro_2$p.value, levene_2[1, "Pr(>F)"]),
+  check.names = FALSE
+)
+assumptions_2$`p-value` <- format_p(assumptions_2$`p-value`)
+bordered_table(assumptions_2, "Assumption checks for the work-year model")
 ```
 
-## Analysis E: employment type x experience level
-
-The salary difference between employment types may depend on experience level. The interaction tests whether employment-type effects change with experience.
-
-```{r additional-employment-experience, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-run_additional_anova("employment_type", "experience_level", "employment type", "experience level")
+```{r model-2-diagnostics, echo=FALSE, fig.width=7, fig.height=2.8, fig.cap="Residual diagnostics for the work-year model"}
+par(mfrow = c(1, 2))
+qqnorm(residuals(model_2), main = "Normal Q-Q plot")
+qqline(residuals(model_2), col = "steelblue", lwd = 2)
+plot(fitted(model_2), residuals(model_2), pch = 16, col = "gray40",
+     xlab = "Fitted log salary", ylab = "Residual", main = "Residuals vs fitted")
+abline(h = 0, col = "steelblue", lwd = 2)
+par(mfrow = c(1, 1))
 ```
 
-## Analysis F: work year x company size
+Both tests reject their null hypotheses. The log transformation reduces the
+original right skew but does not fully satisfy normality or equal variance.
+Consequently, the ordinary ANOVA requires a sensitivity check.
 
-Salary trends over time may differ across company sizes. The interaction tests whether salary growth changes by company size.
+## 3.4 Remedy: Welch ANOVA
 
-```{r additional-work-year-size, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-run_additional_anova("work_year", "company_size", "work year", "company size")
+Welch's ANOVA provides an overall test without assuming equal group variances.
+
+```{r model-2-welch, results='asis', echo=FALSE}
+welch_2 <- oneway.test(log_salary ~ work_year, data = df, var.equal = FALSE)
+welch_result_2 <- data.frame(
+  Method = "Welch one-way ANOVA",
+  F = unname(welch_2$statistic),
+  `Numerator df` = unname(welch_2$parameter[1]),
+  `Denominator df` = unname(welch_2$parameter[2]),
+  `p-value` = welch_2$p.value,
+  check.names = FALSE
+)
+welch_result_2$`p-value` <- format_p(welch_result_2$`p-value`)
+bordered_table(welch_result_2, "Welch test for the work-year model")
 ```
 
-## Analysis G: company region x experience level
+Welch ANOVA also finds an overall difference among sampled years. The overall
+result is therefore stable to unequal variances, but it may reflect changes in
+sample composition rather than a causal time trend.
 
-The salary effect of experience may differ by the region where the company is located. The interaction tests whether experience-level differences change across company regions.
+## 3.5 Games--Howell post-hoc comparisons
 
-```{r additional-company-region-experience, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-run_additional_anova("company_region_group", "experience_level", "company region", "experience level")
+Tukey HSD is not used because equal variance failed and the final omnibus test
+is Welch ANOVA. Games--Howell provides pairwise comparisons without assuming
+equal variances or equal sample sizes.
+
+```{r model-2-games-howell, results='asis', echo=FALSE}
+year_levels <- levels(df$work_year)
+year_pairs <- combn(year_levels, 2, simplify = FALSE)
+games_howell <- do.call(rbind, lapply(year_pairs, function(pair) {
+  first <- df$log_salary[df$work_year == pair[1]]
+  second <- df$log_salary[df$work_year == pair[2]]
+  variance_term <- var(first) / length(first) + var(second) / length(second)
+  degrees_freedom <- variance_term^2 / (
+    (var(first) / length(first))^2 / (length(first) - 1) +
+      (var(second) / length(second))^2 / (length(second) - 1)
+  )
+  difference <- mean(second) - mean(first)
+  q_statistic <- abs(difference) / sqrt(variance_term / 2)
+  data.frame(
+    Comparison = paste(pair[2], "vs", pair[1]),
+    `Salary ratio` = exp(difference),
+    `Games-Howell p-value` = ptukey(
+      q_statistic, nmeans = length(year_levels), df = degrees_freedom,
+      lower.tail = FALSE
+    ),
+    check.names = FALSE
+  )
+}))
+games_howell$`Games-Howell p-value` <-
+  format_p(games_howell$`Games-Howell p-value`)
+bordered_table(games_howell, "Games-Howell comparisons between work years")
 ```
 
-## Analysis H: company region x company size
+Games--Howell finds no clear difference between 2020 and 2021. The 2022 sample
+is higher than both earlier samples.
 
-Company size may be associated with different salary levels in different company regions. The interaction tests whether the company-size effect changes by region.
+## 3.6 Distribution and trend plots
 
-```{r additional-company-region-size, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-run_additional_anova("company_region_group", "company_size", "company region", "company size")
+The boxplots show the observed distributions; the line shows geometric mean
+salary across the ordered years.
+
+```{r model-2-plot, echo=FALSE, fig.width=7, fig.height=2.0, fig.cap="Salary distribution and geometric-mean trend by work year"}
+par(mfrow = c(1, 2))
+boxplot(
+  log_salary ~ work_year,
+  data = df,
+  col = c("#D9EAF7", "#AFCFE6", "#78ACD0"),
+  xlab = "Work year", ylab = "Log salary", main = "Distribution"
+)
+year_geometric_means <- tapply(
+  df$salary_in_usd, df$work_year,
+  function(x) exp(mean(log(x)))
+)
+plot(
+  as.numeric(names(year_geometric_means)), year_geometric_means,
+  type = "b", pch = 16, lwd = 2, col = "#0072B2",
+  xlab = "Work year", ylab = "Geometric mean salary (USD)",
+  main = "Observed trend", xaxt = "n"
+)
+axis(1, at = as.numeric(names(year_geometric_means)),
+     labels = names(year_geometric_means))
+par(mfrow = c(1, 1))
 ```
 
-## Analysis I: company region x work year
+The 2022 distribution and geometric mean are higher, while 2020 and 2021 are
+similar. The line summarizes three sampled years and should not be extrapolated
+as a long-term trend.
 
-Salary changes over time may differ across company regions. The interaction tests whether the time trend changes by company region.
+## 3.7 Interpretation
 
-```{r additional-company-region-year, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-run_additional_anova("company_region_group", "work_year", "company region", "work year")
-```
+Ordinary and Welch ANOVA agree on an overall year-group difference. Games--Howell
+locates that pattern mainly in the higher 2022 sample.
+Changes in the mix of roles, experience, or locations may partly explain it.
 
-## Analysis J: experience level x job category
+## 3.8 Summary
 
-Salary differences between job categories may depend on the employee's experience level. The interaction tests whether job-category salary differences change across experience levels.
-
-```{r additional-experience-job, results='asis', echo=FALSE, fig.height=3.5, fig.width=7}
-run_additional_anova("experience_level", "job_category", "experience level", "job category")
-```
+The sampled salaries differ across work years under both ordinary and Welch
+ANOVA. The 2022 sample is higher than the 2020 and 2021 samples, whereas those
+two earlier years are not clearly different. This is an observed year-group
+difference, not evidence that time alone caused salary growth.

@@ -352,7 +352,9 @@ pred_rf_test_usd <- predict(rf_final, newdata = test_df)
 
 set.seed(452)
 gbm_final <- gbm(salary_in_usd ~ experience_level + job_category + company_size + employee_residence_group + work_year + remote_ratio + employment_type,
-                 data = train_df, distribution = "gaussian", n.trees = 500, interaction.depth = 3, shrinkage = 0.01, cv.folds = 5)
+                 data = train_df, distribution = "gaussian", n.trees = 500,
+                 interaction.depth = 3, shrinkage = 0.01, cv.folds = 5,
+                 n.cores = 1)
 best_trees <- gbm.perf(gbm_final, plot.it = FALSE, method = "cv")
 pred_gbm_test_usd <- predict(gbm_final, newdata = test_df, n.trees = best_trees)
 
@@ -381,7 +383,7 @@ varImpPlot(rf_final, type = 1, main = "Random Forest Permutation Feature Importa
 
 ### Machine Learning vs. Econometric Regression:
 
-- On this sample size ($N=452$), **Linear Parsimonious OLS ($R^2 = 0.5469$) outperforms both Random Forest ($R^2 = 0.4959$) and GBM ($R^2 = 0.5100$)**.
+- On this sample size ($N=452$), **Linear Parsimonious OLS ($R^2 = 0.5469$) outperforms both Random Forest ($R^2 = 0.4912$) and GBM ($R^2 = 0.5143$)**.
 - Tree ensembles struggle with smooth additive shifts across geographic boundaries and seniority levels, leading to step-function discretization and variance inflation.
 
 ## 6. Improvement 5: Multi-Level Hierarchical Modeling & Partial Pooling (`lme4`)

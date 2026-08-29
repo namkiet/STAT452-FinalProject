@@ -1,24 +1,27 @@
 \section{Summary}
 
-\subsubsection{RQ1: Salary Forecasting and Key Salary Drivers}
-
+\noindent\textbf{RQ1 --- Salary Forecasting and Key Salary Drivers.}\par
+\noindent
 The five-factor backward-BIC cube-root OLS model provides the primary salary
 forecast, explaining 54.4\% of out-of-sample salary variation and substantially
 improving on the mean benchmark. Employee residence and experience level show
 the strongest adjusted statistical signals, followed by job category, company
 size, and cross-border status.
 
-\subsubsection{RQ2: Group Differences and Interaction Effects}
+\medskip
+\noindent\textbf{RQ2 --- Group Differences and Interaction Effects.}\par
+\noindent
+Factorial ANOVA provides robust evidence of salary differences across experience
+level, company size, and company region, but the Experience Level $\times$ Company
+Size interaction is not retained under HC3 inference. In contrast, the multivariable
+regression identifies a significant interaction after adjustment for additional
+salary-related factors. Thus, evidence for the interaction is model-dependent. The
+interaction model also performs worse than the additive model on the test set, so
+the interaction should be interpreted cautiously rather than used for forecasting.
 
-Both factorial ANOVA and regression provide evidence of systematic salary
-differences across groups and a significant Experience Level $\times$ Company
-Size interaction. Regression further quantifies these differences on the adjusted
-dollar scale, with particularly large premiums for senior and executive experience.
-However, adding the interaction worsens out-of-sample prediction, so it is retained
-for structural interpretation rather than forecasting.
-
-\subsubsection{RQ3: Probability of Top-Tier Income}
-
+\medskip
+\noindent\textbf{RQ3 --- Probability of Top-Tier Income.}\par
+\noindent
 The logistic classifier shows strong out-of-sample discrimination of top-quartile
 earners (ROC-AUC $=0.883$). Executive and Senior experience and ML/AI
 specialization show the strongest positive adjusted associations with top-tier
@@ -28,15 +31,14 @@ salary status, while residence geography is also an important predictor.
 
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
 
-    \item \textbf{Model selection:} The additive regression specification should
-    remain the primary model for continuous salary forecasting. Although the
-    experience-by-company-size interaction is statistically significant, its
-    additional complexity does not improve out-of-sample predictive accuracy.
+    \item \textbf{Model selection:} The additive regression should remain the
+    primary salary forecasting model. Although the experience-by-company-size
+    interaction is significant in the multivariable regression, it does not
+    improve out-of-sample predictive accuracy.
 
-    \item \textbf{Classification:} The logistic model can be used to characterize
-    profiles associated with top-tier compensation, but predictions for sparsely
-    represented groups should be interpreted cautiously because their effect
-    estimates have greater uncertainty.
+    \item \textbf{Classification:} The logistic model can characterize profiles
+    associated with top-tier compensation, but predictions for sparse groups
+    should be interpreted cautiously due to greater uncertainty.
 
 \end{itemize}
 

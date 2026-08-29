@@ -71,8 +71,7 @@ validity <- data.frame(
     sum(df$salary_in_usd <= 0)
   )
 )
-knitr::asis_output(print_table(validity, "Validity checks",
-                                align = c("|l", "r|")))
+knitr::asis_output(print_table(validity, "Validity checks"))
 ```
 
 All six checks return zero invalid records. No further treatment is needed.
@@ -173,15 +172,15 @@ job_mapping <- aggregate(job_title ~ job_category, df,
 job_mapping$Count <- as.integer(
   table(df$job_category)[job_mapping$job_category]
 )
+names(job_mapping) <- c(
+  "Job category", "\\multicolumn{1}{c|}{Exact job titles}", "Count"
+)
 knitr::asis_output(print_table(
   job_mapping, "Job title mapping",
-  align = c("|>{\\centering\\arraybackslash}m{0.18\\linewidth}",
+  align = c("l", "|>{\\centering\\arraybackslash}m{0.18\\linewidth}",
             "m{0.63\\linewidth}",
             ">{\\centering\\arraybackslash}m{0.08\\linewidth}|"),
-  escape = FALSE,
-  col.names = c("Job category",
-                "\\multicolumn{1}{c|}{Exact job titles}",
-                "Count")
+  escape = FALSE
 ))
 ```
 

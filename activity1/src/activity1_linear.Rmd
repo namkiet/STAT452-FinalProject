@@ -325,7 +325,7 @@ boxcox_train_data <- data.frame(
   x_train_reduced,
   check.names = FALSE
 )
-boxcox_base_model <- lm(salary_in_usd ~ ., data = boxcox_train_data)
+boxcox_base_model <- lm(salary_in_usd ~ ., data = boxcox_train_data, y = TRUE)
 
 boxcox_profile <- MASS::boxcox(boxcox_base_model, lambda = seq(-0.5, 1, by = 0.02), plotit = FALSE)
 best_lambda <- boxcox_profile$x[which.max(boxcox_profile$y)]

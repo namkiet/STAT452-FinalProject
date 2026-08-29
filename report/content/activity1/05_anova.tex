@@ -1,45 +1,246 @@
-\section{Inferential Statistics and Factorial ANOVA}
+\section{Impact \& Multi-Factor Interaction Analysis}
 
-\subsection{Hypotheses and Model Specification}
-\textit{Define the main-effect and interaction hypotheses. State and justify the final model.}
+This section evaluates salary differences across experience levels, company sizes,
+and geographic regions, including potential interaction effects. It also examines
+salary differences across work years to characterize temporal compensation patterns.
 
-One candidate specification is
+\subsection{ANOVA Data Preparation}
+
+\texttt{company\_location} contained many countries with very small sample sizes. To
+reduce sparsity, countries were consolidated into North America, Europe, Asia, and
+Other, containing 349, 156, 38, and 22 observations, respectively. The complete
+country-to-region mapping is provided in Appendix~\ref{sec:a1-app-anova-mapping}.
+
+As established in the EDA (Figure~\ref{fig:a1-salary-distributions}),
+\texttt{salary\_in\_usd} is strongly right-skewed. Its natural logarithm was therefore
+used as the response in both ANOVA analyses. Effects on the log scale are
+multiplicative; exponentiated contrasts are reported as salary ratios or percentage
+differences where appropriate.
+
+\subsection{Factorial ANOVA: Experience, Company Size, and Region}
+
+\subsubsection{Research Question and Model}
+
+After accounting for company region, do salaries differ across experience levels and
+company sizes, and does the association between company size and salary depend on
+experience level? The fitted model was
 \begin{equation}
-  \log(\text{salary\_in\_usd}) =
-  \text{experience level} * \text{company size}
-  + \text{job category} + \text{work year} + \varepsilon.
+  \boxed{\log(\mathrm{Salary}) \sim
+  \mathrm{ExperienceLevel} * \mathrm{CompanySize} + \mathrm{CompanyRegion}.}
 \end{equation}
+Company region was included as an additive adjustment factor, while Experience
+Level $\times$ Company Size was the interaction of primary interest. Because the
+factorial design was unbalanced, Type~III tests with sum-to-zero contrasts were used.
+Cell frequencies are reported in Appendix~\ref{sec:a1-app-anova-cells}.
 
-\subsection{Assumption Checks}
-\subsubsection{Independence}
-\subsubsection{Normality of Residuals}
-\subsubsection{Homogeneity of Variance}
-\subsubsection{Influential Observations and Cell Sizes}
-\textit{Use diagnostic plots alongside appropriate formal tests.}
+\subsubsection{Conventional Factorial ANOVA}
 
-\subsection{Remedial Measures and Sensitivity Analysis}
-\textit{If needed, explain transformations, robust inference, category consolidation,
-or sensitivity analyses.}
-
-\subsection{ANOVA Results}
+The initial omnibus tests and partial effect sizes are summarized below.
 \begin{table}[H]
   \centering
-  \begin{tabular}{lrrrr}
-    \toprule
-    \textbf{Term} & \textbf{df} & \textbf{Test statistic} & \textbf{$p$-value} & \textbf{Effect size} \\
-    \midrule
-    Main effect 1 & TBD & TBD & TBD & TBD \\
-    Main effect 2 & TBD & TBD & TBD & TBD \\
-    Interaction & TBD & TBD & TBD & TBD \\
-    \bottomrule
+  \begin{tabular}{|l|r|r|r|}
+    \hline
+    \textbf{Effect} & \textbf{$F$} & \textbf{$p$-value} & \textbf{Partial $\eta^2$} \\
+    \hline
+    Experience level & 36.72 & $<.001$ & .167 \\
+    \hline
+    Company size & 4.62 & .010 & .017 \\
+    \hline
+    Company region & 67.30 & $<.001$ & .269 \\
+    \hline
+    Experience $\times$ company size & 2.88 & .009 & .031 \\
+    \hline
   \end{tabular}
-  \caption{Factorial ANOVA results}
-  \label{tab:a1-anova-results}
+  \caption{Conventional Type~III factorial ANOVA}
+  \label{tab:a1-anova-conventional}
 \end{table}
 
-\subsection{Post-hoc Comparisons and Interactions}
-\textit{Present multiplicity-adjusted comparisons only when supported by the overall test.
-Interpret meaningful interactions using estimated marginal means and an interaction plot.}
+The conventional ANOVA initially indicated statistically significant effects of
+experience level, company size, and company region, together with an Experience Level
+$\times$ Company Size interaction. Company region had the largest partial effect
+($\eta_p^2=.269$), followed by experience level ($\eta_p^2=.167$). Company size
+($\eta_p^2=.017$) and the interaction ($\eta_p^2=.031$) were comparatively small.
 
-\subsection{Salary Trend Analysis}
-\textit{Analyze changes across work years without extrapolating beyond the observed period.}
+\subsubsection{Assumption Diagnostics}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|l|c|}
+    \hline
+    \textbf{Assumption} & \textbf{Test} & \textbf{Result} \\
+    \hline
+    Residual normality & Shapiro--Wilk & $p<.001$ \\
+    \hline
+    Homogeneity of variance & Levene & $p<.001$ \\
+    \hline
+  \end{tabular}
+  \caption{Assumption tests for the factorial ANOVA}
+  \label{tab:a1-anova-assumptions}
+\end{table}
+
+Despite the log transformation motivated by the EDA, residual normality and
+homogeneity of variance remained violated. The conventional results were therefore
+subjected to a heteroskedasticity-robust sensitivity analysis. Diagnostic plots are
+provided in Appendix~\ref{sec:a1-app-anova-diagnostics}.
+
+\subsubsection{Remedy and Robustness Analysis: HC3}
+
+HC3 leaves the fitted coefficients unchanged but adjusts their covariance estimates
+and significance tests for heteroskedasticity.
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|c|c|l|}
+    \hline
+    \textbf{Effect} & \textbf{Conventional $p$} & \textbf{HC3 $p$} & \textbf{Conclusion} \\
+    \hline
+    Experience level & $<.001$ & $<.001$ & Robust \\
+    \hline
+    Company size & .010 & .009 & Robust \\
+    \hline
+    Company region & $<.001$ & $<.001$ & Robust \\
+    \hline
+    Experience $\times$ size & .009 & .115 & Not robust \\
+    \hline
+  \end{tabular}
+  \caption{Conventional and HC3 inference for the factorial model}
+  \label{tab:a1-anova-hc3-comparison}
+\end{table}
+
+Experience level, company size, and company region remained significant under HC3
+inference. In contrast, the interaction was no longer significant ($p=.115$).
+Evidence for interaction is therefore sensitive to heteroskedasticity and is considered
+inconclusive. Full robust results are in Appendix~\ref{sec:a1-app-anova-hc3}.
+
+\subsubsection{Post-hoc and Practical Salary Differences}
+
+Ordinary Tukey HSD was not used because homogeneity failed and final inference
+relied on HC3; marginal means and pairwise contrasts instead used the HC3 covariance
+matrix with Holm correction.
+
+HC3-adjusted marginal comparisons showed that Senior and Executive roles generally
+had higher compensation than Entry and Mid-level roles. The Mid-to-Large company-size
+contrast was also retained (salary ratio $=1.215$, Holm-adjusted $p=.013$), whereas
+the other size contrasts were not clear. Complete experience and company-size
+comparisons are provided in Appendices~\ref{sec:a1-app-anova-exp-contrasts} and
+\ref{sec:a1-app-anova-size-contrasts}.
+
+Geographic differences were larger. Model-adjusted geometric mean salaries were
+approximately \$117,979 for North America, \$66,718 for Europe, \$35,367 for Asia,
+and \$51,404 for Other.
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|c|l|}
+    \hline
+    \textbf{Comparison} & \textbf{Salary ratio} & \textbf{Adjusted difference} \\
+    \hline
+    Europe vs North America & .566 & 43.4\% lower \\
+    \hline
+    Asia vs North America & .300 & 70.0\% lower \\
+    \hline
+    Other vs North America & .436 & 56.4\% lower \\
+    \hline
+  \end{tabular}
+  \caption{Selected HC3-adjusted geographic salary contrasts}
+  \label{tab:a1-anova-region-contrasts}
+\end{table}
+Complete geographic contrasts are reported in Appendix~\ref{sec:a1-app-anova-region-contrasts}.
+
+\subsubsection{Interaction Pattern}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.58\textwidth]{anova_adjusted_interaction.pdf}
+  \caption{Region-adjusted Experience Level $\times$ Company Size profiles}
+  \label{fig:a1-anova-adjusted-interaction}
+\end{figure}
+
+The adjusted profiles show some non-parallel patterns. These differences are interpreted
+descriptively because the interaction did not remain significant under HC3 inference
+($p=.115$); a visible pattern is not, by itself, robust evidence of interaction.
+
+\subsubsection{Factorial ANOVA Conclusion}
+
+Experience level, company size, and company region showed statistically significant
+associations with salary under robust inference. Region and experience had substantially
+larger effects than company size. Because the conventional interaction did not survive
+HC3 correction, there is insufficient robust evidence that company size modifies the
+association between experience and compensation.
+
+\subsection{Salary Changes Across Work Years}
+
+\subsubsection{Research Question and Model}
+
+To characterize temporal salary patterns, mean log salary was compared across the 2020,
+2021, and 2022 samples using
+\begin{equation}
+  \boxed{\log(\mathrm{Salary}) \sim \mathrm{WorkYear}.}
+\end{equation}
+
+\subsubsection{Descriptive Salary Trend}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.55\textwidth]{anova_work_year_trend.pdf}
+  \caption{Geometric mean salary across observed work years}
+  \label{fig:a1-anova-year-trend}
+\end{figure}
+Geometric mean salary changed little from 2020 (\$68,532) to 2021 (\$71,143),
+then increased to \$107,494 in the 2022 sample. The corresponding salary distributions
+are provided in the supporting EDA (Figure~\ref{fig:a1-salary-key-factors}).
+
+\subsubsection{One-Way ANOVA and Effect Size}
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|r|c|c|}
+    \hline
+    \textbf{Effect} & \textbf{$F$} & \textbf{$p$-value} & \textbf{$\eta^2$} \\
+    \hline
+    Work year & 21.69 & $<.001$ & .072 \\
+    \hline
+  \end{tabular}
+  \caption{One-way ANOVA for work year}
+  \label{tab:a1-anova-work-year}
+\end{table}
+Work year was associated with log salary, with a modest effect size ($\eta^2=.072$).
+
+\subsubsection{Assumption Diagnostics and Welch Remedy}
+
+Shapiro--Wilk and Levene tests both returned $p<.001$, so Welch's ANOVA was used
+as an unequal-variance robustness check. The overall difference remained significant,
+$F(2,173.99)=21.92$, $p<.001$. Diagnostic plots and the full Welch result are in
+Appendix~\ref{sec:a1-app-anova-year-support}.
+
+\subsubsection{Games--Howell Post-hoc and Practical Interpretation}
+
+Tukey HSD was not used because equal variance failed and Welch's ANOVA was the
+final omnibus test; Games--Howell is appropriate under unequal variances and group sizes.
+
+\begin{table}[H]
+  \centering
+  \begin{tabular}{|l|c|c|l|}
+    \hline
+    \textbf{Comparison} & \textbf{Adjusted $p$} & \textbf{Salary ratio} & \textbf{Interpretation} \\
+    \hline
+    2021 vs 2020 & .951 & 1.038 & No clear difference \\
+    \hline
+    2022 vs 2020 & $<.001$ & 1.569 & 56.9\% higher \\
+    \hline
+    2022 vs 2021 & $<.001$ & 1.511 & 51.1\% higher \\
+    \hline
+  \end{tabular}
+  \caption{Games--Howell comparisons across work years}
+  \label{tab:a1-anova-year-games-howell}
+\end{table}
+
+No clear salary difference was detected between 2020 and 2021. In contrast, the
+geometric mean salary in 2022 was approximately 56.9\% higher than in 2020 and
+51.1\% higher than in 2021. These comparisons use the same unequal-variance
+logic as the Welch-confirmed overall result.
+
+\subsubsection{Work-Year Conclusion}
+
+Sampled salaries were relatively stable between 2020 and 2021 before increasing in
+2022. The overall year difference remained significant under Welch's test. Because
+the composition of jobs and employees may differ by year, this is an observed
+temporal association rather than a causal effect of time.

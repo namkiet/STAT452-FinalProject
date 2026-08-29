@@ -1,12 +1,23 @@
 # Install the R packages required by all project analyses.
 required_packages <- c(
+  "car",
   "countrycode",
   "dplyr",
+  "gbm",
   "ggplot2",
+  "glmnet",
   "knitr",
+  "lme4",
+  "lmtest",
   "maps",
+  "MASS",
+  "pROC",
+  "quantreg",
+  "randomForest",
   "rmarkdown",
-  "scales"
+  "sandwich",
+  "scales",
+  "xtable"
 )
 
 installed_packages <- rownames(installed.packages())

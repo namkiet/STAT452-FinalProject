@@ -22,6 +22,7 @@ Table~\ref{tab:a1-logistic-estimates} reports the estimated slope coefficients (
 \begin{table}[H]
   \centering
   \footnotesize
+  \resizebox{\textwidth}{!}{%
   \begin{tabular}{lrrrrrr}
     \toprule
     \textbf{Predictor Variable} & \textbf{Estimate ($\hat{\beta}$)} & \textbf{Std.\ Error} & \textbf{Wald $z$} & \textbf{$p$-value} & \textbf{Odds Ratio (95\% CI)} & \textbf{AME ($\Delta P$)} \\
@@ -44,13 +45,14 @@ Table~\ref{tab:a1-logistic-estimates} reports the estimated slope coefficients (
     \texttt{employee\_residence\_groupOther} & $-3.170$ & $0.679$ & $-4.67$ & $< 0.0001$ & $0.04$ $[0.01, 0.16]$ & $-36.9\%$ \\
     \bottomrule
   \end{tabular}
+  }
   \caption{Logistic Regression Parameter Estimates, Odds Ratios, and Average Marginal Effects}
   \label{tab:a1-logistic-estimates}
 \end{table}
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.72\textwidth]{figures/activity1/logistic_feature_importance.pdf}
+  \includegraphics[width=0.72\textwidth]{figures/activity1/logistic/logistic_feature_importance.pdf}
   \caption{Estimated Odds Ratios (log scale) and 95\% Wald Confidence Intervals for Top 25\% Salary Predictors}
   \label{fig:a1-logistic-importance}
 \end{figure}
@@ -61,6 +63,7 @@ A stratified 5-fold cross-validation scheme with strict fold-local preprocessing
 \begin{table}[H]
   \centering
   \small
+  \resizebox{\textwidth}{!}{%
   \begin{tabular}{lrrrrrr}
     \toprule
     \textbf{Model} & \textbf{Optimal Cutoff} & \textbf{CV Accuracy} & \textbf{CV Precision} & \textbf{CV Recall} & \textbf{CV Specificity} & \textbf{CV F1-score} \\
@@ -69,6 +72,7 @@ A stratified 5-fold cross-validation scheme with strict fold-local preprocessing
     LASSO Logistic ($\lambda_{\min}$) & 0.342 & 0.792 & 0.576 & 0.716 & 0.818 & 0.639 \\
     \bottomrule
   \end{tabular}
+  }
   \caption{Stratified 5-Fold Cross-Validation Performance on Training Data}
   \label{tab:a1-cv-logistic-comparison}
 \end{table}
