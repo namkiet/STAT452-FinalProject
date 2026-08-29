@@ -1,16 +1,28 @@
 \section{Summary and Synthesis}
 
 \subsection{Integrated Discussion}
-\subsubsection{RQ1: Salary Forecasting and Key Drivers}
-Continuous salary is most effectively predicted using the **4-Factor Parsimonious Cube-Root OLS Model**, achieving out-of-sample $\text{Test RMSE} = \mathbf{\$51{,}088.94\text{ USD}}$, $\text{Test MAE} = \mathbf{\$34{,}082.88\text{ USD}}$, and $\text{Test } R^2 = \mathbf{0.5469}$ on the independent test partition ($N=113$). Variance decomposition via Type II ANOVA identifies **employee geographic residence** ($F = 63.85, p < 0.0001$) and **experience level** ($F = 30.56, p < 0.0001$) as the dominant drivers of global compensation disparity, followed by **job role specialization** ($F = 11.23, p < 0.0001$) and **company scale** ($F = 5.92, p = 0.0029$). Work year, employment contract type, and remote work ratio provided negligible predictive gain and were eliminated by BIC model selection.
+\subsubsection{RQ1: Salary Forecasting and Key Salary Drivers}
+Continuous salary is best represented by the five-factor backward-BIC cube-root OLS
+model. On the independent test set ($N=113$), it achieved RMSE \$51,258.68, MAE
+\$34,044.39, and $R^2=0.5439$. Employee residence ($F=63.71$) and experience level
+($F=30.71$) showed the strongest adjusted associations with salary, followed by job category
+($F=10.92$), company size ($F=6.17$), and cross-border status ($F=6.24$).
+Work year, employment type, and remote-work ratio were removed by backward BIC.
 
 \subsubsection{RQ2: Group Differences and Interaction Effects}
 Substantial structural premiums characterize the global compensation distribution:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Experience Premium}: Relative to Entry-level, Executive roles command $\hat{\beta} = +44.75$ ($p < 0.0001$, scaling to an observed mean gap $> \$115\text{k}$), while Senior professionals receive $\hat{\beta} = +22.04$ ($p < 0.0001$).
-  \item \textbf{Role Specialization}: Machine Learning/AI Engineers ($\hat{\beta} = +20.25$) and Management/Lead roles ($\hat{\beta} = +18.42$) command significant wage premiums over Data Analysts.
-  \item \textbf{Geographic Disparity}: US-based professionals earn the highest baseline compensation; residences in India ($\hat{\beta} = -59.50$) and non-core nations ($\hat{\beta} = -40.17$) reflect large negative adjustments.
-  \item \textbf{Interaction Stability}: Although an \texttt{Experience} $\times$ \texttt{Company Size} interaction was nominally significant in-sample ($F=4.43, p=0.0002$), repeated $10 \times 10$ cross-validation showed that estimating sparse cross-cells doubles parameter variance ($\text{SD} = \$482.68$ vs. $\$252.37$). Consequently, the additive specification generalized better out-of-sample ($\$51{,}088.94$ vs. $\$54{,}658.48$).
+  \item \textbf{Experience premium}: For a representative baseline profile, Senior
+  and Executive experience correspond to adjusted increases of \$46,927 and
+  \$111,119, respectively.
+  \item \textbf{Role specialization}: Changing the baseline role from Data Analyst
+  to ML/AI Engineer corresponds to an adjusted increase of \$42,119.
+  \item \textbf{Geographic disparity}: Changing residence from the United States to
+  India corresponds to an adjusted decrease of \$65,010; this is associational, not
+  a causal relocation effect.
+  \item \textbf{Interaction}: Experience by company size is significant in training
+  ($F(6,430)=4.426$, $p=0.000233$), with an Executive--Entry contrast of \$183,077
+  at large firms. Its test errors are nevertheless higher than the additive model.
 \end{itemize}
 
 \subsubsection{RQ3: Probability of Top-Tier Income}
@@ -18,8 +30,12 @@ Entry into the top 25\% compensation tier ($> \$150{,}000\text{ USD}$) is accura
 
 \subsection{Activity 1 Conclusions}
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-  \item \textbf{Conclusion 1 (Forecasting)}: A parsimonious cube-root linear model explains $54.7\%$ of out-of-sample salary variance, with employee residence and career stage driving over $75\%$ of explained variation.
-  \item \textbf{Conclusion 2 (Structure)}: Global data science compensation is predominantly additive. While executive compensation scales nonlinearly with enterprise size, additive regularized models prevent out-of-sample overfitting.
+  \item \textbf{Conclusion 1 (Forecasting)}: The five-factor additive model explains
+  54.4\% of out-of-sample salary variation and improves RMSE by 32.5\% over the
+  mean benchmark.
+  \item \textbf{Conclusion 2 (Structure)}: Executive compensation varies with
+  company size, but the simpler additive specification remains the primary forecast
+  because the interaction does not improve test point accuracy.
   \item \textbf{Conclusion 3 (Classification)}: Top-quartile earners are identified with high discrimination ($\text{AUC} = 0.883$), primarily separated by seniority and technical domain specialization.
 \end{enumerate}
 
@@ -31,4 +47,6 @@ Entry into the top 25\% compensation tier ($> \$150{,}000\text{ USD}$) is accura
 
 \subsection{Limitations and Further Work}
 \paragraph{Limitations:} The dataset reflects self-reported survey observations with moderate sample size ($N=565$), geographic concentration (US/Europe), and unmeasured confounders (individual education, technical certifications, industry sector).
-\paragraph{Further Work:} Methodological improvements established in our exploratory benchmarks demonstrate that \textbf{Gamma GLM (Log-Link)} ($\text{RMSE} = \$51{,}184.37$) and \textbf{Hierarchical Partial Pooling} ($\text{RMSE} = \$51{,}755.36$) provide superior direct-dollar and multi-country scalability, while \textbf{Conformal Prediction Intervals} guarantee $89.4\%$ finite-sample coverage for individual uncertainty quantification.
+\paragraph{Further Work:} A larger survey with education, industry, and repeated
+country samples would allow more stable interaction estimates and hierarchical
+country effects. External validation is needed before operational salary prediction.

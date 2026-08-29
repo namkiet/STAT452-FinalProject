@@ -151,7 +151,7 @@ Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist
 
 Material below supplements the main EDA section: geographic distributions, geographic salary
 distributions, the categorical association heatmap, and selected joint patterns. The full calculations remain in
-\href{../../activity1/src/activity1_eda.Rmd}{\texttt{activity1/src/activity1_eda.Rmd}}.
+\href{../../activity1/src/activity1_eda.Rmd}{\texttt{activity1/src/activity1\_eda.Rmd}}.
 
 \subsubsection{Geographic Distributions}
 \label{sec:a1-app-geographic-distributions}
@@ -235,7 +235,7 @@ factorial ANOVA. The primary model is
 $\log(\texttt{salary\_in\_usd}) \sim$
 \texttt{experience\_level} $*$ \texttt{company\_size}
 $+$ \texttt{job\_category} $+$ \texttt{work\_year}.
-Full narrative and residual plots are in \href{../../activity1/src/activity1_anova.Rmd}{\texttt{activity1/src/activity1_anova.Rmd}}.
+Full narrative and residual plots are in \href{../../activity1/src/activity1_anova.Rmd}{\texttt{activity1/src/activity1\_anova.Rmd}}.
 
 \subsubsection{Candidate Model B: Experience $\times$ Job Category}
 
@@ -352,17 +352,127 @@ distance is 0.133 (below 1).
   \label{tab:a1-app-kruskal}
 \end{table}
 
-Residual Q--Q/histogram plots and the outlier-removed Type~III refit are in
-\href{../../activity1/output/activity1_anova.pdf}{\texttt{activity1/output/activity1_anova.pdf}}. Main effects and the
+Residual Q--Q/histogram plots and the outlier-removed Type~III refit are in the
+\href{../../activity1/output/activity1_anova.pdf}{supporting ANOVA notebook}. Main effects and the
 experience $\times$ company-size interaction remain significant after removing the ten
 upper IQR outliers; the nonparametric tests agree with the ANOVA main-effect conclusions.
 
 \subsection{Regression Supplementary Material}
 \label{sec:a1-app-regression}
 
-\textit{Insert full continuous-regression coefficient tables, residual diagnostics,
-regularization paths, and cross-validation tuning results (ridge/LASSO $\lambda$) that are
-too detailed for the main section. Target length: 1--2 pages.}
+The complete model summaries and executable code are available in the
+\href{../../activity1/output/activity1_linear.pdf}
+{supporting regression notebook}. This appendix retains the
+diagnostics and detailed interaction predictions needed to audit the condensed
+results in Section~\ref{sec:a1-continuous-regression}.
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Training specification} & \textbf{Maximum VIF} &
+    \textbf{VIF $\geq 5$} & \textbf{VIF $\geq 10$} \\
+    \midrule
+    Full candidate model & 13.789 & 10 & 4 \\
+    Without company location & 3.429 & 0 & 0 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Training-set multicollinearity before and after removing company location}
+  \label{tab:a1-app-vif-comparison}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.43\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/activity1/boxcox_profile.pdf}
+    \caption{Box--Cox profile}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.53\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/activity1/qq_comparison.pdf}
+    \caption{Residual Q--Q comparison}
+  \end{subfigure}
+  \caption{Training evidence for the cube-root salary scale}
+  \label{fig:a1-app-transformation}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]
+    {figures/activity1/ols_diagnostics_4panel.pdf}
+  \caption{Four-panel diagnostics for the backward-BIC additive model}
+  \label{fig:a1-app-regression-diagnostics}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{llrrr}
+    \toprule
+    \textbf{Size} & \textbf{Experience} & \textbf{Prediction} &
+    \textbf{Lower 95\%} & \textbf{Upper 95\%} \\
+    \midrule
+    Small & Entry & \$77,026 & \$62,780 & \$93,209 \\
+    Small & Mid & \$71,434 & \$56,582 & \$88,210 \\
+    Small & Senior & \$149,460 & \$121,806 & \$180,427 \\
+    Small & Executive & \$120,027 & \$65,398 & \$198,380 \\
+    Medium & Entry & \$78,236 & \$63,502 & \$95,137 \\
+    Medium & Mid & \$107,523 & \$94,055 & \$121,909 \\
+    Medium & Senior & \$124,739 & \$112,998 & \$136,773 \\
+    Medium & Executive & \$167,444 & \$132,537 & \$208,299 \\
+    Large & Entry & \$87,643 & \$71,657 & \$105,836 \\
+    Large & Mid & \$112,081 & \$98,718 & \$126,585 \\
+    Large & Senior & \$136,803 & \$119,243 & \$155,167 \\
+    Large & Executive & \$270,720 & \$213,639 & \$335,934 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Interaction-model predictions for a US Data Analyst}
+  \label{tab:a1-app-interaction-grid}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{lrrr}
+    \toprule
+    \textbf{Analysis} & \textbf{RMSE} & \textbf{MAE} & \textbf{$R^2$} \\
+    \midrule
+    Deduplicated ($N=565$) & \$51,258.68 & \$34,044.39 & 0.5439 \\
+    Duplicates retained ($N=607$) & \$35,286.75 & \$27,044.69 & 0.5718 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Duplicate-record sensitivity of the backward-BIC pipeline}
+  \label{tab:a1-app-duplicate-sensitivity}
+\end{table}
+
+With duplicates retained, backward BIC drops \texttt{same\_country}; with duplicates
+removed, it retains the factor. The apparently better duplicate-retained metrics can
+be caused by identical profiles crossing the train/test split and are not treated as
+evidence of superior generalization.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{lrrrr}
+    \toprule
+    \textbf{Specification} & \textbf{Training $N$} & \textbf{Test RMSE} &
+    \textbf{Test MAE} & \textbf{Test $R^2$} \\
+    \midrule
+    Primary BIC model & 452 & \$51,258.68 & \$34,044.39 & 0.5439 \\
+    Refit excluding flagged observations & 387 & \$52,798.17 & \$33,959.65 & 0.5161 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Sensitivity to prespecified influential-observation exclusion}
+  \label{tab:a1-app-influence-sensitivity}
+\end{table}
+
+Cook's-distance and leverage cutoffs were $4/n=0.0088$ and $2p/n=0.0708$,
+respectively. Each criterion flagged 37 observations; their union contained 65 of
+the 452 training observations. The refit changes point metrics modestly but is not
+used for the primary coefficients or test predictions.
 
 \subsection{Logistic Supplementary Material}
 \label{sec:a1-app-logistic}
