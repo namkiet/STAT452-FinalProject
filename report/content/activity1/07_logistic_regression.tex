@@ -26,23 +26,22 @@ Table~\ref{tab:a1-logistic-estimates} reports the estimated slope coefficients (
     \toprule
     \textbf{Predictor Variable} & \textbf{Estimate ($\hat{\beta}$)} & \textbf{Std.\ Error} & \textbf{Wald $z$} & \textbf{$p$-value} & \textbf{Odds Ratio (95\% CI)} & \textbf{AME ($\Delta P$)} \\
     \midrule
-    (Intercept) & $-3.376$ & $0.941$ & $-3.59$ & $0.0003$ & -- & -- \\
-    \texttt{experience\_levelEX} & $4.252$ & $0.960$ & $4.16$ & $< 0.0001$ & $70.28$ $[10.72, 460.60]$ & $+50.7\%$ \\
-    \texttt{experience\_levelSE} & $1.457$ & $0.357$ & $3.37$ & $0.0008$ & $17.48$ $[3.31, 92.42]$ & $+33.3\%$ \\
-    \texttt{experience\_levelMI} & $0.757$ & $0.707$ & $2.14$ & $0.0320$ & $6.16$ $[1.17, 32.42]$ & $+21.1\%$ \\
-    \texttt{job\_categoryML/AI Engineer} & $0.892$ & $0.596$ & $4.72$ & $< 0.0001$ & $19.97$ $[5.75, 69.29]$ & $+34.8\%$ \\
-    \texttt{job\_categoryManagement/Lead} & $1.439$ & $0.485$ & $3.89$ & $0.0001$ & $7.82$ $[2.77, 22.07]$ & $+23.9\%$ \\
-    \texttt{job\_categoryData Scientist} & $0.344$ & $0.461$ & $3.28$ & $0.0010$ & $4.54$ $[1.84, 11.21]$ & $+17.6\%$ \\
-    \texttt{job\_categoryData Engineer} & $0.640$ & $0.463$ & $2.87$ & $0.0041$ & $3.61$ $[1.50, 8.65]$ & $+14.9\%$ \\
-    \texttt{company\_sizeL} & $0.741$ & $0.537$ & $1.38$ & $0.1678$ & $2.10$ $[0.73, 6.02]$ & $+8.8\%$ \\
-    \texttt{company\_sizeM} & $0.518$ & $0.480$ & $1.08$ & $0.2798$ & $1.68$ $[0.66, 4.30]$ & $+6.2\%$ \\
-    \texttt{same\_countryDifferent} & $0.124$ & $0.788$ & $0.16$ & $0.8749$ & $1.13$ $[0.24, 5.31]$ & $+1.5\%$ \\
-    \texttt{employment\_type\_groupedNon\_FT} & $-1.144$ & $1.196$ & $-0.96$ & $0.3387$ & $0.32$ $[0.03, 3.31]$ & $-13.6\%$ \\
-    \texttt{employee\_residence\_groupCA} & $-1.413$ & $0.840$ & $-2.46$ & $0.0138$ & $0.12$ $[0.02, 0.65]$ & $-24.2\%$ \\
-    \texttt{employee\_residence\_groupDE} & $-2.766$ & $1.109$ & $-1.96$ & $0.0504$ & $0.11$ $[0.01, 1.00]$ & $-25.9\%$ \\
-    \texttt{employee\_residence\_groupGB} & $-3.226$ & $1.077$ & $-2.50$ & $0.0126$ & $0.07$ $[0.01, 0.57]$ & $-30.6\%$ \\
-    \texttt{employee\_residence\_groupIN} & $-2.316$ & $0.812$ & $-2.50$ & $0.0126$ & $0.04$ $[0.00, 0.51]$ & $-36.5\%$ \\
-    \texttt{employee\_residence\_groupOther} & $-2.484$ & $0.490$ & $-4.67$ & $< 0.0001$ & $0.04$ $[0.01, 0.16]$ & $-36.9\%$ \\
+    (Intercept) & $-3.412$ & $0.915$ & $-3.73$ & $0.0002$ & -- & -- \\
+    \texttt{experience\_levelEX} & $4.357$ & $1.048$ & $4.16$ & $< 0.0001$ & $78.00$ $[10.04, 606.17]$ & $+50.7\%$ \\
+    \texttt{job\_categoryML/AI Engineer} & $2.994$ & $0.634$ & $4.72$ & $< 0.0001$ & $19.97$ $[5.75, 69.29]$ & $+34.8\%$ \\
+    \texttt{experience\_levelSE} & $2.861$ & $0.849$ & $3.37$ & $0.0008$ & $17.48$ $[3.31, 92.42]$ & $+33.3\%$ \\
+    \texttt{job\_categoryManagement/Lead} & $2.057$ & $0.528$ & $3.89$ & $0.0001$ & $7.82$ $[2.77, 22.07]$ & $+23.9\%$ \\
+    \texttt{job\_categoryData Scientist} & $1.514$ & $0.462$ & $3.28$ & $0.0010$ & $4.54$ $[1.84, 11.21]$ & $+17.6\%$ \\
+    \texttt{job\_categoryData Engineer} & $1.282$ & $0.447$ & $2.87$ & $0.0041$ & $3.61$ $[1.50, 8.65]$ & $+14.9\%$ \\
+    \texttt{experience\_levelMI} & $0.771$ & $0.706$ & $1.09$ & $0.2749$ & $2.16$ $[0.54, 8.63]$ & $+9.0\%$ \\
+    \texttt{company\_sizeL} & $0.741$ & $0.537$ & $1.38$ & $0.1678$ & $2.10$ $[0.73, 6.02]$ & $+8.6\%$ \\
+    \texttt{company\_sizeM} & $0.518$ & $0.480$ & $1.08$ & $0.2799$ & $1.68$ $[0.65, 4.30]$ & $+6.0\%$ \\
+    \texttt{employment\_type\_groupedNon\_FT} & $-1.156$ & $1.196$ & $-0.97$ & $0.3338$ & $0.31$ $[0.03, 3.28]$ & $-13.5\%$ \\
+    \texttt{employee\_residence\_groupCA} & $-2.079$ & $0.845$ & $-2.46$ & $0.0139$ & $0.12$ $[0.02, 0.65]$ & $-24.2\%$ \\
+    \texttt{employee\_residence\_groupDE} & $-2.226$ & $1.136$ & $-1.96$ & $0.0500$ & $0.11$ $[0.01, 1.00]$ & $-25.9\%$ \\
+    \texttt{employee\_residence\_groupGB} & $-2.631$ & $1.052$ & $-2.50$ & $0.0124$ & $0.07$ $[0.01, 0.57]$ & $-30.6\%$ \\
+    \texttt{employee\_residence\_groupIN} & $-3.147$ & $1.259$ & $-2.50$ & $0.0124$ & $0.04$ $[0.00, 0.51]$ & $-36.5\%$ \\
+    \texttt{employee\_residence\_groupOther} & $-3.170$ & $0.679$ & $-4.67$ & $< 0.0001$ & $0.04$ $[0.01, 0.16]$ & $-36.9\%$ \\
     \bottomrule
   \end{tabular}
   \caption{Logistic Regression Parameter Estimates, Odds Ratios, and Average Marginal Effects}
@@ -111,6 +110,6 @@ The locked model was evaluated on the untouched test set ($N=113$) at its pre-sp
 The test-set $\text{ROC-AUC} = 0.883$ and $\text{PR-AUC} = 0.722$ (nearly triple the $25.7\%$ naive class prior) confirm excellent discriminative capability. The Brier score of $0.123$ and Log-Loss of $0.364$ reflect well-calibrated predicted probabilities.
 
 \subsection{Substantive Drivers of Top-Tier Compensation}
-1. **Executive \& Senior Seniority**: Executive roles increase the odds of entering the top 25\% by over $70\times$ ($\text{OR} = 70.28, p < 0.0001, \Delta P = +50.7\%$), while Senior roles increase odds by $17.5\times$ ($\text{OR} = 17.48, p = 0.0008, \Delta P = +33.3\%$).
+1. **Executive \& Senior Seniority**: Executive roles increase the odds of entering the top 25\% by $78\times$ ($\text{OR} = 78.00, p < 0.0001, \Delta P = +50.7\%$), while Senior roles increase odds by $17.5\times$ ($\text{OR} = 17.48, p = 0.0008, \Delta P = +33.3\%$).
 2. **Technical Specialization**: ML/AI Engineering increases top-tier odds by $20.0\times$ ($\text{OR} = 19.97, p < 0.0001, \Delta P = +34.8\%$), and Management/Lead roles increase odds by $7.8\times$ ($\text{OR} = 7.82, p = 0.0001, \Delta P = +23.9\%$) relative to Data Analysts.
 3. **Geographic Barrier**: International residency outside the United States is the primary structural barrier, reducing the probability of achieving top-quartile income by $30.6\%$ to $36.9\%$ percentage points.

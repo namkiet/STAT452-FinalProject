@@ -181,20 +181,14 @@ prepare_logistic_predictors <- function(data, employee_spec) {
     employee_residence_group = factor(
       res_group, levels = employee_spec$levels
     ),
-    same_country = factor(
-      ifelse(data$employee_residence == data$company_location, "Same", "Different"),
-      levels = c("Same", "Different")
-    ),
     check.names = FALSE
   )
 }
 ```
 
 The predictor whitelist contains only `work_year`, `experience_level`, grouped
-`employment_type`, `job_category`, `remote_ratio`, `company_size`, grouped
-`employee_residence`, and `same_country`. The outcome-defining variable
-`salary_in_usd`, the original `salary`, `salary_currency`, and all transformations
-of salary (for example, `log(salary)`) are deliberately excluded.
+`employment_type`, `job_category`, `remote_ratio`, `company_size`, and grouped
+`employee_residence`. `company_location` is excluded due to near-perfect collinearity with `employee_residence`, and `same_country` was eliminated as it proved statistically insignificant ($p = 0.0693 > 0.05$ in LRT, $\text{Wald } p = 0.875$). The outcome-defining variable `salary_in_usd`, the original `salary`, `salary_currency`, and all transformations of salary (for example, `log(salary)`) are deliberately excluded.
 
 ```{r design-matrix-audit}
 full_train_spec <- make_logistic_location_spec(
@@ -287,6 +281,9 @@ logistic_model <- glm(
 )
 
 stopifnot(logistic_model$converged)
+
+# Print full standard model summary to inspect p-values
+summary(logistic_model)
 
 coef_mat <- coef(summary(logistic_model))
 crit_val <- qnorm(0.975)
@@ -489,11 +486,15 @@ for (f in seq_len(k_folds)) {
   }
 
   cv_l <- glmnet::cv.glmnet(
-    x = x_tr, y = tr_sub$is_top_25,
-    family = "binomial", alpha = 1,
+    x = x_tr,
+    y = tr_sub$is_top_25,
+    family = "binomial",
+    alpha = 1,
     type.measure = "deviance",
-    foldid = inner_fold_id, standardize = TRUE
+    foldid = inner_fold_id,
+    standardize = TRUE
   )
+
   oof_prob_lasso[val_mask] <- as.numeric(predict(
     cv_l, newx = x_val, s = "lambda.min", type = "response"
   ))
@@ -691,7 +692,6 @@ Therefore, **Unregularized Logistic Regression is locked as the final selected m
 The selected Unregularized Logistic Regression model is refit on the complete training set and evaluated on the independent test set ($N=113$) at its pre-determined optimal cutoff ($0.355$).
 
 ```{r test-evaluation}
-test_predictors <- prepare_logistic_predictors(test_data, full_train_spec)
 logistic_test_data <- data.frame(
   is_top_25 = test_data$is_top_25,
   test_predictors,

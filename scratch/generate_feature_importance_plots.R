@@ -53,7 +53,7 @@ y_train_z <- (train_data$salary_in_usd^(1/3) - 1) / (1/3)
 train_data$transformed_salary <- y_train_z
 
 f_bic_factor <- transformed_salary ~ experience_level + job_category + company_size +
-  employee_residence_group + same_country
+  employee_residence_group
 
 parsimonious_lm <- lm(f_bic_factor, data = train_data)
 
@@ -78,8 +78,7 @@ feature_labels <- c(
   "employee_residence_groupDE" = "Residence: Germany",
   "employee_residence_groupGB" = "Residence: Great Britain",
   "employee_residence_groupIN" = "Residence: India",
-  "employee_residence_groupOther" = "Residence: Other Countries",
-  "same_countryDifferent" = "Cross-Border Employer"
+  "employee_residence_groupOther" = "Residence: Other Countries"
 )
 
 std_df <- data.frame(
@@ -126,7 +125,7 @@ train_data$employment_type_grouped <- factor(
 
 logistic_model <- glm(
   is_top_25 ~ work_year + experience_level + employment_type_grouped +
-    job_category + remote_ratio + company_size + employee_residence_group + same_country,
+    job_category + remote_ratio + company_size + employee_residence_group,
   data = train_data,
   family = binomial(link = "logit")
 )
@@ -144,7 +143,6 @@ forest_labels <- c(
   "experience_levelMI" = "Experience: Mid-Level (MI)",
   "job_categoryData Scientist" = "Role: Data Scientist",
   "job_categoryData Engineer" = "Role: Data Engineer",
-  "same_countryDifferent" = "Cross-Border Employer",
   "company_sizeL" = "Company Size: Large",
   "company_sizeM" = "Company Size: Medium",
   "employment_type_groupedNon_FT" = "Employment: Non-Full-Time",

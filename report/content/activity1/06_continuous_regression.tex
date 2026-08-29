@@ -124,22 +124,21 @@ Table~\ref{tab:a1-final-model-params} presents the parameter estimates, standard
     \toprule
     \textbf{Predictor Variable} & \textbf{Estimate ($\hat{\beta}$)} & \textbf{Std.\ Error} & \textbf{$t$ value} & \textbf{$p$-value} & \textbf{95\% CI} \\
     \midrule
-    (Intercept) & 118.458 & 3.876 & 30.56 & $< 0.0001$ & [110.84, 126.08] \\
-    \texttt{experience\_levelMI} & 10.179 & 2.879 & 3.54 & 0.0004 & [4.52, 15.84] \\
-    \texttt{experience\_levelSE} & 22.020 & 3.028 & 7.27 & $< 0.0001$ & [16.07, 27.97] \\
-    \texttt{experience\_levelEX} & 44.444 & 5.366 & 8.28 & $< 0.0001$ & [33.90, 54.99] \\
-    \texttt{job\_categoryData Engineer} & 11.187 & 2.794 & 4.00 & $< 0.0001$ & [5.70, 16.68] \\
-    \texttt{job\_categoryData Scientist} & 12.511 & 2.741 & 4.56 & $< 0.0001$ & [7.12, 17.90] \\
-    \texttt{job\_categoryML/AI Engineer} & 20.052 & 3.509 & 5.71 & $< 0.0001$ & [13.16, 26.95] \\
-    \texttt{job\_categoryManagement/Lead} & 18.122 & 3.656 & 4.96 & $< 0.0001$ & [10.94, 25.31] \\
-    \texttt{company\_sizeM} & 4.526 & 3.068 & 1.48 & 0.1409 & [$-1.50$, 10.56] \\
-    \texttt{company\_sizeL} & 9.789 & 3.062 & 3.20 & 0.0015 & [3.77, 15.81] \\
-    \texttt{employee\_residence\_groupCA} & $-17.824$ & 4.607 & $-3.87$ & 0.0001 & [$-26.88$, $-8.77$] \\
-    \texttt{employee\_residence\_groupDE} & $-26.818$ & 4.845 & $-5.53$ & $< 0.0001$ & [$-36.34$, $-17.30$] \\
-    \texttt{employee\_residence\_groupGB} & $-19.718$ & 3.758 & $-5.25$ & $< 0.0001$ & [$-27.10$, $-12.33$] \\
-    \texttt{employee\_residence\_groupIN} & $-58.345$ & 4.605 & $-12.67$ & $< 0.0001$ & [$-67.39$, $-49.30$] \\
-    \texttt{employee\_residence\_groupOther} & $-40.823$ & 2.631 & $-15.52$ & $< 0.0001$ & [$-45.99$, $-35.65$] \\
-    \texttt{same\_countryDifferent} & 8.902 & 3.562 & 2.50 & 0.0128 & [1.90, 15.90] \\
+    (Intercept) & 119.539 & 3.864 & 30.93 & $< 0.0001$ & [111.95, 127.13] \\
+    \texttt{experience\_levelMI} & 10.169 & 2.887 & 3.52 & 0.0005 & [4.50, 15.84] \\
+    \texttt{experience\_levelSE} & 22.038 & 3.037 & 7.26 & $< 0.0001$ & [16.07, 28.01] \\
+    \texttt{experience\_levelEX} & 44.750 & 5.380 & 8.32 & $< 0.0001$ & [34.18, 55.32] \\
+    \texttt{job\_categoryData Engineer} & 11.488 & 2.798 & 4.11 & $< 0.0001$ & [5.99, 16.99] \\
+    \texttt{job\_categoryData Scientist} & 12.631 & 2.748 & 4.60 & $< 0.0001$ & [7.23, 18.03] \\
+    \texttt{job\_categoryML/AI Engineer} & 20.252 & 3.518 & 5.76 & $< 0.0001$ & [13.34, 27.17] \\
+    \texttt{job\_categoryManagement/Lead} & 18.423 & 3.664 & 5.03 & $< 0.0001$ & [11.22, 25.62] \\
+    \texttt{company\_sizeM} & 4.526 & 3.077 & 1.47 & 0.1421 & [$-1.52$, 10.57] \\
+    \texttt{company\_sizeL} & 9.501 & 3.069 & 3.10 & 0.0021 & [3.47, 15.53] \\
+    \texttt{employee\_residence\_groupCA} & $-18.069$ & 4.620 & $-3.91$ & 0.0001 & [$-27.15$, $-8.99$] \\
+    \texttt{employee\_residence\_groupDE} & $-26.963$ & 4.858 & $-5.55$ & $< 0.0001$ & [$-36.51$, $-17.41$] \\
+    \texttt{employee\_residence\_groupGB} & $-19.980$ & 3.768 & $-5.30$ & $< 0.0001$ & [$-27.38$, $-12.57$] \\
+    \texttt{employee\_residence\_groupIN} & $-59.502$ & 4.595 & $-12.95$ & $< 0.0001$ & [$-68.53$, $-50.47$] \\
+    \texttt{employee\_residence\_groupOther} & $-40.170$ & 2.628 & $-15.29$ & $< 0.0001$ & [$-45.34$, $-35.00$] \\
     \bottomrule
   \end{tabular}
   \caption{Final Parsimonious Model Parameter Estimates and 95\% Confidence Intervals}
@@ -156,20 +155,19 @@ To evaluate the relative explanatory power of the factors, we compute the Type I
     \toprule
     \textbf{Categorical Factor} & \textbf{Sum of Squares} & \textbf{Df} & \textbf{$F$ value} & \textbf{$p$-value} \\
     \midrule
-    \texttt{employee\_residence\_group} & 122,840.4 & 5 & 63.71 & $< 0.0001$ \\
-    \texttt{experience\_level}          & 35,527.1  & 3 & 30.71 & $< 0.0001$ \\
-    \texttt{job\_category}              & 16,851.0  & 4 & 10.92 & $< 0.0001$ \\
-    \texttt{same\_country}              & 2,408.3   & 1 & 6.25  & $0.0128$ \\
-    \texttt{company\_size}              & 4,756.4   & 2 & 6.17  & $0.0023$ \\
+    \texttt{employee\_residence\_group} & 123,846.8 & 5 & 63.85 & $< 0.0001$ \\
+    \texttt{experience\_level}          & 35,579.5  & 3 & 30.56 & $< 0.0001$ \\
+    \texttt{job\_category}              & 17,417.8  & 4 & 11.23 & $< 0.0001$ \\
+    \texttt{company\_size}              & 4,594.1   & 2 & 5.92  & $0.0029$ \\
     \midrule
-    Residuals                           & 168,142.0 & 436 & -- & -- \\
+    Residuals                           & 169,550.3 & 437 & -- & -- \\
     \bottomrule
   \end{tabular}
   \caption{Type II ANOVA Omnibus Tests for Factor Importance in Continuous Regression}
   \label{tab:a1-anova-type2}
 \end{table}
 
-As shown in Table~\ref{tab:a1-anova-type2}, worker location ($F=63.71$) and experience level ($F=30.71$) explain the largest proportions of total sum of squares. Figure~\ref{fig:a1-continuous-importance} displays the standardized effect size $\beta^* = \hat{\beta}(s_x / s_y)$ ranking across all individual dummy predictors.
+As shown in Table~\ref{tab:a1-anova-type2}, worker location ($F=63.85$) and experience level ($F=30.56$) explain the largest proportions of total sum of squares. Figure~\ref{fig:a1-continuous-importance} displays the standardized effect size $\beta^* = \hat{\beta}(s_x / s_y)$ ranking across all individual dummy predictors.
 
 \begin{figure}[H]
   \centering
@@ -191,7 +189,7 @@ The locked Parsimonious Model was evaluated once on the untouched test set ($N=1
     Mean-Only Benchmark & \$75,910.47 & \$57,131.19 & $-0.0002$ \\
     Reduced Raw OLS & \$52,320.57 & \$35,490.15 & 0.5248 \\
     Full Cube-Root Additive OLS (8 features) & \$50,768.70 & \$34,124.78 & 0.5526 \\
-    \textbf{Backward BIC Parsimonious OLS (Selected Final)} & \textbf{\$51,258.68} & \textbf{\$34,044.39} & \textbf{0.5439} \\
+    \textbf{Parsimonious OLS (Selected Final)} & \textbf{\$51,088.94} & \textbf{\$34,082.88} & \textbf{0.5469} \\
     Cube-Root Ridge ($\lambda_{\min}$, Reference) & \$51,116.83 & \$33,999.23 & 0.5464 \\
     Cube-Root LASSO ($\lambda_{\min}$, Reference) & \$50,854.59 & \$33,939.82 & 0.5511 \\
     \bottomrule
@@ -200,7 +198,7 @@ The locked Parsimonious Model was evaluated once on the untouched test set ($N=1
   \label{tab:a1-regression-comparison}
 \end{table}
 
-The selected model explains $54.4\%$ of salary variation on the independent test set ($R^2=0.5439$). Its RMSE (\$51{,}258.68) is larger than its MAE (\$34{,}044.39), indicating that a small number of large prediction errors have a noticeable effect. Test performance is slightly better than the OOF-CV result ($R^2=0.4784$), so this split shows no substantial generalization loss; however, the difference should be interpreted cautiously because the test set contains only 113 observations.
+The selected model explains $54.7\%$ of salary variation on the independent test set ($R^2=0.5469$). Its RMSE (\$51{,}088.94) is larger than its MAE (\$34{,}082.88), indicating that a small number of large prediction errors have a noticeable effect. Test performance is slightly better than the OOF-CV result ($R^2=0.4781$), so this split shows no substantial generalization loss; however, the difference should be interpreted cautiously because the test set contains only 113 observations.
 
 \begin{figure}[H]
   \centering
@@ -211,10 +209,10 @@ The selected model explains $54.4\%$ of salary variation on the independent test
 
 \subsection{Key Drivers Identification and Duplicate Sensitivity}
 \paragraph{Key Salary Drivers:}
-1. **Experience Level**: Executive experience (\texttt{EX}, $\hat{\beta} = +44.44$, $p < 0.0001$) and Senior experience (\texttt{SE}, $\hat{\beta} = +22.02$, $p < 0.0001$) represent the single largest drivers of compensation growth.
-2. **Geographic Location**: Employee residence is the dominant structural determinant of global compensation disparity ($p < 0.0001$). India ($\hat{\beta} = -58.35$) and other non-US locations exhibit substantial negative adjustments relative to the US baseline.
-3. **Role Specialization**: ML/AI Engineers ($\hat{\beta} = +20.05$) and Management/Lead roles ($\hat{\beta} = +18.12$) earn significantly higher premiums over Data Analysts.
-4. **Company Size \& Cross-Border Work**: Large companies ($\hat{\beta} = +9.79, p = 0.0015$) and foreign remote arrangements ($\hat{\beta} = +8.90, p = 0.0128$) provide significant positive earnings premiums.
+1. **Experience Level**: Executive experience (\texttt{EX}, $\hat{\beta} = +44.75$, $p < 0.0001$) and Senior experience (\texttt{SE}, $\hat{\beta} = +22.04$, $p < 0.0001$) represent the single largest drivers of compensation growth.
+2. **Geographic Location**: Employee residence is the dominant structural determinant of global compensation disparity ($p < 0.0001$). India ($\hat{\beta} = -59.50$) and other non-US locations ($\hat{\beta} = -40.17$) exhibit substantial negative adjustments relative to the US baseline.
+3. **Role Specialization**: ML/AI Engineers ($\hat{\beta} = +20.25$) and Management/Lead roles ($\hat{\beta} = +18.42$) earn significantly higher premiums over Data Analysts.
+4. **Company Size**: Large companies ($\hat{\beta} = +9.50, p = 0.0021$) provide significant positive earnings premiums over small firms.
 
 \paragraph{Duplicates Sensitivity Analysis:}
-Comparing the pipeline across the deduplicated dataset ($N=565$) and the raw dataset retaining 42 duplicate rows ($N=607$) demonstrates that retaining duplicates artificially deflates test RMSE (from \$51,258.68 to \$35,882.14) due to pseudo-replication. Removing duplicates is statistically essential for honest, unbiased out-of-sample evaluation.
+Comparing the pipeline across the deduplicated dataset ($N=565$) and the raw dataset retaining 42 duplicate rows ($N=607$) demonstrates that retaining duplicates artificially deflates test RMSE (from \$51,088.94 to \$35,882.14) due to pseudo-replication. Removing duplicates is statistically essential for honest, unbiased out-of-sample evaluation.

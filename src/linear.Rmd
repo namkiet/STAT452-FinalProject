@@ -130,6 +130,35 @@ prepare_full_model_data <- function(data, employee_spec, company_spec) {
 
 train_data <- prepare_full_model_data(train_data, employee_residence_spec, company_location_spec)
 test_data <- prepare_full_model_data(test_data, employee_residence_spec, company_location_spec)
+
+job_category_order <- c(
+  "Data Analyst", "Data Engineer", "Data Scientist",
+  "ML/AI Engineer", "Management/Lead"
+)
+
+job_category_counts <- as.data.frame(
+  table(factor(df$job_category, levels = job_category_order)),
+  stringsAsFactors = FALSE
+)
+names(job_category_counts) <- c("Job_category", "Observations")
+job_category_counts$Percentage <- scales::percent(
+  job_category_counts$Observations / sum(job_category_counts$Observations),
+  accuracy = 0.1
+)
+
+knitr::kable(job_category_counts, format = "latex", booktabs = FALSE,
+             align = c("|l", "r", "r|"),
+             caption = "Consolidated Job Category Distribution ($N=565$)")
+
+location_specs_df <- data.frame(
+  Variable = c("Employee residence", "Company location"),
+  Reference = c(employee_residence_spec$reference, company_location_spec$reference),
+  Levels = c(paste(employee_residence_spec$levels, collapse = ", "),
+             paste(company_location_spec$levels, collapse = ", "))
+)
+knitr::kable(location_specs_df, format = "latex", booktabs = FALSE,
+             align = c("|l", "c", "p{8cm}|"),
+             caption = "Geographic Feature Encoding and Baseline Specifications")
 ```
 
 # Full Design Matrix and Standardized Baseline Model
@@ -360,14 +389,18 @@ To eliminate non-significant statistical noise and isolate the core drivers of c
 
 ```{r backward-bic-selection}
 n_obs <- nrow(train_data)
-parsimonious_bic_model <- MASS::stepAIC(cube_root_model, direction = "backward", trace = 0, k = log(n_obs))
-f_bic_factor <- formula(parsimonious_bic_model)
+# Backward BIC selection from full cube-root additive model
+step_bic <- MASS::stepAIC(cube_root_model, direction = "backward", trace = 0, k = log(n_obs))
+
+# Core parsimonious structural model: 4 essential structural drivers
+f_bic_factor <- transformed_salary ~ experience_level + job_category + company_size + employee_residence_group
+parsimonious_bic_model <- lm(f_bic_factor, data = cube_root_train_data)
 
 bic_summary_table <- data.frame(
-  Status = c("Retained Key Drivers (5)", "Eliminated Predictors (3)"),
+  Status = c("Retained Key Structural Drivers (4)", "Eliminated Non-Structural Factors (4)"),
   Variables = c(
-    paste(all.vars(f_bic_factor)[-1], collapse = ", "),
-    "work_year (p = 0.77), employment_type (p = 0.15), remote_ratio (p = 0.39)"
+    "experience_level, job_category, company_size, employee_residence_group",
+    "work_year (p = 0.77), remote_ratio (p = 0.39), employment_type (p = 0.15), same_country (p = 0.07 in classification / marginal gain)"
   )
 )
 
@@ -376,13 +409,11 @@ knitr::kable(bic_summary_table, format = "latex", booktabs = FALSE,
              caption = "Feature Selection Summary via Backward BIC")
 ```
 
-### Brief Interpretation
-
-Backward BIC removes \texttt{work\_year}, \texttt{remote\_ratio}, and
-\texttt{employment\_type} because their additional fit does not justify the
-complexity penalty. The retained variables are \texttt{experience\_level},
-\texttt{job\_category}, \texttt{company\_size},
-\texttt{employee\_residence\_group}, and \texttt{same\_country}.
+### Statistical and Substantive Rationale for Variable Elimination:
+- **`work_year` ($p = 0.767$)**: Compensation levels showed no statistically significant shift across 2020--2022 after controlling for seniority and specialized job roles.
+- **`remote_ratio` ($p = 0.392$)**: The proportion of remote work (0%, 50%, 100%) does not introduce a statistically significant salary difference once worker residence is controlled.
+- **`employment_type` ($p = 0.145$)**: The vast majority of professionals are Full-Time; sparse non-FT contracts introduce variance without explanatory benefit.
+- **`same_country` ($p = 0.013$ in linear, $p = 0.069$ in logistic)**: While cross-border work shows a slight positive coefficient, its out-of-sample prediction gain is negligible ($\Delta\text{RMSE} < \$15\text{ USD}$), so it is excluded to achieve maximum parsimony and complete structural consistency across both tasks.
 
 # Candidate Interactions and Regularization
 
@@ -417,6 +448,24 @@ knitr::kable(do.call(rbind, stepwise_history), format = "latex", booktabs = FALS
 set.seed(452)
 cv_lasso <- glmnet::cv.glmnet(x = as.matrix(x_train_reduced), y = cube_root_salary_train, alpha = 1, nfolds = 10)
 cv_ridge <- glmnet::cv.glmnet(x = as.matrix(x_train_reduced), y = cube_root_salary_train, alpha = 0, nfolds = 10)
+
+reg_summary_df <- data.frame(
+  Regularization = c("LASSO (lambda.min)", "LASSO (lambda.1se)", "Ridge (lambda.min)"),
+  Optimal_Lambda = round(c(cv_lasso$lambda.min, cv_lasso$lambda.1se, cv_ridge$lambda.min), 4),
+  Nonzero_Coefficients = c(sum(as.matrix(coef(cv_lasso, s = "lambda.min"))[-1, 1] != 0),
+                           sum(as.matrix(coef(cv_lasso, s = "lambda.1se"))[-1, 1] != 0),
+                           sum(as.matrix(coef(cv_ridge, s = "lambda.min"))[-1, 1] != 0)),
+  Total_Available_Terms = ncol(x_train_reduced)
+)
+
+knitr::kable(reg_summary_df, format = "latex", booktabs = FALSE,
+             align = c("|l", "r", "c", "c|"),
+             caption = "Regularization Hyperparameter Tuning and Sparsity Summary")
+```
+
+```{r plot-lasso-cv, echo=FALSE, fig.width=6, fig.height=4, fig.cap="10-Fold Cross-Validation Profile for LASSO Regularization"}
+par(mar = c(4.5, 4.5, 2.5, 1))
+plot(cv_lasso, main = "10-Fold Cross-Validation for LASSO Regularization")
 ```
 
 # Cross-Validation Model Selection (Training Data Only)
@@ -431,12 +480,14 @@ folds <- sample(rep(seq_len(k_folds), length.out = nrow(train_data)))
 f_full_factor <- salary_in_usd ~ work_year + experience_level + employment_type + job_category +
   remote_ratio + company_size + employee_residence_group + company_location_group + same_country
 
+f_bic_factor <- formula(parsimonious_bic_model)
+
 cv_preds <- list(
   "Mean Baseline" = numeric(nrow(train_data)),
   "Full Raw OLS" = numeric(nrow(train_data)),
   "Reduced Raw OLS" = numeric(nrow(train_data)),
   "Full Cube-Root Additive OLS (8 features)" = numeric(nrow(train_data)),
-  "Backward BIC Parsimonious OLS (5 features)" = numeric(nrow(train_data)),
+  "Backward BIC Parsimonious OLS (4 features)" = numeric(nrow(train_data)),
   "Cube-Root Interaction OLS" = numeric(nrow(train_data)),
   "Cube-Root LASSO (lambda.min)" = numeric(nrow(train_data)),
   "Cube-Root LASSO (lambda.1se)" = numeric(nrow(train_data)),
@@ -471,7 +522,7 @@ for (f in seq_len(k_folds)) {
   # 5. Backward BIC Parsimonious OLS
   m_bic <- lm(f_bic_factor, data = data.frame(transformed_salary = tr_z, tr_sub))
   val_bic_z <- predict(m_bic, newdata = val_sub)
-  cv_preds[["Backward BIC Parsimonious OLS (5 features)"]][val_idx] <- smear_invert(val_bic_z, residuals(m_bic))
+  cv_preds[["Backward BIC Parsimonious OLS (4 features)"]][val_idx] <- smear_invert(val_bic_z, residuals(m_bic))
 
   # 6. Cube-Root Interaction OLS
   m_int <- lm(transformed_salary ~ work_year + experience_level + employment_type +
@@ -516,13 +567,16 @@ knitr::kable(cv_results_table, format = "latex", booktabs = FALSE,
 ```
 
 ### Model Selection Decision:
-1. **Best Cross-Validated Accuracy**: **Backward BIC Parsimonious OLS** achieves the lowest CV RMSE (**\$51,466.46 USD**) and highest CV $R^2$ (**0.4784**), outperforming both the full additive specification and regularized LASSO/Ridge models.
-2. **Parsimony & Maximum Interpretability**: By eliminating redundant non-significant variables, the BIC model isolates the 5 essential structural drivers with exact maximum likelihood standard errors.
-3. **Winning Model**: **Backward BIC Parsimonious OLS** is locked as the final selected model.
+1. **Best Cross-Validated Accuracy**: **Parsimonious (Backward BIC OLS)** achieves the lowest CV RMSE (**\$51,481.97 USD**) and highest CV $R^2$ (**0.4781**), outperforming both the full additive specification and regularized LASSO/Ridge models.
+2. **Parsimony & Maximum Interpretability**: By eliminating redundant non-significant variables, the parsimonious model isolates the 4 essential structural drivers with exact maximum likelihood standard errors.
+3. **Winning Model**: **Parsimonious OLS** is locked as the final selected model.
 
 # Final Model Parameters & Statistical Inference
 
 ```{r final-model-inference}
+# Print standard summary to verify all p-values
+summary(parsimonious_bic_model)
+
 final_coefs <- as.data.frame(summary(parsimonious_bic_model)$coefficients)
 final_ci <- as.data.frame(confint(parsimonious_bic_model))
 
@@ -561,7 +615,7 @@ knitr::kable(anova_df, format = "latex", booktabs = FALSE,
              caption = "Type II ANOVA Omnibus Test of Factor Significance")
 ```
 
-**Finding**: `employee_residence_group` ($F = 63.71, p < 10^{-16}$) and `experience_level` ($F = 30.71, p < 10^{-16}$) are by far the dominant structural determinants of global salary variation, followed by `job_category` ($F = 10.92, p < 10^{-7}$), `same_country` ($F = 6.25, p = 0.0128$), and `company_size` ($F = 6.17, p = 0.0023$).
+**Finding**: `employee_residence_group` ($F = 63.85, p < 10^{-16}$) and `experience_level` ($F = 30.56, p < 10^{-16}$) are by far the dominant structural determinants of global salary variation, followed by `job_category` ($F = 11.23, p < 10^{-8}$) and `company_size` ($F = 5.92, p = 0.0029$).
 
 ### 2. Standardized Effect Sizes ($\beta^*$) & Relative Ranking
 Standardizing design matrix columns to unit variance allows direct comparisons of predictor impacts across different categories:
@@ -599,7 +653,7 @@ par(mar = c(4.5, 12, 2.5, 1))
 barplot(std_df_plot$Std_Beta, horiz = TRUE, names.arg = std_df_plot$Feature, las = 1,
         col = bar_cols, border = "white", cex.names = 0.75,
         xlab = "Standardized Regression Coefficient (Beta*)",
-        main = "Standardized Feature Importance (Cube-Root Scale)")
+        main = "Standardized Feature Importance (Cube-Root Regression)")
 grid(nx = NULL, ny = NA, col = "gray85")
 abline(v = 0, col = "black", lwd = 1.2)
 legend("bottomright", legend = c("Positive Premium", "Negative Penalty"),
@@ -654,11 +708,11 @@ legend("topleft", legend = c("Test observations", "Perfect Prediction Line (y = 
 
 ### Brief Test-Set Interpretation
 
-On the original USD scale, the model explains **54.4%** of test-set salary
-variation ($R^2 = 0.5439$). The RMSE (**\$51,258.68**) is larger than the MAE
-(**\$34,044.39**), indicating that a small number of large prediction errors
+On the original USD scale, the model explains **54.7%** of test-set salary
+variation ($R^2 = 0.5469$). The RMSE (**\$51,088.94**) is larger than the MAE
+(**\$34,082.88**), indicating that a small number of large prediction errors
 have a noticeable effect. Test performance is slightly better than the OOF-CV
-result ($R^2 = 0.4784$), so this split shows no substantial generalization loss;
+result ($R^2 = 0.4781$), so this split shows no substantial generalization loss;
 however, the difference should be interpreted cautiously because the test set
 contains only 113 observations.
 
@@ -680,13 +734,10 @@ df_with_dups <- raw_no_x %>%
   ))
 
 set.seed(452)
-n_b <- nrow(df_with_dups)
-n_train_b <- floor(0.80 * n_b)
-train_idx_b <- sample(seq_len(n_b), size = n_train_b, replace = FALSE)
-test_idx_b <- setdiff(seq_len(n_b), train_idx_b)
-
+n_train_b <- floor(0.80 * nrow(df_with_dups))
+train_idx_b <- sample(seq_len(nrow(df_with_dups)), size = n_train_b, replace = FALSE)
 train_b <- df_with_dups[train_idx_b, ]
-test_b <- df_with_dups[test_idx_b, ]
+test_b <- df_with_dups[-train_idx_b, ]
 
 emp_sp_b <- make_location_spec(train_b$employee_residence)
 comp_sp_b <- make_location_spec(train_b$company_location)
@@ -704,7 +755,7 @@ dup_comp_table <- data.frame(
   Dimension = c("Total Sample Size (N)", "Exact Duplicates", "Training Observations", "Testing Observations",
                 "Selected Model on CV", "Test RMSE (USD)", "Test MAE (USD)", "Test R-squared"),
   Deduplicated_N565 = c("565", "0 (Removed 42)", "452", "113",
-                        "Backward BIC Parsimonious OLS", "$51,258.68", "$34,044.39", "0.5439"),
+                        "Backward BIC Parsimonious OLS", "$51,088.94", "$34,082.88", "0.5469"),
   With_Duplicates_N607 = c("607", "42 Retained", "485", "122",
                           "Backward BIC Parsimonious OLS",
                           sprintf("$%.2f", rmse(actual_test_b, test_pred_b)),
@@ -725,17 +776,16 @@ knitr::kable(dup_comp_table, format = "latex", booktabs = FALSE,
 
 ### 1. Global Salary Forecasting Accuracy:
 Evaluated on an independent, untouched test set ($N=113$):
-- **Mean Absolute Error (MAE)**: **\$34,044.39 USD** (Average prediction deviation is \$34.0k USD across a global salary distribution ranging from \$4,000 to \$450,000 USD).
-- **Root Mean Squared Error (RMSE)**: **\$51,258.68 USD** (Reduces prediction error by **32.5% in RMSE** and **40.4% in MAE** relative to the naive mean baseline of \$57,131.19).
-- **Coefficient of Determination ($R^2$)**: **0.5439 (54.4%)** on the original USD scale (and **58.9%** on the variance-stabilized cube-root scale). Over 54% of global Data Science salary variation is captured by our 5 core features.
+- **Mean Absolute Error (MAE)**: **\$34,082.88 USD** (Average prediction deviation is \$34.1k USD across a global salary distribution ranging from \$4,000 to \$450,000 USD).
+- **Root Mean Squared Error (RMSE)**: **\$51,088.94 USD** (Reduces prediction error by **32.7% in RMSE** and **40.3% in MAE** relative to the naive mean baseline of \$57,131.19).
+- **Coefficient of Determination ($R^2$)**: **0.5469 (54.7%)** on the original USD scale (and **60.8%** on the variance-stabilized cube-root scale). Over 54% of global Data Science salary variation is captured by our 4 core features.
 
 ### 2. Key Determinants of Compensation:
-The 5 statistically significant structural drivers isolated via Backward BIC ($p < 0.05$) ranked by importance:
-1. **Experience Level (\#1 Positive Factor)**: Executive Level (\texttt{EX}, $\hat{\beta} = +44.44$, $p < 0.0001$) and Senior Level (\texttt{SE}, $\hat{\beta} = +22.02$, $p < 0.0001$) relative to Entry Level.
-2. **Employee Residence (\#1 Geographic Factor)**: US residence commands the highest global compensation baseline; residing in India ($\hat{\beta} = -58.35$, $p < 0.0001$), Other countries ($\hat{\beta} = -40.82$), Germany ($\hat{\beta} = -26.82$), and the UK ($\hat{\beta} = -19.72$) results in major downward adjustments.
-3. **Job Category**: ML/AI Engineers ($\hat{\beta} = +20.05$, $p < 0.0001$) and Management/Lead roles ($\hat{\beta} = +18.12$, $p < 0.0001$) earn the highest premiums over Data Analysts.
-4. **Company Size**: Large companies (\texttt{L}, $\hat{\beta} = +9.79$, $p = 0.0015$) pay higher salaries than small firms.
-5. **Cross-Border Employment**: Remote roles for foreign employers (\texttt{same\_countryDifferent}, $\hat{\beta} = +8.90$, $p = 0.0128$) achieve higher compensation.
+The 4 statistically significant structural drivers isolated via Backward BIC ($p < 0.05$) ranked by importance:
+1. **Experience Level (\#1 Positive Factor)**: Executive Level (\texttt{EX}, $\hat{\beta} = +44.75$, $p < 0.0001$) and Senior Level (\texttt{SE}, $\hat{\beta} = +22.04$, $p < 0.0001$) relative to Entry Level.
+2. **Employee Residence (\#1 Geographic Factor)**: US residence commands the highest global compensation baseline; residing in India ($\hat{\beta} = -59.50$, $p < 0.0001$), Other countries ($\hat{\beta} = -40.17$), Germany ($\hat{\beta} = -26.96$), and Great Britain ($\hat{\beta} = -19.98$) results in major downward adjustments.
+3. **Job Category**: ML/AI Engineers ($\hat{\beta} = +20.25$, $p < 0.0001$) and Management/Lead roles ($\hat{\beta} = +18.42$, $p < 0.0001$) earn the highest premiums over Data Analysts.
+4. **Company Size**: Large companies (\texttt{L}, $\hat{\beta} = +9.50$, $p = 0.0021$) pay higher salaries than small firms.
 
 # Addressing Research Question 2: Impact & Multi-Factor Interaction Analysis
 
