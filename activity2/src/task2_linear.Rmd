@@ -20,6 +20,7 @@ header-includes:
 ```{r setup, include=FALSE}
 dataset_relative_paths <- c(
   file.path("activity2", "dataset", "laptop_price_clean.csv"),
+  file.path("dataset", "laptop_price_clean.csv"),
   file.path("dataset", "activity2", "laptop_price_clean.csv")
 )
 candidate_roots <- c(".", "..", "../..")
@@ -106,6 +107,7 @@ bytes.
 ```{r load-data}
 dataset_relative_paths <- c(
   file.path("activity2", "dataset", "laptop_price_clean.csv"),
+  file.path("dataset", "laptop_price_clean.csv"),
   file.path("dataset", "activity2", "laptop_price_clean.csv")
 )
 candidate_roots <- c(".", "..", "../..")
@@ -120,7 +122,7 @@ stopifnot(length(data_path) == 1, file.exists(data_path))
 
 laptop <- read.csv(
   data_path,
-  fileEncoding = "UTF-8",
+  encoding = "UTF-8",
   check.names = FALSE
 )
 stopifnot(nrow(laptop) == 1275, ncol(laptop) == 19, sum(is.na(laptop)) == 0)
@@ -1380,9 +1382,9 @@ write.csv(
 ```
 
 ```{r interaction-table, results='asis'}
-print_table(interaction_comparison_table[c(
-    "Model", "Terms", "Rank", "Adjusted_R_squared", "Residual_SE",
-    "AIC", "BIC", "CV_RMSE_Euro", "CV_MAE_Euro"
+print_table(
+  interaction_comparison_table[c(
+    "Model", "Terms", "R_squared", "Adjusted_R_squared", "BIC", "CV_RMSE_Euro", "CV_MAE_Euro"
   )],
   "Training-set and 10-fold CV comparison: Main-effects baseline vs. interaction specification",
   digits = 4,
@@ -1592,6 +1594,7 @@ beta_raw <- beta_scaled / raw_scales
 
 vcov_hc3_mat <- sandwich::vcovHC(final_model, type = "HC3")
 hc3_test_results <- lmtest::coeftest(final_model, vcov = vcov_hc3_mat)
+
 hc3_se_standardized <- sqrt(diag(vcov_hc3_mat))[continuous_vars] / sd_y_train
 ci_hc3_lower <- beta_standardized - 1.96 * hc3_se_standardized
 ci_hc3_upper <- beta_standardized + 1.96 * hc3_se_standardized
@@ -1848,3 +1851,5 @@ central research questions:
 
 4. **Econometric Trade-offs and Methodological Limitations:**  
    While the Post-Lasso specification achieves superior predictive accuracy ($R^2 = 77.19\%$, $\text{MAE} = \text{€}204.08$) by capturing 122 hardware synergies, it introduces significant econometric trade-offs in structural interpretability. Global main-effect estimates become highly collinear with interaction cross-products, making it difficult to isolate the pure marginal value of individual components outside of specific, predefined baseline configurations. Additionally, unobserved quality attributes (chassis materials, battery capacity, thermal design) account for the remaining 22.8% unexplained variance.
+
+
