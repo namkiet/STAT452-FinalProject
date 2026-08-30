@@ -21,6 +21,7 @@ header-includes:
 dataset_relative_paths <- c(
   file.path("activity2", "dataset", "laptop_price_clean.csv"),
   file.path("dataset", "activity2", "laptop_price_clean.csv")
+)
 candidate_roots <- c(".", "..", "../..")
 root_has_dataset <- vapply(candidate_roots, function(root) {
   any(file.exists(file.path(root, dataset_relative_paths)))
@@ -424,7 +425,7 @@ boxcox_plot_path <- file.path(
 )
 png(boxcox_plot_path, width = 1200, height = 800, res = 150)
 draw_boxcox_profile()
-dev.off()
+invisible(dev.off())
 
 write.csv(
   boxcox_summary,
@@ -1082,7 +1083,7 @@ correlation_plot_path <- file.path(
 )
 png(correlation_plot_path, width = 1200, height = 1050, res = 150)
 draw_correlation_heatmap(numeric_correlation_matrix)
-dev.off()
+invisible(dev.off())
 
 draw_correlation_heatmap(numeric_correlation_matrix)
 ```
@@ -1258,6 +1259,12 @@ library(glmnet)
 
 full_rank_train_data$Price_euros <- y_train_euros
 
+# Dedicated model for the RAM x SSD surface reported before Post-Lasso screening.
+single_interaction_model <- lm(
+  update(formula(main_effects_model), . ~ . + Ram_GB:SSD_GB),
+  data = full_rank_train_data
+)
+
 categorical_test_full_rank <- categorical_test[
   setdiff(names(categorical_test), "OpSys")
 ]
@@ -1382,12 +1389,49 @@ write.csv(
 print_table(
   interaction_comparison_table[c(
     "Model", "Adjusted_R_squared", "BIC", "CV_RMSE_Euro",
-    "CV_MAE_Euro", "Partial_F", "P_value"
+    "CV_MAE_Euro"
   )],
   "Training-set and 10-fold CV comparison: Main-effects baseline vs. interaction specification",
   digits = 4,
   scalebox = 0.65
 )
+```
+
+```{r interaction-contour-plot, echo=FALSE, fig.width=7.5, fig.height=5.2, fig.cap="Predicted laptop price surface contour plot illustrating diminishing marginal returns across the RAM x SSD grid."}
+draw_ram_ssd_contour <- function() {
+  ram_grid <- seq(4, 32, by = 2)
+  ssd_grid <- seq(0, 1024, by = 32)
+  grid_data <- expand.grid(
+    Ram_GB = (ram_grid - scaler_mean["Ram_GB"]) / scaler_scale["Ram_GB"],
+    SSD_GB = (ssd_grid - scaler_mean["SSD_GB"]) / scaler_scale["SSD_GB"]
+  )
+  grid_data$Inches <- (15.6 - scaler_mean["Inches"]) / scaler_scale["Inches"]
+  grid_data$PPI <- (141.2 - scaler_mean["PPI"]) / scaler_scale["PPI"]
+  grid_data$Weight_kg <- (2 - scaler_mean["Weight_kg"]) / scaler_scale["Weight_kg"]
+  grid_data$Company <- factor("Dell", levels = levels(full_rank_train_data$Company))
+  grid_data$TypeName <- factor("Notebook", levels = levels(full_rank_train_data$TypeName))
+  grid_data$Cpu_brand <- factor("Intel Core i5", levels = levels(full_rank_train_data$Cpu_brand))
+  predicted_price <- exp(predict(single_interaction_model, newdata = grid_data)) *
+    mean(exp(residuals(single_interaction_model)))
+
+  par(mar = c(4.5, 4.5, 3.2, 1.5))
+  contour(
+    ram_grid, ssd_grid,
+    matrix(predicted_price, nrow = length(ram_grid)),
+    xlab = "RAM Capacity (GB)", ylab = "SSD Capacity (GB)",
+    main = "Predicted Price Surface (EUR): RAM x SSD",
+    col = "#08519c", lwd = 1.5, labcex = 0.85
+  )
+  grid(col = "gray85", lty = 1)
+}
+
+grDevices::cairo_pdf(
+  file.path(project_root, "report", "figures", "activity2", "a2_interaction_ram_ssd.pdf"),
+  width = 7.5, height = 5.2
+)
+draw_ram_ssd_contour()
+invisible(dev.off())
+draw_ram_ssd_contour()
 ```
 
 ```{r lasso-cv-plot, fig.width=7, fig.height=4.8, fig.cap="10-fold cross-validation MSE path for Lasso feature screening across tuning parameter lambda."}
@@ -1787,38 +1831,43 @@ print_table(
 ```
 
 ```{r observed-vs-predicted-plot, fig.width=7, fig.height=5.5, fig.cap="Observed versus predicted laptop prices on the independent holdout test set (N = 255)."}
-par(mar = c(4.5, 4.5, 2.5, 1.5))
-plot(
-  full_rank_test_data$Price_euros,
-  test_pred_euro_vals,
-  pch = 20,
-  col = adjustcolor("#1f77b4", alpha.f = 0.65),
-  cex = 1.15,
-  xlab = "Observed Laptop Price (€)",
-  ylab = "Predicted Laptop Price (€)",
-  main = "Test-Set Calibration: Observed vs. Predicted Prices (N = 255)",
-  xlim = c(0, 4500),
-  ylim = c(0, 4500)
+draw_observed_predicted <- function() {
+  par(mar = c(4.5, 4.5, 2.5, 1.5))
+  plot(
+    full_rank_test_data$Price_euros, test_pred_euro_vals,
+    pch = 20, col = adjustcolor("#1f77b4", alpha.f = 0.65), cex = 1.15,
+    xlab = "Observed Laptop Price (EUR)",
+    ylab = "Predicted Laptop Price (EUR)",
+    main = "Test-Set Calibration: Observed vs. Predicted Prices (N = 255)",
+    xlim = c(0, 4500), ylim = c(0, 4500)
+  )
+  abline(0, 1, col = "#d62728", lwd = 2, lty = 2)
+  grid(col = "gray85", lty = 1)
+  legend(
+    "topleft",
+    legend = c(
+      "Holdout Test Listings (N = 255)",
+      "45-degree Ideal Calibration Line",
+      sprintf("Test RMSE = EUR %.2f", test_rmse_val),
+      sprintf("Test MAE = EUR %.2f", test_mae_val),
+      sprintf("Test MAPE = %.1f%%", test_mape_val),
+      sprintf("Test R^2 (Euro) = %.3f", test_r2_val)
+    ),
+    col = c("#1f77b4", "#d62728", NA, NA, NA, NA),
+    pch = c(20, NA, NA, NA, NA, NA),
+    lty = c(NA, 2, NA, NA, NA, NA),
+    lwd = c(NA, 2, NA, NA, NA, NA),
+    bty = "n", cex = 0.85
+  )
+}
+
+grDevices::cairo_pdf(
+  file.path(project_root, "report", "figures", "activity2", "a2_observed_predicted.pdf"),
+  width = 7, height = 5.5
 )
-abline(0, 1, col = "#d62728", lwd = 2, lty = 2)
-grid(col = "gray85", lty = 1)
-legend(
-  "topleft",
-  legend = c(
-    "Holdout Test Listings (N = 255)",
-    "45° Ideal Calibration Line",
-    sprintf("Test RMSE = €%.2f", test_rmse_val),
-    sprintf("Test MAE = €%.2f", test_mae_val),
-    sprintf("Test MAPE = %.1f%%", test_mape_val),
-    sprintf("Test R² (Euro) = %.3f", test_r2_val)
-  ),
-  col = c("#1f77b4", "#d62728", NA, NA, NA, NA),
-  pch = c(20, NA, NA, NA, NA, NA),
-  lty = c(NA, 2, NA, NA, NA, NA),
-  lwd = c(NA, 2, NA, NA, NA, NA),
-  bty = "n",
-  cex = 0.85
-)
+draw_observed_predicted()
+invisible(dev.off())
+draw_observed_predicted()
 ```
 
 # Research Question Synthesis and Conclusion
@@ -1849,5 +1898,3 @@ central research questions:
 
 4. **Econometric Trade-offs and Methodological Limitations:**  
    While the Post-Lasso specification achieves superior predictive accuracy ($R^2 = 77.19\%$, $\text{MAE} = \text{€}204.08$) by capturing 122 hardware synergies, it introduces significant econometric trade-offs in structural interpretability. Global main-effect estimates become highly collinear with interaction cross-products, making it difficult to isolate the pure marginal value of individual components outside of specific, predefined baseline configurations. Additionally, unobserved quality attributes (chassis materials, battery capacity, thermal design) account for the remaining 22.8% unexplained variance.
-
-
