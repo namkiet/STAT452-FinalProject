@@ -778,17 +778,25 @@ residence_location_summary <- df %>%
     Percentage = sprintf("%.1f%%", Observations / sum(Observations) * 100)
   )
 
-cat(
-  "\\begin{center}\n",
-  knitr::kable(
+if (knitr::is_html_output()) {
+  cat(as.character(knitr::kable(
     residence_location_summary,
-    format = "latex",
-    booktabs = FALSE,
-    align = c("|l", "r", "r|")
-  ),
-  "\n\\end{center}\n",
-  sep = ""
-)
+    format = "html",
+    table.attr = 'class="table table-bordered table-striped" style="border-collapse: collapse; border: 1px solid #333; width: auto; margin: auto;"'
+  )))
+} else {
+  cat(
+    "\\begin{center}\n",
+    knitr::kable(
+      residence_location_summary,
+      format = "latex",
+      booktabs = FALSE,
+      align = c("|l", "r", "r|")
+    ),
+    "\n\\end{center}\n",
+    sep = ""
+  )
+}
 ```
 
 **Finding.** Employee residence differs from company location in 51 of 565 observations (9.0%), representing 44 distinct residence--location country pairs. The remaining 514 observations (91.0%) have matching countries, consistent with the strong association in Figure 11.

@@ -40,9 +40,25 @@ knitr::opts_chunk$set(
 options(stringsAsFactors = FALSE, width = 120)
 
 library(xtable)
+library(knitr)
 
-print_table <- function(x, caption, digits = NULL, align = NULL,
+print_table <- function(x, caption = NULL, digits = NULL, align = NULL,
                         scalebox = NULL, longtable = FALSE) {
+  if (knitr::is_html_output()) {
+    if (!is.null(digits)) {
+      numeric_columns <- vapply(x, is.numeric, logical(1))
+      x[numeric_columns] <- lapply(x[numeric_columns], function(col) {
+        if (all(col == round(col), na.rm = TRUE)) as.character(col) else round(col, digits = digits)
+      })
+    }
+    return(knitr::kable(
+      x,
+      format = "html",
+      caption = caption,
+      table.attr = 'class="table table-bordered table-striped" style="border-collapse: collapse; border: 1px solid #333; width: auto; margin-top: 10px; margin-bottom: 15px;"'
+    ))
+  }
+  
   if (!is.null(digits)) {
     numeric_columns <- vapply(x, is.numeric, logical(1))
     x[numeric_columns] <- lapply(x[numeric_columns], function(col) {
@@ -58,7 +74,7 @@ print_table <- function(x, caption, digits = NULL, align = NULL,
     else if (ncol(x) <= 10) scalebox <- 0.75
     else scalebox <- 0.65
   }
-  sanitized_caption <- xtable::sanitize(caption)
+  sanitized_caption <- if (!is.null(caption)) xtable::sanitize(caption) else NULL
   tab <- xtable::xtable(x, caption = sanitized_caption, align = align, digits = digits)
   if (longtable) {
     latex <- print(
@@ -86,6 +102,12 @@ print_table <- function(x, caption, digits = NULL, align = NULL,
   knitr::asis_output(latex)
 }
 ```
+
+<style>
+table.table-bordered { border-collapse: collapse; border: 1px solid #333; width: 100%; margin-bottom: 1.5em; }
+table.table-bordered th, table.table-bordered td { border: 1px solid #333; padding: 6px 10px; }
+table.table-bordered th { background-color: #f2f2f2; text-align: left; }
+</style>
 
 This analysis utilizes multiple linear regression on `dataset/activity2/laptop_price_clean.csv` to address three primary research questions:
 

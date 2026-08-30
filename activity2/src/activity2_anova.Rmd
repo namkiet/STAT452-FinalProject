@@ -20,7 +20,22 @@ knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
 library(ggplot2)
 library(car)
 library(xtable)
+library(knitr)
 print_table <- function(x, caption, digits = NULL) {
+  if (knitr::is_html_output()) {
+    if (!is.null(digits)) {
+      numeric_columns <- vapply(x, is.numeric, logical(1))
+      x[numeric_columns] <- lapply(x[numeric_columns], function(col) {
+        if (all(col == round(col), na.rm = TRUE)) as.character(col) else round(col, digits = digits)
+      })
+    }
+    return(knitr::kable(
+      x,
+      format = "html",
+      caption = caption,
+      table.attr = 'class="table table-bordered table-striped" style="border-collapse: collapse; border: 1px solid #333; width: auto; margin-top: 10px; margin-bottom: 15px;"'
+    ))
+  }
   align <- c("l", rep("|l", ncol(x))); align[length(align)] <- paste0(align[length(align)], "|")
   tab <- xtable::xtable(x, caption = caption, align = align, digits = digits)
   latex <- print(tab, include.rownames = FALSE, table.placement = "H",
@@ -30,6 +45,12 @@ print_table <- function(x, caption, digits = NULL) {
 }
 format_p <- function(p) ifelse(p < .001, "<.001", sprintf("%.3f", p))
 ```
+
+<style>
+table.table-bordered { border-collapse: collapse; border: 1px solid #333; width: 100%; margin-bottom: 1.5em; }
+table.table-bordered th, table.table-bordered td { border: 1px solid #333; padding: 6px 10px; }
+table.table-bordered th { background-color: #f2f2f2; text-align: left; }
+</style>
 
 # Research Question and Data
 

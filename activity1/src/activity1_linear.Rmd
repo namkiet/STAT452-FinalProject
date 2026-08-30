@@ -29,7 +29,50 @@ library(scales)
 library(car)
 library(MASS)
 library(lmtest)
+library(knitr)
+
+render_table <- function(x, format = NULL, booktabs = FALSE, caption = NULL, align = NULL, digits = NULL, ...) {
+  if (knitr::is_html_output()) {
+    if (!is.null(digits)) {
+      if (length(digits) == 1) {
+        num_cols <- vapply(x, is.numeric, logical(1))
+        x[num_cols] <- lapply(x[num_cols], function(col) {
+          if (all(col == round(col), na.rm = TRUE)) as.character(col) else round(col, digits = digits)
+        })
+      } else if (length(digits) == ncol(x)) {
+        for (j in seq_len(ncol(x))) {
+          if (is.numeric(x[[j]]) && digits[j] > 0) {
+            x[[j]] <- round(x[[j]], digits = digits[j])
+          }
+        }
+      }
+    }
+    return(knitr::kable(
+      x,
+      format = "html",
+      caption = caption,
+      table.attr = 'class="table table-bordered table-striped" style="border-collapse: collapse; border: 1px solid #333; width: auto; margin-top: 10px; margin-bottom: 15px;"',
+      ...
+    ))
+  } else {
+    return(knitr::kable(
+      x,
+      format = "latex",
+      booktabs = booktabs,
+      caption = caption,
+      align = align,
+      digits = digits,
+      ...
+    ))
+  }
+}
 ```
+
+<style>
+table.table-bordered { border-collapse: collapse; border: 1px solid #333; width: 100%; margin-bottom: 1.5em; }
+table.table-bordered th, table.table-bordered td { border: 1px solid #333; padding: 6px 10px; }
+table.table-bordered th { background-color: #f2f2f2; text-align: left; }
+</style>
 
 # Overview and Problem Statement
 
@@ -81,7 +124,7 @@ split_summary <- data.frame(
 ```
 
 ```{r data-split-table, echo=FALSE}
-knitr::kable(split_summary, format = "latex", booktabs = FALSE,
+render_table(split_summary, format = "latex", booktabs = FALSE,
              align = c("|l", "c", "c|"),
              caption = "Train-Test Split Summary for Continuous Regression")
 ```
@@ -150,7 +193,7 @@ prepare_full_model_data <- function(data, employee_spec, company_spec) {
 train_data <- prepare_full_model_data(train_data, employee_residence_spec, company_location_spec)
 test_data <- prepare_full_model_data(test_data, employee_residence_spec, company_location_spec)
 
-knitr::kable(job_category_counts, format = "latex", booktabs = FALSE,
+render_table(job_category_counts, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r|"),
              caption = "Consolidated Job Category Distribution ($N=565$)")
 
@@ -160,7 +203,7 @@ location_specs_df <- data.frame(
   Levels = c(paste(employee_residence_spec$levels, collapse = ", "),
              paste(company_location_spec$levels, collapse = ", "))
 )
-knitr::kable(location_specs_df, format = "latex", booktabs = FALSE,
+render_table(location_specs_df, format = "latex", booktabs = FALSE,
              align = c("|l", "c", "p{8cm}|"),
              caption = "Geographic Feature Encoding and Baseline Specifications")
 ```
@@ -209,7 +252,7 @@ standardized_coefficients <- data.frame(
 standardized_coefficients <- standardized_coefficients[order(-standardized_coefficients$Absolute_beta), ]
 row.names(standardized_coefficients) <- NULL
 
-knitr::kable(head(standardized_coefficients, 10), format = "latex", booktabs = FALSE,
+render_table(head(standardized_coefficients, 10), format = "latex", booktabs = FALSE,
              digits = 4, align = c("|l", "r", "r|"),
              caption = "Top 10 Standardized Coefficients in Full Baseline Model")
 ```
@@ -251,15 +294,15 @@ multicollinearity_summary <- data.frame(
   Multicollinearity_detected = any(vif_values >= 5)
 )
 
-knitr::kable(vif_results, format = "latex", booktabs = FALSE,
+render_table(vif_results, format = "latex", booktabs = FALSE,
              digits = c(0, 3, 0), align = c("|l", "r", "c|"),
              caption = "Variance Inflation Factors for Full Baseline Predictors")
 
-knitr::kable(strong_correlation_pairs, format = "latex", booktabs = FALSE,
+render_table(strong_correlation_pairs, format = "latex", booktabs = FALSE,
              align = c("|l", "l", "r|"),
              caption = "Highly Correlated Predictor Pairs ($|r| \\ge 0.70$)")
 
-knitr::kable(multicollinearity_summary, format = "latex", booktabs = FALSE,
+render_table(multicollinearity_summary, format = "latex", booktabs = FALSE,
              align = c("|r", "c", "c", "c|"),
              caption = "Summary of Multicollinearity in Full Model")
 ```
@@ -304,11 +347,11 @@ vif_before_after <- data.frame(
   Predictors_VIF_ge_10 = c(sum(vif_values >= 10), sum(reduced_vif_values >= 10))
 )
 
-knitr::kable(reduced_vif_results, format = "latex", booktabs = FALSE,
+render_table(reduced_vif_results, format = "latex", booktabs = FALSE,
              digits = c(0, 3, 0), align = c("|l", "r", "c|"),
              caption = "Variance Inflation Factors for Reduced Predictor Set")
 
-knitr::kable(vif_before_after, format = "latex", booktabs = FALSE,
+render_table(vif_before_after, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "c", "c|"),
              caption = "Multicollinearity Comparison Before and After Removing Company Location")
 ```
@@ -343,7 +386,7 @@ boxcox_table <- data.frame(
 
 \begin{center}
 ```{r boxcox-table, echo=FALSE, results='asis'}
-cat(knitr::kable(boxcox_table, format = "latex", booktabs = FALSE,
+cat(render_table(boxcox_table, format = "latex", booktabs = FALSE,
              align = c("|r", "r", "r", "c|")),
     sep = "\n")
 ```
@@ -388,7 +431,7 @@ bp_summary <- data.frame(
     "No evidence of heteroscedasticity"
   )
 )
-knitr::kable(bp_summary, format = "latex", booktabs = FALSE,
+render_table(bp_summary, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r", "l|"),
              caption = "Breusch--Pagan Test for Heteroscedasticity")
 ```
@@ -494,11 +537,11 @@ same_country_audit <- if (length(same_country_rows)) {
   )
 }
 
-knitr::kable(bic_summary_table, format = "latex", booktabs = FALSE,
+render_table(bic_summary_table, format = "latex", booktabs = FALSE,
              align = c("|l", "p{10cm}|"),
              caption = "Feature Selection Summary via Backward BIC")
 
-knitr::kable(same_country_audit, format = "latex", booktabs = FALSE,
+render_table(same_country_audit, format = "latex", booktabs = FALSE,
              digits = c(0, 0, 3, 6), align = c("|l", "c", "r", "r|"),
              caption = "Backward-BIC Retention Audit for same\\_country")
 ```
@@ -553,11 +596,11 @@ interaction_coef_df <- data.frame(
   row.names = NULL
 )
 
-knitr::kable(interaction_omnibus_df, format = "latex", booktabs = FALSE,
+render_table(interaction_omnibus_df, format = "latex", booktabs = FALSE,
              digits = c(0, 0, 0, 3, 9), align = c("|l", "c", "c", "r", "r|"),
              caption = "Omnibus Test of the Experience Level x Company Size Interaction")
 
-knitr::kable(interaction_coef_df, format = "latex", booktabs = FALSE,
+render_table(interaction_coef_df, format = "latex", booktabs = FALSE,
              digits = c(0, 3, 3, 3, 6), align = c("|l", "r", "r", "r", "r|"),
              caption = "Interaction Coefficients in the Final Interaction Model")
 ```
@@ -656,11 +699,11 @@ for (size in levels(train_data$company_size)) {
 interaction_contrast_table <- do.call(rbind, contrast_rows)
 row.names(interaction_contrast_table) <- NULL
 
-knitr::kable(interaction_prediction_table, format = "latex", booktabs = FALSE,
+render_table(interaction_prediction_table, format = "latex", booktabs = FALSE,
              align = c("|c", "c", "r", "r", "r|"),
              caption = "Predicted Salaries by Experience Level and Company Size for a US Data Analyst")
 
-knitr::kable(interaction_contrast_table, format = "latex", booktabs = FALSE,
+render_table(interaction_contrast_table, format = "latex", booktabs = FALSE,
              align = c("|c", "c", "r", "r", "r|"),
              caption = "Within-Company-Size Experience Contrasts on the USD Scale")
 ```
@@ -825,10 +868,10 @@ influence_metrics[, c("Test_RMSE_USD", "Test_MAE_USD")] <-
   round(influence_metrics[, c("Test_RMSE_USD", "Test_MAE_USD")], 2)
 influence_metrics$Test_R_squared <- round(influence_metrics$Test_R_squared, 4)
 
-knitr::kable(influence_summary, format = "latex", booktabs = FALSE,
+render_table(influence_summary, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r|"),
              caption = "Prespecified influential-observation flags in the final BIC model")
-knitr::kable(influence_metrics, format = "latex", booktabs = FALSE,
+render_table(influence_metrics, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r", "r", "r|"),
              col.names = c("Specification", "Training $N$", "Test RMSE (USD)",
                            "Test MAE (USD)", "Test $R^2$"),
@@ -868,7 +911,7 @@ anova_df <- data.frame(
     sprintf("%.4f", anova_table$`Pr(>F)`)
   )
 )
-knitr::kable(anova_df, format = "latex", booktabs = FALSE,
+render_table(anova_df, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "c", "r", "c|"),
              caption = "Type II ANOVA Omnibus Test of Factor Significance")
 ```
@@ -898,7 +941,7 @@ std_ranking_df <- data.frame(
 std_ranking_df <- std_ranking_df[order(-std_ranking_df$Absolute_Std_Beta), ]
 row.names(std_ranking_df) <- NULL
 
-knitr::kable(std_ranking_df, format = "latex", booktabs = FALSE,
+render_table(std_ranking_df, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r", "r", "c|"),
              caption = "Standardized Regression Coefficients ($\\beta^*$) and Importance Ranking")
 ```
@@ -977,7 +1020,7 @@ marginal_effects_display <- data.frame(
   Difference_from_Baseline = format_effect(marginal_effects$Marginal_Dollar_Effect),
   check.names = FALSE
 )
-knitr::kable(marginal_effects_display, format = "latex", booktabs = FALSE,
+render_table(marginal_effects_display, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r|"),
              caption = "Marginal Dollar Effects Relative to the Baseline Profile")
 ```
@@ -1055,19 +1098,19 @@ baseline_test_metrics$Test_R_squared <- round(baseline_test_metrics$Test_R_squar
 test_improvement_df$Percent_Improvement <- round(test_improvement_df$Percent_Improvement, 1)
 transformed_test_metrics$Value <- round(transformed_test_metrics$Value, 4)
 
-knitr::kable(model_comparison_display, format = "latex", booktabs = FALSE,
+render_table(model_comparison_display, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r", "r|"),
              caption = "Independent Test-Set Performance of the Additive and Interaction Models")
 
-knitr::kable(baseline_test_metrics, format = "latex", booktabs = FALSE,
+render_table(baseline_test_metrics, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r", "r|"),
              caption = "Training-Mean Baseline Performance on the Test Set")
 
-knitr::kable(test_improvement_df, format = "latex", booktabs = FALSE,
+render_table(test_improvement_df, format = "latex", booktabs = FALSE,
              align = c("|l", "r|"),
              caption = "Relative Improvement of Backward-BIC over the Baseline")
 
-knitr::kable(transformed_test_metrics, format = "latex", booktabs = FALSE,
+render_table(transformed_test_metrics, format = "latex", booktabs = FALSE,
              align = c("|l", "r|"),
              caption = "Backward-BIC Transformed-Scale Test Metrics")
 ```
@@ -1154,7 +1197,7 @@ paired_difference_df <- data.frame(
 
 \begin{center}
 ```{r bootstrap-metrics-table, echo=FALSE, results='asis'}
-cat(knitr::kable(bootstrap_ci_df, format = "latex", booktabs = FALSE,
+cat(render_table(bootstrap_ci_df, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r", "r|")),
     sep = "\n")
 ```
@@ -1164,7 +1207,7 @@ cat(knitr::kable(bootstrap_ci_df, format = "latex", booktabs = FALSE,
 
 \begin{center}
 ```{r paired-bootstrap-table, echo=FALSE, results='asis'}
-cat(knitr::kable(paired_difference_df, format = "latex", booktabs = FALSE,
+cat(render_table(paired_difference_df, format = "latex", booktabs = FALSE,
              align = c("|l", "r", "r", "r", "c|")),
     sep = "\n")
 ```
@@ -1259,7 +1302,7 @@ dup_comp_table <- data.frame(
   ),
   check.names = FALSE
 )
-knitr::kable(dup_comp_table, format = "latex", booktabs = FALSE,
+render_table(dup_comp_table, format = "latex", booktabs = FALSE,
              align = c("|p{2.8cm}", "p{5cm}", "p{5cm}|"),
              caption = "Continuous Regression Sensitivity: Deduplicated ($N=565$) vs. With Duplicates ($N=607$)")
 ```
@@ -1318,7 +1361,7 @@ temporal_metrics <- data.frame(
   ),
   check.names = FALSE
 )
-knitr::kable(
+render_table(
   temporal_metrics, format = "latex", booktabs = FALSE,
   align = c("|l", "r", "r|"),
   caption = "Random-split versus temporal validation of the interaction model"

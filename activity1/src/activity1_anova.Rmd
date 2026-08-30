@@ -16,18 +16,40 @@ knitr::opts_chunk$set(echo = TRUE, fig.pos = "H", message = FALSE, warning = FAL
 knitr::opts_knit$set(root.dir = "..")
 library(car)
 library(sandwich)
+library(knitr)
 options(contrasts = c("contr.sum", "contr.poly"))
 
 bordered_table <- function(x, caption, digits = 4) {
-  align <- paste0("|", paste(c("l", rep("r", ncol(x) - 1)), collapse = "|"), "|")
-  cat("\\begin{table}[H]\n\\centering\n")
-  print(knitr::kable(x, format = "latex", booktabs = FALSE,
-                     align = align, digits = digits))
-  cat(sprintf("\\caption{%s}\n\\end{table}\n\n", caption))
+  if (knitr::is_html_output()) {
+    if (!is.null(digits)) {
+      num_cols <- vapply(x, is.numeric, logical(1))
+      x[num_cols] <- lapply(x[num_cols], function(col) {
+        if (all(col == round(col), na.rm = TRUE)) as.character(col) else round(col, digits = digits)
+      })
+    }
+    cat(as.character(knitr::kable(
+      x,
+      format = "html",
+      caption = caption,
+      table.attr = 'class="table table-bordered table-striped" style="border-collapse: collapse; border: 1px solid #333; width: auto; margin-top: 10px; margin-bottom: 15px;"'
+    )))
+  } else {
+    align <- paste0("|", paste(c("l", rep("r", ncol(x) - 1)), collapse = "|"), "|")
+    cat("\\begin{table}[H]\n\\centering\n")
+    print(knitr::kable(x, format = "latex", booktabs = FALSE,
+                       align = align, digits = digits))
+    cat(sprintf("\\caption{%s}\n\\end{table}\n\n", caption))
+  }
 }
 
 format_p <- function(x) ifelse(x < 0.0001, "<0.0001", sprintf("%.4f", x))
 ```
+
+<style>
+table.table-bordered { border-collapse: collapse; border: 1px solid #333; width: 100%; margin-bottom: 1.5em; }
+table.table-bordered th, table.table-bordered td { border: 1px solid #333; padding: 6px 10px; }
+table.table-bordered th { background-color: #f2f2f2; text-align: left; }
+</style>
 
 # 1. Data preparation
 

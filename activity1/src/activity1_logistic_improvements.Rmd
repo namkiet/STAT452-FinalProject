@@ -20,7 +20,6 @@ knitr::opts_chunk$set(
   echo = TRUE,
   fig.pos = "H",
   fig.align = "center",
-  fig.path = "../output/activity1_logistic_improvements_files/figure-latex/",
   warning = FALSE,
   message = FALSE
 )
@@ -29,8 +28,22 @@ library(dplyr)
 library(logistf)
 library(scales)
 library(xgboost)
+library(knitr)
 
 grid_kable <- function(data, align, digits = NULL, scale_down = FALSE) {
+  if (knitr::is_html_output()) {
+    if (!is.null(digits)) {
+      num_cols <- vapply(data, is.numeric, logical(1))
+      data[num_cols] <- lapply(data[num_cols], function(col) {
+        if (all(col == round(col), na.rm = TRUE)) as.character(col) else round(col, digits = digits)
+      })
+    }
+    return(knitr::kable(
+      data,
+      format = "html",
+      table.attr = 'class="table table-bordered table-striped" style="border-collapse: collapse; border: 1px solid #333; width: auto; margin-top: 10px; margin-bottom: 15px;"'
+    ))
+  }
   args <- list(
     x = data,
     format = "latex",
@@ -51,6 +64,12 @@ grid_kable <- function(data, align, digits = NULL, scale_down = FALSE) {
   result
 }
 ```
+
+<style>
+table.table-bordered { border-collapse: collapse; border: 1px solid #333; width: 100%; margin-bottom: 1.5em; }
+table.table-bordered th, table.table-bordered td { border: 1px solid #333; padding: 6px 10px; }
+table.table-bordered th { background-color: #f2f2f2; text-align: left; }
+</style>
 
 # Scope and Evaluation Design
 

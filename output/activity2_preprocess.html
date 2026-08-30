@@ -357,6 +357,11 @@ display: none;
 </div>
 
 
+<style>
+table.table-bordered { border-collapse: collapse; border: 1px solid #333; width: 100%; margin-bottom: 1.5em; }
+table.table-bordered th, table.table-bordered td { border: 1px solid #333; padding: 6px 10px; }
+table.table-bordered th { background-color: #f2f2f2; text-align: left; }
+</style>
 <div id="data-loading-and-cleaning" class="section level1">
 <h1>Data Loading and Cleaning</h1>
 <div id="data-loading" class="section level2">
@@ -417,6 +422,55 @@ below.</p>
   )
 )
 print_table(validity, &quot;Validity checks&quot;)</code></pre>
+<table class="table table-bordered table-striped" style="border-collapse: collapse; border: 1px solid #333; width: auto; margin-top: 10px; margin-bottom: 15px;">
+<caption>
+Validity checks
+</caption>
+<thead>
+<tr>
+<th style="text-align:left;">
+Check
+</th>
+<th style="text-align:right;">
+Invalid
+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left;">
+Price_euros &gt; 0
+</td>
+<td style="text-align:right;">
+0
+</td>
+</tr>
+<tr>
+<td style="text-align:left;">
+Inches &gt; 0
+</td>
+<td style="text-align:right;">
+0
+</td>
+</tr>
+<tr>
+<td style="text-align:left;">
+Ram is not blank
+</td>
+<td style="text-align:right;">
+0
+</td>
+</tr>
+<tr>
+<td style="text-align:left;">
+Weight is not blank
+</td>
+<td style="text-align:right;">
+0
+</td>
+</tr>
+</tbody>
+</table>
 <p>All validity checks should return zero invalid records.</p>
 </div>
 <div id="duplicate-records" class="section level2">

@@ -35,10 +35,50 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(ggplot2)
   library(scales)
+  library(knitr)
 })
 
-cat("All essential libraries for advanced statistical modeling loaded successfully.\n")
+render_table <- function(x, caption = NULL, align = NULL, digits = NULL, longtable = FALSE) {
+  if (knitr::is_html_output()) {
+    if (!is.null(digits)) {
+      if (length(digits) == 1) {
+        num_cols <- vapply(x, is.numeric, logical(1))
+        x[num_cols] <- lapply(x[num_cols], function(col) {
+          if (all(col == round(col), na.rm = TRUE)) as.character(col) else round(col, digits = digits)
+        })
+      } else if (length(digits) == ncol(x)) {
+        for (j in seq_len(ncol(x))) {
+          if (is.numeric(x[[j]]) && digits[j] > 0) {
+            x[[j]] <- round(x[[j]], digits = digits[j])
+          }
+        }
+      }
+    }
+    return(knitr::kable(
+      x,
+      format = "html",
+      caption = caption,
+      table.attr = 'class="table table-bordered table-striped" style="border-collapse: collapse; border: 1px solid #333; width: auto; margin-top: 10px; margin-bottom: 15px;"'
+    ))
+  } else {
+    return(knitr::kable(
+      x,
+      format = "latex",
+      booktabs = FALSE,
+      align = align,
+      digits = digits,
+      caption = caption,
+      longtable = longtable
+    ))
+  }
+}
 ```
+
+<style>
+table.table-bordered { border-collapse: collapse; border: 1px solid #333; width: 100%; margin-bottom: 1.5em; }
+table.table-bordered th, table.table-bordered td { border: 1px solid #333; padding: 6px 10px; }
+table.table-bordered th { background-color: #f2f2f2; text-align: left; }
+</style>
 
 This document implements and empirically benchmarks the **6 key methodological improvements** proposed in Section 17 of `src/part4_task1.ipynb`:
 
@@ -125,8 +165,7 @@ split_table <- data.frame(
   Percentage = c("80.0%", "20.0%", "100.0%"),
   Mean_Salary_USD = c(mean(train_df$salary_in_usd), mean(test_df$salary_in_usd), mean(df$salary_in_usd))
 )
-knitr::kable(split_table, format = "latex", booktabs = FALSE,
-             digits = 1, align = c("|l", "c", "c", "r|"),
+render_table(split_table, digits = 1, align = c("|l", "c", "c", "r|"),
              caption = "Train-Test Split Summary for Improved Models")
 ```
 
@@ -210,8 +249,8 @@ cv_stability_summary <- df_rep_cv %>%
   ) %>% arrange(Mean_RMSE)
 
 cv_stability_table <- as.data.frame(cv_stability_summary)
-knitr::kable(cv_stability_table, format = "latex", booktabs = FALSE,
-             digits = c(0, 2, 2, 2, 2, 4, 4), align = c("|l", "r", "r", "r", "r", "r", "r|"),
+render_table(cv_stability_table, digits = c(0, 2, 2, 2, 2, 4, 4),
+             align = c("|l", "r", "r", "r", "r", "r", "r|"),
              caption = "Repeated 10x10-Fold Cross-Validation Stability Summary")
 ```
 
@@ -257,8 +296,8 @@ for (a in alphas) {
   )
 }
 enet_tuning_df <- do.call(rbind, enet_cv_list)
-knitr::kable(enet_tuning_df, format = "latex", booktabs = FALSE,
-             digits = c(2, 4, 4, 2, 0, 0), align = c("|r", "r", "r", "r", "c", "c|"),
+render_table(enet_tuning_df, digits = c(2, 4, 4, 2, 0, 0),
+             align = c("|r", "r", "r", "r", "c", "c|"),
              caption = "Elastic Net Tuning Across Mixing Parameters $\\alpha$")
 ```
 
@@ -322,8 +361,7 @@ alt_models_table <- data.frame(
               round(r2(test_df$salary_in_usd, pred_rlm_huber_usd), 4),
               round(r2(test_df$salary_in_usd, pred_qr_med_usd), 4))
 )
-knitr::kable(alt_models_table, format = "latex", booktabs = FALSE,
-             align = c("|l", "l", "r", "r", "r|"),
+render_table(alt_models_table, align = c("|l", "l", "r", "r", "r|"),
              caption = "Test Performance of Alternative Regression Formulations")
 ```
 
@@ -372,8 +410,7 @@ ml_benchmark_table <- data.frame(
               round(r2(test_df$salary_in_usd, pred_rf_test_usd), 4),
               0.5469)
 )
-knitr::kable(ml_benchmark_table, format = "latex", booktabs = FALSE,
-             align = c("|l", "l", "r", "r", "r|"),
+render_table(ml_benchmark_table, align = c("|l", "l", "r", "r", "r|"),
              caption = "Machine Learning Benchmarks vs. Linear Reference")
 ```
 
@@ -417,8 +454,7 @@ lmer_compare_table <- data.frame(
   Test_MAE_USD = c(round(mae(test_df$salary_in_usd, pred_lmer_test_usd), 2), 34082.88),
   Test_R2 = c(round(r2(test_df$salary_in_usd, pred_lmer_test_usd), 4), 0.5469)
 )
-knitr::kable(lmer_compare_table, format = "latex", booktabs = FALSE,
-             align = c("|l", "l", "r", "r", "r|"),
+render_table(lmer_compare_table, align = c("|l", "l", "r", "r", "r|"),
              caption = "Hierarchical Partial Pooling vs. Hard-Binned Fixed Effects")
 ```
 
@@ -484,8 +520,7 @@ conformal_table <- data.frame(
   Empirical_Test_Coverage = c(scales::percent(cov_90, accuracy = 0.1), scales::percent(cov_95, accuracy = 0.1)),
   Calibration_Guarantee = c("Guaranteed >= 90.0%", "Guaranteed >= 95.0%")
 )
-knitr::kable(conformal_table, format = "latex", booktabs = FALSE,
-             align = c("|c", "r", "r", "c", "c|"),
+render_table(conformal_table, align = c("|c", "r", "r", "c", "c|"),
              caption = "Split Conformal Prediction Intervals and Empirical Coverage")
 ```
 
@@ -585,8 +620,8 @@ master_test_comparison$Test_MAE_USD <- round(master_test_comparison$Test_MAE_USD
 master_test_comparison$Test_R2 <- round(master_test_comparison$Test_R2, 4)
 master_test_comparison <- master_test_comparison %>% arrange(Test_RMSE_USD)
 
-knitr::kable(master_test_comparison, format = "latex", booktabs = FALSE,
-             longtable = TRUE, align = c("|l", "l", "r", "r", "r|"),
+render_table(master_test_comparison, longtable = TRUE,
+             align = c("|l", "l", "r", "r", "r|"),
              caption = "Master Out-of-Sample Test Benchmark Across All Methodologies")
 ```
 
