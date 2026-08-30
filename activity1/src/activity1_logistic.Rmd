@@ -262,9 +262,12 @@ same_country_lrt_p <- anova(
   screening_base_model, screening_augmented_model,
   test = "LRT"
 )$`Pr(>Chi)`[2]
-same_country_wald_p <- coef(summary(screening_augmented_model))[
-  "same_countryDifferent", "Pr(>|z|)"
-]
+screening_augmented_coef <- coef(summary(screening_augmented_model))
+same_country_wald_p <- if ("same_countryDifferent" %in% rownames(screening_augmented_coef)) {
+  screening_augmented_coef["same_countryDifferent", "Pr(>|z|)"]
+} else {
+  NA_real_
+}
 
 stopifnot(
   identical(colnames(x_train), colnames(x_test)),
@@ -474,6 +477,12 @@ or_plot_rmd <- exp(coef_mat[matched_names_rmd, "Estimate"])
 ci_l_rmd <- exp(coef_mat[matched_names_rmd, "Estimate"] - 1.96 * coef_mat[matched_names_rmd, "Std. Error"])
 ci_h_rmd <- exp(coef_mat[matched_names_rmd, "Estimate"] + 1.96 * coef_mat[matched_names_rmd, "Std. Error"])
 names_plot_rmd <- forest_labels_rmd[matched_names_rmd]
+
+finite_rmd <- is.finite(or_plot_rmd) & is.finite(ci_l_rmd) & is.finite(ci_h_rmd)
+or_plot_rmd <- or_plot_rmd[finite_rmd]
+ci_l_rmd <- ci_l_rmd[finite_rmd]
+ci_h_rmd <- ci_h_rmd[finite_rmd]
+names_plot_rmd <- names_plot_rmd[finite_rmd]
 
 ord_rmd <- order(or_plot_rmd)
 labels_plot_rmd <- names_plot_rmd[ord_rmd]

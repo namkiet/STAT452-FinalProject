@@ -1,6 +1,18 @@
 \section{Activity 2 Supplementary Material}
 \label{sec:a2-app-activity}
 
+\subsection{Notebook and Output Map}
+\label{sec:a2-app-files}
+
+The appendix is supported by the following analysis sources and rendered outputs:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Preprocessing:} \texttt{activity2/src/activity2\_preprocess.Rmd} and its rendered output.
+  \item \textbf{EDA:} \texttt{activity2/src/activity2\_eda.Rmd} and its rendered output.
+  \item \textbf{Factorial ANOVA:} \texttt{activity2/src/activity2\_anova.Rmd} and its rendered output.
+  \item \textbf{ANCOVA:} \texttt{activity2/src/activity2\_ancova.Rmd} and its rendered HTML output.
+  \item \textbf{Linear regression:} \texttt{activity2/src/task2\_linear.Rmd} and its rendered output.
+\end{itemize}
+
 \subsection{Data Preprocessing and Categorical Encodings}
 \label{sec:a2-app-preprocessing}
 
@@ -110,10 +122,18 @@ The distribution is dominated by Windows laptops and by major manufacturers Dell
 \subsection{Multiple Linear Regression Supporting Tables and Diagnostics}
 \label{sec:a2-app-regression}
 
+\subsection{RAM-TypeName ANCOVA Details}
+\label{sec:a2-app-ancova}
+
+The supporting ANCOVA calculations, coefficient output, HC3 contrasts, and conditional comparisons
+are documented in \texttt{activity2/src/activity2\_ancova.Rmd} and its rendered HTML output. The main
+report retains the selected scale comparison, omnibus interaction test, and conditional predictions;
+the source output provides the complete diagnostic and post-hoc details.
+
 \subsubsection{Baseline Model and Exact Alias Diagnosis}
 \label{sec:a2-app-alias}
 
-The 33-predictor baseline OLS model on the training set is detailed in \cref{tab:a2-app-baseline-coef}.
+The   -predictor baseline OLS model on the training set is detailed in \cref{tab:a2-app-baseline-coef}.
 The coefficient for \texttt{OpSysmacOS} is aliased ($\text{NA}$) because macOS is exclusively available
 on Apple hardware.
 
@@ -408,7 +428,6 @@ assumptions on the final model specification.
   \caption{Residual diagnostic suite and normal Q-Q envelope for the final laptop price model}
   \label{fig:a2-app-diagnostics}
 \end{figure}
-
 \subsection{Comprehensive Marginal Price Return Matrix}
 \label{sec:a2-app-marginal}
 

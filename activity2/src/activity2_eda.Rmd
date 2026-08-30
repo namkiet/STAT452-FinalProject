@@ -193,8 +193,7 @@ The touchscreen and IPS groups do not appear to be independent of price. Laptops
 ## Correlation table
 
 ```{r numeric-correlation}
-num_vars <- df %>%
-  select(
+num_vars <- dplyr::select(df,
     Price = Price_euros, 
     Inches, 
     Ram, 
@@ -305,7 +304,7 @@ These plots suggest a positive association between price and RAM, SSD/storage, d
 ```{r top-outliers}
 top_laptops <- df %>%
   arrange(desc(Price_euros)) %>%
-  select(Product, Company, TypeName, Price_euros, Ram, CpuGhz, Inches, Weight, Touchscreen, Ips) %>%
+  dplyr::select(Product, Company, TypeName, Price_euros, Ram, CpuGhz, Inches, Weight, Touchscreen, Ips) %>%
   head(10)
 
 knitr::kable(top_laptops, caption = "Top 10 most expensive laptops in the dataset", digits = 2)
