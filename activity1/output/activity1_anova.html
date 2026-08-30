@@ -365,7 +365,7 @@ table.table-bordered th { background-color: #f2f2f2; text-align: left; }
 </style>
 <div id="data-preparation" class="section level1">
 <h1>1. Data preparation</h1>
-<pre class="r"><code>df &lt;- read.csv(&quot;dataset/salaries_clean.csv&quot;)
+<pre class="r"><code>df &lt;- read.csv(find_dataset(&quot;salaries_clean.csv&quot;))
 
 north_america &lt;- c(&quot;US&quot;, &quot;CA&quot;, &quot;MX&quot;, &quot;PR&quot;)
 europe &lt;- c(

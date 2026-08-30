@@ -14,6 +14,22 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 knitr::opts_knit$set(root.dir = normalizePath(".."))
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
                       fig.pos = "H", fig.align = "center")
@@ -57,8 +73,7 @@ table.table-bordered th { background-color: #f2f2f2; text-align: left; }
 Load the raw laptop-price data and inspect its dimensions and variable types.
 
 ```{r load-data}
-raw <- read.csv(
-  "dataset/laptop_price.csv",
+raw <- read.csv(find_dataset("laptop_price.csv"),
   stringsAsFactors = FALSE,
   check.names = FALSE
 )
@@ -277,8 +292,9 @@ sort(outliers$Price_euros)
 # Output Dataset
 
 ```{r export-clean-data}
-write.csv(data, "dataset/laptop_price_clean.csv", row.names = FALSE)
-stopifnot(file.exists("dataset/laptop_price_clean.csv"), nrow(data) == 1275)
+out_clean_path <- find_dataset("laptop_price_clean.csv")
+write.csv(data, out_clean_path, row.names = FALSE)
+stopifnot(file.exists(out_clean_path), nrow(data) == 1275)
 ```
 
 The cleaned dataset contains 1,275 observations and the parsed variables used

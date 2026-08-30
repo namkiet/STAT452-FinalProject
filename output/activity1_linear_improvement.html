@@ -394,7 +394,7 @@ Synthesis</strong> (<span class="math inline">\(N=113\)</span>).</li>
 Testing (<span class="math inline">\(N=113\)</span>)</strong> using
 fixed seed <code>452</code>, and establish the baseline geographic and
 categorical encodings.</p>
-<pre class="r"><code>df_raw &lt;- read.csv(&quot;../dataset/ds_salaries.csv&quot;)
+<pre class="r"><code>df_raw &lt;- read.csv(find_dataset(&quot;ds_salaries.csv&quot;))
 df_raw &lt;- subset(df_raw, select = -c(X, salary, salary_currency))
 df &lt;- distinct(df_raw) # Deduplicated N = 565
 

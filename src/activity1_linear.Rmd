@@ -17,6 +17,22 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 knitr::opts_chunk$set(
   echo = TRUE,
   fig.pos = "H",
@@ -96,7 +112,7 @@ We load `dataset/salaries_clean.csv` and split it into an 80% training set ($N=4
 ```{r data-split}
 library(dplyr)
 
-df <- read.csv("../dataset/salaries_clean.csv")
+df <- read.csv(find_dataset("salaries_clean.csv"))
 stopifnot("salary_in_usd" %in% names(df), nrow(df) > 1)
 
 set.seed(452)
@@ -1239,7 +1255,7 @@ The backward-BIC model was selected using the training-set BIC objective and the
 We rerun the same backward-BIC procedure on a duplicate-retained 80/20 split. The selected terms are allowed to differ because feature selection is part of the modeling pipeline. This sensitivity analysis is descriptive; the deduplicated analysis remains primary because duplicate profiles can otherwise appear in both training and testing data.
 
 ```{r duplicates-sensitivity}
-raw_df <- read.csv("../dataset/ds_salaries.csv")
+raw_df <- read.csv(find_dataset("ds_salaries.csv"))
 raw_no_x <- subset(raw_df, select = -c(X, salary, salary_currency))
 df_with_dups <- raw_no_x %>%
   mutate(job_category = case_when(

@@ -18,6 +18,22 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 dataset_relative_paths <- c(
   file.path("activity2", "dataset", "laptop_price_clean.csv"),
   file.path("dataset", "activity2", "laptop_price_clean.csv")

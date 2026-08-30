@@ -16,6 +16,22 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 knitr::opts_chunk$set(echo = TRUE, fig.pos = "H")
 library(dplyr)
 library(knitr)
@@ -55,7 +71,7 @@ table.table-bordered th { background-color: #f2f2f2; text-align: left; }
 Load the raw CSV and inspect its dimensions and variable types before cleaning.
 
 ```{r load}
-df <- read.csv("../dataset/ds_salaries.csv")
+df <- read.csv(find_dataset("ds_salaries.csv"))
 dim(df)
 str(df, width = 70, strict.width = "cut")
 ```
@@ -216,7 +232,8 @@ Inspect the final dimensions, then save the cleaned dataset without a row index.
 
 ```{r inspect-clean}
 dim(df)
-write.csv(df, "../dataset/salaries_clean.csv", row.names = FALSE)
+out_clean_path <- find_dataset("salaries_clean.csv")
+write.csv(df, out_clean_path, row.names = FALSE)
 ```
 
 The saved analytical dataset contains 565 records and 10 columns at `dataset/salaries_clean.csv`.

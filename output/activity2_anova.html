@@ -367,7 +367,7 @@ table.table-bordered th { background-color: #f2f2f2; text-align: left; }
 <p>RQ1 asks whether listed laptop prices differ across laptop types
 (<code>TypeName</code>). The cleaned dataset is used after duplicate
 configuration removal and feature parsing.</p>
-<pre class="r"><code>df &lt;- read.csv(&quot;dataset/laptop_price_clean.csv&quot;, stringsAsFactors = FALSE)
+<pre class="r"><code>df &lt;- read.csv(find_dataset(&quot;laptop_price_clean.csv&quot;), stringsAsFactors = FALSE)
 df$TypeName &lt;- factor(df$TypeName)
 df$log_price &lt;- log(df$Price_euros)
 stopifnot(nrow(df) == 1275, all(is.finite(df$log_price)))

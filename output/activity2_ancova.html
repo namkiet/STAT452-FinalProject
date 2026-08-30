@@ -385,7 +385,7 @@ laptop type? Equivalently, does the price difference between
 <p>The response is <code>log(Price_euros)</code>, so predicted values
 are reported as geometric-mean prices or price ratios. The factor
 reference group is <code>Notebook</code>, the largest category.</p>
-<pre class="r"><code>df &lt;- read.csv(&quot;dataset/laptop_price_clean.csv&quot;, stringsAsFactors = FALSE)
+<pre class="r"><code>df &lt;- read.csv(find_dataset(&quot;laptop_price_clean.csv&quot;), stringsAsFactors = FALSE)
 df$TypeName &lt;- relevel(factor(df$TypeName), ref = &quot;Notebook&quot;)
 df$log_price &lt;- log(df$Price_euros)
 df$log_ram &lt;- log(df$Ram)

@@ -9,6 +9,22 @@ output:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 knitr::opts_knit$set(root.dir = normalizePath(".."))
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
                       fig.align = "center", fig.pos = "H")
@@ -39,7 +55,7 @@ geometric-mean prices or price ratios. The factor reference group is
 `Notebook`, the largest category.
 
 ```{r load-data}
-df <- read.csv("dataset/laptop_price_clean.csv", stringsAsFactors = FALSE)
+df <- read.csv(find_dataset("laptop_price_clean.csv"), stringsAsFactors = FALSE)
 df$TypeName <- relevel(factor(df$TypeName), ref = "Notebook")
 df$log_price <- log(df$Price_euros)
 df$log_ram <- log(df$Ram)

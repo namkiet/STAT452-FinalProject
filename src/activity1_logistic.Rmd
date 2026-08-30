@@ -17,6 +17,22 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 knitr::opts_chunk$set(
   echo = TRUE,
   fig.pos = "H",
@@ -100,7 +116,7 @@ We establish a statistically sound, leakage-free modeling and validation pipelin
 We load the cleaned salary dataset `dataset/salaries_clean.csv` ($N=565$). An 80/20 train/test split is performed using a fixed seed (`set.seed(452)`).
 
 ```{r data-split}
-df <- read.csv("../dataset/salaries_clean.csv")
+df <- read.csv(find_dataset("salaries_clean.csv"))
 stopifnot("salary_in_usd" %in% names(df), nrow(df) > 1)
 
 set.seed(452)
@@ -1354,7 +1370,7 @@ In exploratory analysis, 42 exact duplicate records were identified in the raw d
 - **Dataset B (With Duplicates Retained, $N=607$)**: Raw dataset retaining duplicates.
 
 ```{r duplicates-experiment}
-raw_df <- read.csv("../dataset/ds_salaries.csv")
+raw_df <- read.csv(find_dataset("ds_salaries.csv"))
 raw_no_x <- subset(raw_df, select = -c(X, salary, salary_currency))
 
 group_job_title <- function(title) {

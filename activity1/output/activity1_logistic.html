@@ -424,7 +424,7 @@ dataset (<span class="math inline">\(N=607\)</span>).</li>
 <p>We load the cleaned salary dataset
 <code>dataset/salaries_clean.csv</code> (<span class="math inline">\(N=565\)</span>). An 80/20 train/test split is
 performed using a fixed seed (<code>set.seed(452)</code>).</p>
-<pre class="r"><code>df &lt;- read.csv(&quot;../dataset/salaries_clean.csv&quot;)
+<pre class="r"><code>df &lt;- read.csv(find_dataset(&quot;salaries_clean.csv&quot;))
 stopifnot(&quot;salary_in_usd&quot; %in% names(df), nrow(df) &gt; 1)
 
 set.seed(452)
@@ -3454,7 +3454,7 @@ dataset.</li>
 <li><strong>Dataset B (With Duplicates Retained, <span class="math inline">\(N=607\)</span>)</strong>: Raw dataset retaining
 duplicates.</li>
 </ul>
-<pre class="r"><code>raw_df &lt;- read.csv(&quot;../dataset/ds_salaries.csv&quot;)
+<pre class="r"><code>raw_df &lt;- read.csv(find_dataset(&quot;ds_salaries.csv&quot;))
 raw_no_x &lt;- subset(raw_df, select = -c(X, salary, salary_currency))
 
 group_job_title &lt;- function(title) {

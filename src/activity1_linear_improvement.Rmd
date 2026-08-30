@@ -17,6 +17,22 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 knitr::opts_chunk$set(
   echo = TRUE,
   fig.pos = "H",
@@ -95,7 +111,7 @@ This document implements and empirically benchmarks the **6 key methodological i
 We load the deduplicated Data Science salary dataset ($N=565$), split into **80% Training ($N=452$)** and **20% Testing ($N=113$)** using fixed seed `452`, and establish the baseline geographic and categorical encodings.
 
 ```{r data-ingestion}
-df_raw <- read.csv("../dataset/ds_salaries.csv")
+df_raw <- read.csv(find_dataset("ds_salaries.csv"))
 df_raw <- subset(df_raw, select = -c(X, salary, salary_currency))
 df <- distinct(df_raw) # Deduplicated N = 565
 

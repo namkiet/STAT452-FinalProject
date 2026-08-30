@@ -12,13 +12,29 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 knitr::opts_chunk$set(echo = TRUE, fig.pos = "H")
 library(dplyr)
 library(ggplot2)
 ```
 
 ```{r load, include=FALSE}
-df <- read.csv("../dataset/salaries_clean.csv")
+df <- read.csv(find_dataset("salaries_clean.csv"))
 ```
 
 # Overview

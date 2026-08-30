@@ -368,8 +368,7 @@ table.table-bordered th { background-color: #f2f2f2; text-align: left; }
 <h2>Data Loading</h2>
 <p>Load the raw laptop-price data and inspect its dimensions and
 variable types.</p>
-<pre class="r"><code>raw &lt;- read.csv(
-  &quot;dataset/laptop_price.csv&quot;,
+<pre class="r"><code>raw &lt;- read.csv(find_dataset(&quot;laptop_price.csv&quot;),
   stringsAsFactors = FALSE,
   check.names = FALSE
 )
@@ -655,8 +654,9 @@ and influence diagnostics if these values affect model assumptions.</li>
 </div>
 <div id="output-dataset" class="section level1">
 <h1>Output Dataset</h1>
-<pre class="r"><code>write.csv(data, &quot;dataset/laptop_price_clean.csv&quot;, row.names = FALSE)
-stopifnot(file.exists(&quot;dataset/laptop_price_clean.csv&quot;), nrow(data) == 1275)</code></pre>
+<pre class="r"><code>out_clean_path &lt;- find_dataset(&quot;laptop_price_clean.csv&quot;)
+write.csv(data, out_clean_path, row.names = FALSE)
+stopifnot(file.exists(out_clean_path), nrow(data) == 1275)</code></pre>
 <p>The cleaned dataset contains 1,275 observations and the parsed
 variables used by the Activity 2 analyses.</p>
 </div>

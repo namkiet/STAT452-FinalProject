@@ -406,7 +406,7 @@ testing set (<span class="math inline">\(N=113\)</span>) using
 <code>set.seed(452)</code>.</p>
 <pre class="r"><code>library(dplyr)
 
-df &lt;- read.csv(&quot;../dataset/salaries_clean.csv&quot;)
+df &lt;- read.csv(find_dataset(&quot;salaries_clean.csv&quot;))
 stopifnot(&quot;salary_in_usd&quot; %in% names(df), nrow(df) &gt; 1)
 
 set.seed(452)
@@ -4229,7 +4229,7 @@ than the primary forecasting specification.</p>
 selection is part of the modeling pipeline. This sensitivity analysis is
 descriptive; the deduplicated analysis remains primary because duplicate
 profiles can otherwise appear in both training and testing data.</p>
-<pre class="r"><code>raw_df &lt;- read.csv(&quot;../dataset/ds_salaries.csv&quot;)
+<pre class="r"><code>raw_df &lt;- read.csv(find_dataset(&quot;ds_salaries.csv&quot;))
 raw_no_x &lt;- subset(raw_df, select = -c(X, salary, salary_currency))
 df_with_dups &lt;- raw_no_x %&gt;%
   mutate(job_category = case_when(

@@ -383,7 +383,7 @@ report.</p>
 </div>
 <div id="data-and-leakage-free-preprocessing" class="section level1">
 <h1>Data and Leakage-Free Preprocessing</h1>
-<pre class="r"><code>salary_data &lt;- read.csv(&quot;../dataset/salaries_clean.csv&quot;)
+<pre class="r"><code>salary_data &lt;- read.csv(find_dataset(&quot;salaries_clean.csv&quot;))
 stopifnot(&quot;salary_in_usd&quot; %in% names(salary_data), nrow(salary_data) == 565)
 
 set.seed(452)

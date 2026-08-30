@@ -368,7 +368,7 @@ table.table-bordered th { background-color: #f2f2f2; text-align: left; }
 <h2>Data Loading</h2>
 <p>Load the raw CSV and inspect its dimensions and variable types before
 cleaning.</p>
-<pre class="r"><code>df &lt;- read.csv(&quot;../dataset/ds_salaries.csv&quot;)
+<pre class="r"><code>df &lt;- read.csv(find_dataset(&quot;ds_salaries.csv&quot;))
 dim(df)</code></pre>
 <pre><code>## [1] 607  12</code></pre>
 <pre class="r"><code>str(df, width = 70, strict.width = &quot;cut&quot;)</code></pre>
@@ -637,7 +637,8 @@ unchanged to the test set to prevent leakage.</li>
 row index.</p>
 <pre class="r"><code>dim(df)</code></pre>
 <pre><code>## [1] 565  10</code></pre>
-<pre class="r"><code>write.csv(df, &quot;../dataset/salaries_clean.csv&quot;, row.names = FALSE)</code></pre>
+<pre class="r"><code>out_clean_path &lt;- find_dataset(&quot;salaries_clean.csv&quot;)
+write.csv(df, out_clean_path, row.names = FALSE)</code></pre>
 <p>The saved analytical dataset contains 565 records and 10 columns at
 <code>dataset/salaries_clean.csv</code>.</p>
 </div>

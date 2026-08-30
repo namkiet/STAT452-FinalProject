@@ -14,6 +14,22 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 knitr::opts_knit$set(root.dir = normalizePath(".."))
 knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
                       fig.pos = "H", fig.align = "center")
@@ -58,7 +74,7 @@ RQ1 asks whether listed laptop prices differ across laptop types (`TypeName`).
 The cleaned dataset is used after duplicate configuration removal and feature parsing.
 
 ```{r load-data}
-df <- read.csv("dataset/laptop_price_clean.csv", stringsAsFactors = FALSE)
+df <- read.csv(find_dataset("laptop_price_clean.csv"), stringsAsFactors = FALSE)
 df$TypeName <- factor(df$TypeName)
 df$log_price <- log(df$Price_euros)
 stopifnot(nrow(df) == 1275, all(is.finite(df$log_price)))

@@ -16,6 +16,22 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
+find_dataset <- function(filename) {
+  candidates <- c(
+    file.path("..", "activity1", "dataset", filename),
+    file.path("..", "activity2", "dataset", filename),
+    file.path("activity1", "dataset", filename),
+    file.path("activity2", "dataset", filename),
+    file.path("..", "dataset", filename),
+    file.path("dataset", filename),
+    filename
+  )
+  for (cand in candidates) {
+    if (file.exists(cand)) return(cand)
+  }
+  stop(paste("Dataset file not found:", filename))
+}
+
 knitr::opts_chunk$set(
   echo = TRUE,
   fig.pos = "H",
@@ -90,7 +106,7 @@ been examined in the main report.
 # Data and Leakage-Free Preprocessing
 
 ```{r data-and-preprocessing}
-salary_data <- read.csv("../dataset/salaries_clean.csv")
+salary_data <- read.csv(find_dataset("salaries_clean.csv"))
 stopifnot("salary_in_usd" %in% names(salary_data), nrow(salary_data) == 565)
 
 set.seed(452)
