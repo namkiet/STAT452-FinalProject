@@ -54,19 +54,13 @@ features: laptop type, touchscreen, and IPS display status.
     \centering
     \includegraphics[width=\linewidth]{price_typename.pdf}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.48\textwidth}
-    \centering
-    \includegraphics[width=\linewidth]{price_touchscreen_ips.pdf}
-  \end{minipage}
-
-  \caption{Price distributions across laptop type, touchscreen, and IPS status}
+  \caption{Price distributions across laptop type}
   \label{fig:a2-price-key-factors}
   \vspace{0.3\baselineskip}
 \end{figure}
 
 Laptop type shows the clearest price separation, with Gaming and Workstation models occupying the
-highest price range. Touchscreen and IPS configurations also tend to be more expensive. The sample
-composition is dominated by Windows-based laptops and brands such as Dell, Lenovo, and HP
+highest price range. The sample composition is dominated by Windows-based laptops and brands such as Dell, Lenovo, and HP
 (Figure~\ref{fig:a2-app-sample-composition}). This concentration, together with
 smaller TypeName, manufacturer, operating-system, and touchscreen--IPS groups, affects the
 precision of later group comparisons and interaction estimates.
@@ -99,29 +93,31 @@ size and weight. This supports prioritizing interpretable specification variable
 multicollinearity before regression inference.
 
 \clearpage
-\subsection{Categorical Associations and Joint Patterns}
+\subsection{Joint Patterns}
 
-Figure~\ref{fig:a2-interaction} evaluates whether the price premium for touchscreen devices depends
-on whether the laptop also has an IPS panel. This interaction is the most relevant categorical pattern
-for motivating the model-building step.
+Figure~\ref{fig:a2-logprice-ram-type} examines the RAM--price relationship by laptop type. This joint
+pattern is the key interaction insight carried forward to the ANCOVA.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.7\textwidth]{touchscreen_ips_interaction.pdf}
-  \caption{Price by Touchscreen and IPS status}
-  \label{fig:a2-interaction}
+  \includegraphics[width=0.98\textwidth]{ancova_logprice_ram_typename.pdf}
+  \caption{Log price versus RAM with TypeName-specific fitted lines}
+  \label{fig:a2-logprice-ram-type}
 \end{figure}
 
-The comparison suggests that the premium associated with touchscreen features may differ depending on
-whether the laptop also uses an IPS display. The visible pattern is descriptive and requires formal
-interaction testing. The
-Additional pairwise relationships are provided in Figure~\ref{fig:a2-app-extra-scatterplots};
-the main report keeps the most actionable patterns only.
+The main patterns in Figure~\ref{fig:a2-logprice-ram-type} are:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
+  \item the fitted lines differ in level and are not parallel;
+  \item Workstation and Ultrabook listings tend to lie above Notebook listings;
+  \item Netbook has a visibly steeper fitted increase with RAM, while Ultrabook and Workstation are flatter;
+  \item comparisons should focus on overlapping TypeName--RAM support, since Workstation is observed only at 8 and 16 GB and high RAM is concentrated in a few types; and
+  \item the pattern suggests that a common RAM slope would be too restrictive, motivating the interaction model.
+\end{itemize}
 
 \subsection{EDA Summary}
 
 The price distribution is right-skewed, motivating a log-price transformation. TypeName provides the
-main one-way ANOVA grouping, while the touchscreen $\times$ IPS pattern motivates the two-way ANOVA
-interaction. RAM, CPU speed, storage, and display-density variables provide candidates for regression;
+main grouping, while the RAM-TypeName scatterplot motivates the ANCOVA interaction. RAM, CPU speed,
+storage, and display-density variables provide candidates for regression;
 their correlations and sparse categorical levels require multicollinearity checks, pooling, and
 cautious interpretation in the formal analyses that follow.

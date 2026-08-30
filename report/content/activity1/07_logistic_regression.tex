@@ -11,9 +11,9 @@ the classifier evaluates whether the same characteristics distinguish top-tier e
 The outcome was defined using the third salary quartile estimated from the training
 data only:
 \begin{equation}
-  Y_i = \mathbf{1}\!\left(\mathrm{salary}_i \geq
+  \boxed{Y_i = \mathbf{1}\!\left(\mathrm{salary}_i \geq
   Q_{3,\,\mathrm{training}}\right),
-  \qquad Q_{3,\,\mathrm{training}}=\$150{,}000.
+  \qquad Q_{3,\,\mathrm{training}}=\$150{,}000.}
 \end{equation}
 The deduplicated sample ($N=565$) was split into 452 training and 113 test
 observations. Both partitions contained 25.7\% positive cases (116 and 29,
@@ -24,13 +24,13 @@ had been locked.
 The prespecified additive model used work year, experience level, grouped employment
 type, job category, remote ratio, company size, and grouped employee residence:
 \begin{equation}
-\begin{split}
+\boxed{\begin{split}
   \operatorname{logit}\{P(Y_i=1)\}={}&\beta_0+
   \mathrm{WorkYear}_i+\mathrm{Experience}_i+
   \mathrm{EmploymentType}_i\\
   &+\mathrm{JobCategory}_i+\mathrm{RemoteRatio}_i+
   \mathrm{CompanySize}_i+\mathrm{Residence}_i.
-\end{split}
+\end{split}}
 \end{equation}
 Employer location was excluded because it was redundant with employee residence.
 The candidate indicator \texttt{same\_country} was also excluded after training-only

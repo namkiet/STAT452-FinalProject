@@ -50,7 +50,7 @@ Kaggle data card \citep{varli2020laptop}.
 This activity addresses three research questions:
 \begin{enumerate}[label=\textbf{RQ\arabic*:}, leftmargin=*]
   \item Do laptop prices differ across laptop types?
-  \item Does the touchscreen--price association depend on IPS-panel status?
+  \item Does the RAM-price slope depend on laptop type (\texttt{TypeName})?
   \item Which core hardware specifications drive laptop market prices most strongly in terms of relative standardized importance, what are their \textit{ceteris paribus} percentage price returns (including RAM--SSD synergy and diminishing marginal returns), and how accurately can laptop prices be predicted?
 \end{enumerate}
 
@@ -59,7 +59,7 @@ Activity 2 follows the required workflow:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
   \item \textbf{Section 2:} Data cleaning, feature engineering, and outlier screening.
   \item \textbf{Section 3:} Descriptive statistics and laptop-price visualizations.
-  \item \textbf{Section 4:} Factorial ANOVA, assumption checks, post-hoc comparisons, and interactions.
+  \item \textbf{Section 4:} RAM-TypeName ANCOVA, scale selection, assumption checks, robust inference, and conditional comparisons.
   \item \textbf{Section 5:} Continuous price regression, variable selection, diagnostics, and test-set evaluation.
   \item \textbf{Section 6:} Interpretation, conclusions, limitations, and further work.
 \end{itemize}

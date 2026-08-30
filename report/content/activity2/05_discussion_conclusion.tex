@@ -1,10 +1,30 @@
 \section{Discussion and Conclusions}
 \label{sec:a2-discussion-conclusion}
 
+\subsection{Conclusion for RQ2: RAM--TypeName Interaction}
+The exploratory analysis and diminishing-returns reasoning motivated the use of $\log(\text{RAM})$;
+the fitted comparison supported this choice, improving adjusted $R^2$ from 0.651 to 0.688, reducing
+the residual standard error from 0.366 to 0.346, and lowering AIC from 1070.25 to 926.55. The final
+model used $\log(\text{Price})$ and the interaction between $\texttt{TypeName}$ and centered
+$\log(\text{RAM})$. Because the variance tests rejected homoscedasticity, inference used HC3 robust
+standard errors.
+
+The five interaction coefficients were jointly significant under the HC3 Wald test,
+$\chi^2(5)=49.264$, $p<.001$. We therefore reject $H_0$: the RAM--price slope is not common across
+laptop types. This does not imply one universal price premium for a laptop type. Instead, the price
+difference between types depends on the RAM level being compared. For example, at RAM = 8 GB the
+model predicts geometric-mean prices of €882 for Notebook and €2,009 for Workstation; at RAM = 16 GB,
+the corresponding predictions are €1,555 and €2,651. These are conditional model comparisons, not
+causal effects.
+
+The conclusion is limited by the joint support of the data. Workstation listings occur only at RAM = 8
+and 16 GB, and Netbook has only one observation at RAM = 16 GB. Consequently, predictions at rare
+high-RAM cells should be treated as exploratory rather than reliable cross-type market comparisons.
+
 \subsection{Discussion of Continuous Regression Findings (RQ3)}
 The empirical results directly address the primary continuous regression questions:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
-  \item \textbf{Dominant Price Drivers:} Standardized effect sizes ($|\beta^*|$) confirm that \textbf{RAM capacity} ($|\beta^*| = 0.229$) and \textbf{SSD storage} ($|\beta^*| = 0.209$) exert the strongest independent upward pressure on price, exceeding the standardized contributions of display density (\textbf{PPI}, $|\beta^*| = 0.068$) and \textbf{screen size} ($|\beta^*| = 0.053$).
+  \m \textbf{Dominant Price Drivers:} Standardized effect sizes ($|\beta^*|$) confirm that \textbf{RAM capacity} ($|\beta^*| = 0.229$) and \textbf{SSD storage} ($|\beta^*| = 0.209$) exert the strongest independent upward pressure on price, exceeding the standardized contributions of display density (\textbf{PPI}, $|\beta^*| = 0.068$) and \textbf{screen size} ($|\beta^*| = 0.053$).
   \item \textbf{Ceteris Paribus Marginal Dollar Shifts:} Holding all other specifications constant, upgrading by $+8$\,GB RAM (at a baseline 256\,GB SSD) generates an estimated $+18.11\%$ marginal price return (+€181.12 on a €1,000 base), expanding SSD by $+256$\,GB (at a baseline 8\,GB RAM) yields $+13.50\%$ (+€134.98), and increasing display density by $+50$\,PPI adds $+5.02\%$ (+€50.17). Upgrading processor tiers from Entry Intel to Core i3 adds $+4.95\%$ (+€49.48), from Core i3 to Core i5 adds $+7.31\%$ (+€73.07), and from Core i5 to Core i7 adds $+12.82\%$ (+€128.20).
   \item \textbf{Automated Interaction Discovery \& Synergies:} 10-fold LassoCV across the complete degree-2 interaction space identified 121 active interaction terms, capturing form-factor weight premiums ($\text{TypeNameUltrabook}\times\text{Weight}$) and architectural processor synergies ($\text{Cpu\_brand}\times\text{Ram\_GB}$).
   \item \textbf{Out-of-Sample Predictive Generalization:} Evaluated on an untouched holdout test set ($N = 255$), the Post-Lasso OLS model maintains an average absolute error of \textbf{€204.08} (RMSE \textbf{€303.26}, MAPE \textbf{18.94\%}) and explains \textbf{77.19\%} of actual price variance on the Euro scale (\textbf{83.21\%} on the log scale).
