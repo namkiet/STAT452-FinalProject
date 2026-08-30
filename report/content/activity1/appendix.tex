@@ -575,6 +575,81 @@ used for the primary coefficients or test predictions.
 \subsection{Logistic Supplementary Material}
 \label{sec:a1-app-logistic}
 
-\textit{Insert the full logistic coefficient and odds-ratio table, confusion matrix,
-classification threshold, and any additional ROC or calibration details omitted from the
-main section. Target length: about 1 page.}
+The following sensitivity tables retain supporting results that would interrupt the
+main logistic narrative. They do not replace the prespecified additive GLM, because
+the extensions were investigated after the original test set had been examined.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{llrr}
+    \toprule
+    \textbf{Contrast} & \textbf{Estimator} & \textbf{OR} & \textbf{95\% CI} \\
+    \midrule
+    Mid vs Entry & GLM & 4.530 & $[1.084,\ 18.935]$ \\
+                 & Firth & 3.616 & $[1.071,\ 16.060]$ \\
+    Senior vs Entry & GLM & 13.619 & $[3.257,\ 56.950]$ \\
+                    & Firth & 10.237 & $[3.065,\ 45.537]$ \\
+    Executive vs Entry & GLM & 72.817 & $[11.180,\ 474.282]$ \\
+                       & Firth & 46.504 & $[9.008,\ 301.947]$ \\
+    ML/AI Engineer vs Analyst & GLM & 19.228 & $[5.798,\ 63.768]$ \\
+                              & Firth & 15.600 & $[5.137,\ 51.199]$ \\
+    Non-Full-Time vs Full-Time & GLM & 0.353 & $[0.023,\ 5.309]$ \\
+                               & Firth & 0.473 & $[0.032,\ 5.165]$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Ordinary and Firth logistic estimates for sparse or substantively important contrasts}
+  \label{tab:a1-app-firth-comparison}
+\end{table}
+
+Firth penalization shrinks the most extreme estimates and narrows several intervals,
+particularly for Executive experience, without changing the main substantive ordering.
+It therefore addresses sparse-data bias more directly than interpreting an unstable
+maximum-likelihood point estimate at face value.
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lrrrrrrrrrr}
+    \toprule
+    \textbf{Model} & \textbf{Cutoff} & \textbf{Accuracy} & \textbf{Precision} &
+    \textbf{Recall} & \textbf{Specificity} & \textbf{F1} & \textbf{ROC--AUC} &
+    \textbf{PR--AUC} & \textbf{Brier} & \textbf{Log-loss} \\
+    \midrule
+    Additive GLM & 0.341 & 0.783 & 0.556 & 0.767 & 0.789 & 0.645 & 0.817 & 0.631 & 0.139 & 0.590 \\
+    Firth logistic & 0.278 & 0.772 & 0.537 & 0.810 & 0.759 & 0.646 & 0.828 & 0.634 & 0.138 & 0.435 \\
+    Experience $\times$ Remote Ratio & 0.247 & 0.772 & 0.538 & 0.802 & 0.762 & 0.644 & 0.795 & 0.566 & 0.146 & 0.771 \\
+    XGBoost & 0.230 & 0.673 & 0.431 & 0.862 & 0.607 & 0.575 & 0.770 & 0.496 & 0.159 & 0.477 \\
+    \bottomrule
+  \end{tabular}%
+  }
+  \caption{Common out-of-fold training comparison of proposed logistic extensions}
+  \label{tab:a1-app-logistic-oof}
+\end{table}
+
+The Experience $\times$ Remote Ratio block was not jointly significant
+($p=0.247$) and increased both AIC (376.86 to 380.98) and BIC (459.13 to 487.94).
+The XGBoost SHAP ranking placed experience, residence, and remote ratio first, but the
+tree benchmark was not predictively competitive. Firth achieved the strongest OOF
+metrics only marginally and is best viewed here as an inferential robustness method.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{lrrrrr}
+    \toprule
+    \textbf{Data specification} & \textbf{F1} & \textbf{ROC--AUC} &
+    \textbf{PR--AUC} & \textbf{Brier} & \textbf{Log-loss} \\
+    \midrule
+    Deduplicated primary analysis & 0.615 & 0.875 & 0.698 & 0.125 & 0.372 \\
+    Duplicates retained & 0.640 & 0.845 & 0.652 & 0.132 & 0.403 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Test-set sensitivity to retaining duplicate profiles}
+  \label{tab:a1-app-logistic-duplicates}
+\end{table}
+
+Retaining duplicates increased threshold-dependent F1 but worsened discrimination and
+probability-quality metrics. Because 13 test profiles then matched a training profile,
+the deduplicated analysis remains the defensible primary result.

@@ -9,6 +9,7 @@ required_packages <- c(
   "knitr",
   "lme4",
   "lmtest",
+  "logistf",
   "maps",
   "MASS",
   "pROC",
@@ -17,7 +18,8 @@ required_packages <- c(
   "rmarkdown",
   "sandwich",
   "scales",
-  "xtable"
+  "xtable",
+  "xgboost"
 )
 
 installed_packages <- rownames(installed.packages())

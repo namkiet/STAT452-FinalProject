@@ -1,0 +1,736 @@
+---
+title: "Activity 1 Logistic Regression: Proposed Model Improvements"
+author: "Applied Statistics Team"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 2
+    number_sections: true
+header-includes:
+  - \usepackage{float}
+  - \usepackage{longtable}
+  - \usepackage{array}
+  - \usepackage{graphicx}
+  - \renewcommand{\arraystretch}{1.15}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  fig.pos = "H",
+  fig.align = "center",
+  fig.path = "../output/activity1_logistic_improvements_files/figure-latex/",
+  warning = FALSE,
+  message = FALSE
+)
+
+library(dplyr)
+library(logistf)
+library(scales)
+library(xgboost)
+
+grid_kable <- function(data, align, digits = NULL, scale_down = FALSE) {
+  args <- list(
+    x = data,
+    format = "latex",
+    booktabs = FALSE,
+    row.names = FALSE,
+    align = c(paste0("|", align[1], "|"), paste0(align[-1], "|")),
+    linesep = rep("\\hline", max(1L, nrow(data) - 1L))
+  )
+  if (!is.null(digits)) args$digits <- digits
+  result <- do.call(knitr::kable, args)
+  if (scale_down) {
+    result <- knitr::asis_output(paste0(
+      "\\resizebox{\\textwidth}{!}{%\n",
+      as.character(result),
+      "\n}"
+    ))
+  }
+  result
+}
+```
+
+# Scope and Evaluation Design
+
+This supporting analysis executes the improvements proposed in the main
+logistic-regression report. It evaluates:
+
+1. Firth bias-reduced logistic regression for sparse categories and possible
+   quasi-complete separation;
+2. an interaction model containing `experience_level * remote_ratio`; and
+3. an XGBoost benchmark with TreeSHAP explanations.
+
+The original deduplicated data, random seed, training-set target threshold, and
+fold-local preprocessing rules are retained. Model comparisons rely primarily
+on out-of-fold (OOF) training predictions. Test-set results are reported only as
+a post-hoc descriptive sensitivity analysis because the test set has already
+been examined in the main report.
+
+# Data and Leakage-Free Preprocessing
+
+```{r data-and-preprocessing}
+salary_data <- read.csv("../dataset/salaries_clean.csv")
+stopifnot("salary_in_usd" %in% names(salary_data), nrow(salary_data) == 565)
+
+set.seed(452)
+n_train <- floor(0.80 * nrow(salary_data))
+train_index <- sample(seq_len(nrow(salary_data)), n_train, replace = FALSE)
+test_index <- setdiff(seq_len(nrow(salary_data)), train_index)
+
+train_data <- salary_data[train_index, , drop = FALSE]
+test_data <- salary_data[test_index, , drop = FALSE]
+
+top_tier_threshold <- as.numeric(quantile(
+  train_data$salary_in_usd, probs = 0.75, na.rm = TRUE
+))
+train_data$is_top_tier <- as.integer(
+  train_data$salary_in_usd >= top_tier_threshold
+)
+test_data$is_top_tier <- as.integer(
+  test_data$salary_in_usd >= top_tier_threshold
+)
+
+make_location_spec <- function(x, minimum_count = 15) {
+  counts <- table(x)
+  retained <- names(counts[counts >= minimum_count])
+  reference <- names(which.max(counts))
+  list(
+    retained = retained,
+    levels = c(reference, sort(setdiff(retained, reference)), "Other")
+  )
+}
+
+prepare_predictors <- function(data, employee_spec) {
+  residence_group <- ifelse(
+    data$employee_residence %in% employee_spec$retained,
+    data$employee_residence,
+    "Other"
+  )
+  data.frame(
+    work_year = factor(data$work_year, levels = c(2020, 2021, 2022)),
+    experience_level = factor(
+      data$experience_level, levels = c("EN", "MI", "SE", "EX")
+    ),
+    employment_type_grouped = factor(
+      ifelse(data$employment_type == "FT", "Full-Time", "Non-Full-Time"),
+      levels = c("Full-Time", "Non-Full-Time")
+    ),
+    job_category = factor(
+      data$job_category,
+      levels = c(
+        "Data Analyst", "Data Engineer", "Data Scientist",
+        "ML/AI Engineer", "Management/Lead"
+      )
+    ),
+    remote_ratio = factor(data$remote_ratio, levels = c(0, 50, 100)),
+    company_size = factor(data$company_size, levels = c("S", "M", "L")),
+    employee_residence_group = factor(
+      residence_group, levels = employee_spec$levels
+    ),
+    check.names = FALSE
+  )
+}
+
+full_spec <- make_location_spec(train_data$employee_residence)
+train_predictors <- prepare_predictors(train_data, full_spec)
+test_predictors <- prepare_predictors(test_data, full_spec)
+
+train_model_data <- data.frame(
+  is_top_tier = train_data$is_top_tier,
+  train_predictors,
+  check.names = FALSE
+)
+test_model_data <- data.frame(
+  is_top_tier = test_data$is_top_tier,
+  test_predictors,
+  check.names = FALSE
+)
+
+x_train <- model.matrix(~ ., data = train_predictors)[, -1, drop = FALSE]
+x_test <- model.matrix(~ ., data = test_predictors)[, -1, drop = FALSE]
+stopifnot(identical(colnames(x_train), colnames(x_test)))
+
+analysis_design <- data.frame(
+  Item = c(
+    "Training observations", "Testing observations", "Top-tier threshold",
+    "Training positive rate", "Encoded predictor columns"
+  ),
+  Value = c(
+    nrow(train_data), nrow(test_data),
+    paste0("$", format(top_tier_threshold, big.mark = ",")),
+    scales::percent(mean(train_data$is_top_tier), accuracy = 0.1),
+    ncol(x_train)
+  )
+)
+grid_kable(analysis_design, align = c("l", "c"))
+```
+
+\begin{center}
+\small\textit{Table 1. Experimental design and leakage-free modeling sample.}
+\end{center}
+
+# Firth Logistic Regression
+
+The ordinary GLM and Firth models use the same additive formula. The Firth fit
+uses penalized likelihood and profile-likelihood intervals, which remain finite
+under separation and reduce first-order small-sample bias.
+
+```{r firth-models}
+additive_formula <- is_top_tier ~ .
+
+glm_additive <- glm(
+  additive_formula,
+  data = train_model_data,
+  family = binomial(link = "logit")
+)
+firth_additive <- logistf::logistf(
+  additive_formula,
+  data = train_model_data,
+  pl = TRUE
+)
+
+key_sparse_terms <- c(
+  "experience_levelMI",
+  "experience_levelSE",
+  "experience_levelEX",
+  "job_categoryML/AI Engineer",
+  "employment_type_groupedNon-Full-Time"
+)
+
+glm_coef <- coef(summary(glm_additive))
+glm_comparison <- data.frame(
+  Term = key_sparse_terms,
+  GLM_OR = exp(glm_coef[key_sparse_terms, "Estimate"]),
+  GLM_CI_Lower = exp(
+    glm_coef[key_sparse_terms, "Estimate"] -
+      qnorm(0.975) * glm_coef[key_sparse_terms, "Std. Error"]
+  ),
+  GLM_CI_Upper = exp(
+    glm_coef[key_sparse_terms, "Estimate"] +
+      qnorm(0.975) * glm_coef[key_sparse_terms, "Std. Error"]
+  ),
+  Firth_OR = exp(coef(firth_additive)[key_sparse_terms]),
+  Firth_CI_Lower = exp(firth_additive$ci.lower[key_sparse_terms]),
+  Firth_CI_Upper = exp(firth_additive$ci.upper[key_sparse_terms]),
+  row.names = NULL,
+  check.names = FALSE
+)
+
+grid_kable(
+  glm_comparison,
+  align = c("l", rep("r", 6)),
+  digits = 3,
+  scale_down = TRUE
+)
+```
+
+\begin{center}
+\small\textit{Table 2. Ordinary GLM Wald estimates versus Firth profile-likelihood estimates for sparse or substantively important categories.}
+\end{center}
+
+For Executive experience, the ordinary GLM estimates an OR of
+`r sprintf("%.3f", glm_comparison$GLM_OR[glm_comparison$Term == "experience_levelEX"])`
+with a 95\% Wald interval from
+`r sprintf("%.3f", glm_comparison$GLM_CI_Lower[glm_comparison$Term == "experience_levelEX"])`
+to
+`r sprintf("%.3f", glm_comparison$GLM_CI_Upper[glm_comparison$Term == "experience_levelEX"])`.
+Firth estimation changes the OR to
+`r sprintf("%.3f", glm_comparison$Firth_OR[glm_comparison$Term == "experience_levelEX"])`
+with a profile-likelihood interval from
+`r sprintf("%.3f", glm_comparison$Firth_CI_Lower[glm_comparison$Term == "experience_levelEX"])`
+to
+`r sprintf("%.3f", glm_comparison$Firth_CI_Upper[glm_comparison$Term == "experience_levelEX"])`.
+This comparison evaluates whether the exceptionally large maximum-likelihood
+estimate is sensitive to sparse-data bias rather than assuming that the Firth
+interval must always be narrower.
+
+# Interaction Between Experience and Remote Work
+
+```{r interaction-model}
+interaction_formula <- is_top_tier ~ . + experience_level:remote_ratio
+glm_interaction <- glm(
+  interaction_formula,
+  data = train_model_data,
+  family = binomial(link = "logit")
+)
+
+interaction_lrt <- anova(glm_additive, glm_interaction, test = "LRT")
+interaction_lrt_p <- interaction_lrt$`Pr(>Chi)`[2]
+interaction_summary <- data.frame(
+  Model = c("Additive GLM", "Experience x Remote GLM"),
+  Parameters = c(
+    length(coef(glm_additive)),
+    sum(!is.na(coef(glm_interaction)))
+  ),
+  AIC = c(AIC(glm_additive), AIC(glm_interaction)),
+  BIC = c(BIC(glm_additive), BIC(glm_interaction)),
+  Residual_Deviance = c(deviance(glm_additive), deviance(glm_interaction))
+)
+
+grid_kable(
+  interaction_summary,
+  align = c("l", rep("r", 4)),
+  digits = 3
+)
+```
+
+\begin{center}
+\small\textit{Table 3. In-sample comparison of the additive and experience-by-remote-ratio logistic models.}
+\end{center}
+
+The global likelihood-ratio test for the interaction block gives
+$p = `r sprintf("%.4f", interaction_lrt_p)`$. This test should be interpreted
+together with cross-validated performance because adding sparse interaction
+cells can improve apparent training fit while degrading generalization.
+
+# Common Cross-Validation Comparison
+
+```{r metric-functions}
+calc_auc <- function(probability, truth) {
+  n_positive <- sum(truth == 1)
+  n_negative <- sum(truth == 0)
+  probability_ranks <- rank(probability, ties.method = "average")
+  (sum(probability_ranks[truth == 1]) -
+     n_positive * (n_positive + 1) / 2) /
+    (n_positive * n_negative)
+}
+
+calc_pr_auc <- function(probability, truth) {
+  ordering <- order(probability, decreasing = TRUE)
+  sorted_truth <- truth[ordering]
+  true_positive_path <- cumsum(sorted_truth == 1)
+  false_positive_path <- cumsum(sorted_truth == 0)
+  recall_path <- true_positive_path / sum(truth == 1)
+  precision_path <- true_positive_path /
+    (true_positive_path + false_positive_path)
+  precision_extended <- c(precision_path[1], precision_path)
+  sum(
+    diff(c(0, recall_path)) *
+      (precision_extended[-1] +
+         precision_extended[-length(precision_extended)]) / 2
+  )
+}
+
+classification_metrics <- function(probability, truth, cutoff) {
+  prediction <- as.integer(probability >= cutoff)
+  true_positive <- sum(prediction == 1 & truth == 1)
+  false_positive <- sum(prediction == 1 & truth == 0)
+  true_negative <- sum(prediction == 0 & truth == 0)
+  false_negative <- sum(prediction == 0 & truth == 1)
+  precision <- true_positive / (true_positive + false_positive)
+  recall <- true_positive / (true_positive + false_negative)
+  specificity <- true_negative / (true_negative + false_positive)
+  f1_score <- if (
+    is.na(precision) || is.na(recall) || precision + recall == 0
+  ) 0 else 2 * precision * recall / (precision + recall)
+  c(
+    Accuracy = (true_positive + true_negative) / length(truth),
+    Precision = precision,
+    Recall = recall,
+    Specificity = specificity,
+    F1 = f1_score
+  )
+}
+
+select_f1_cutoff <- function(probability, truth) {
+  cutoff_grid <- seq(0.05, 0.95, by = 0.001)
+  f1_values <- vapply(cutoff_grid, function(cutoff) {
+    classification_metrics(probability, truth, cutoff)["F1"]
+  }, numeric(1))
+  candidate_indices <- which(
+    abs(f1_values - max(f1_values, na.rm = TRUE)) <
+      sqrt(.Machine$double.eps)
+  )
+  chosen_index <- candidate_indices[
+    which.min(abs(cutoff_grid[candidate_indices] - 0.50))
+  ]
+  cutoff_grid[chosen_index]
+}
+
+make_stratified_folds <- function(truth, number_of_folds, seed) {
+  set.seed(seed)
+  fold_assignment <- integer(length(truth))
+  for (class_value in sort(unique(truth))) {
+    class_rows <- which(truth == class_value)
+    fold_assignment[class_rows] <- sample(rep(
+      seq_len(number_of_folds), length.out = length(class_rows)
+    ))
+  }
+  lapply(seq_len(number_of_folds), function(fold) {
+    which(fold_assignment == fold)
+  })
+}
+
+xgb_parameters <- list(
+  objective = "binary:logistic",
+  eval_metric = "logloss",
+  eta = 0.05,
+  max_depth = 2,
+  min_child_weight = 5,
+  subsample = 0.80,
+  colsample_bytree = 0.80,
+  lambda = 1,
+  nthread = 2
+)
+```
+
+All four candidates use the same five outer folds. Rare-country grouping is
+learned separately inside each outer training fold. XGBoost uses an inner
+four-fold cross-validation solely to choose the number of boosting rounds;
+tree depth and other structural hyperparameters are fixed in advance to keep
+the benchmark conservative.
+
+```{r cross-validation-models}
+outer_fold_rows <- make_stratified_folds(
+  train_data$is_top_tier, number_of_folds = 5, seed = 452
+)
+model_names <- c("Additive GLM", "Firth Logistic", "Interaction GLM", "XGBoost")
+oof_probability <- matrix(
+  NA_real_, nrow = nrow(train_data), ncol = length(model_names),
+  dimnames = list(NULL, model_names)
+)
+xgb_outer_rounds <- integer(length(outer_fold_rows))
+
+for (outer_fold in seq_along(outer_fold_rows)) {
+  validation_rows <- outer_fold_rows[[outer_fold]]
+  analysis_rows <- setdiff(seq_len(nrow(train_data)), validation_rows)
+  outer_train <- train_data[analysis_rows, , drop = FALSE]
+  outer_validation <- train_data[validation_rows, , drop = FALSE]
+
+  fold_spec <- make_location_spec(outer_train$employee_residence)
+  fold_train_predictors <- prepare_predictors(outer_train, fold_spec)
+  fold_validation_predictors <- prepare_predictors(
+    outer_validation, fold_spec
+  )
+  fold_train_frame <- data.frame(
+    is_top_tier = outer_train$is_top_tier,
+    fold_train_predictors,
+    check.names = FALSE
+  )
+  fold_validation_frame <- data.frame(
+    is_top_tier = outer_validation$is_top_tier,
+    fold_validation_predictors,
+    check.names = FALSE
+  )
+
+  fold_glm <- glm(
+    additive_formula,
+    data = fold_train_frame,
+    family = binomial(link = "logit")
+  )
+  fold_firth <- logistf::logistf(
+    additive_formula,
+    data = fold_train_frame,
+    pl = FALSE
+  )
+  fold_interaction <- glm(
+    interaction_formula,
+    data = fold_train_frame,
+    family = binomial(link = "logit")
+  )
+
+  oof_probability[validation_rows, "Additive GLM"] <- predict(
+    fold_glm, newdata = fold_validation_frame, type = "response"
+  )
+  oof_probability[validation_rows, "Firth Logistic"] <- predict(
+    fold_firth, newdata = fold_validation_frame, type = "response"
+  )
+  oof_probability[validation_rows, "Interaction GLM"] <- predict(
+    fold_interaction, newdata = fold_validation_frame, type = "response"
+  )
+
+  x_outer_train <- model.matrix(
+    ~ ., data = fold_train_predictors
+  )[, -1, drop = FALSE]
+  x_outer_validation <- model.matrix(
+    ~ ., data = fold_validation_predictors
+  )[, -1, drop = FALSE]
+  stopifnot(identical(
+    colnames(x_outer_train), colnames(x_outer_validation)
+  ))
+  xgb_train_matrix <- xgb.DMatrix(
+    data = x_outer_train, label = outer_train$is_top_tier
+  )
+  inner_fold_rows <- make_stratified_folds(
+    outer_train$is_top_tier, number_of_folds = 4,
+    seed = 2452 + outer_fold
+  )
+  xgb_cv <- xgb.cv(
+    params = xgb_parameters,
+    data = xgb_train_matrix,
+    nrounds = 300,
+    folds = inner_fold_rows,
+    early_stopping_rounds = 20,
+    maximize = FALSE,
+    verbose = 0
+  )
+  selected_rounds <- xgb_cv$early_stop$best_iteration
+  xgb_outer_rounds[outer_fold] <- selected_rounds
+  fold_xgb <- xgb.train(
+    params = xgb_parameters,
+    data = xgb_train_matrix,
+    nrounds = selected_rounds,
+    verbose = 0
+  )
+  oof_probability[validation_rows, "XGBoost"] <- predict(
+    fold_xgb, xgb.DMatrix(x_outer_validation)
+  )
+}
+
+stopifnot(!anyNA(oof_probability))
+
+oof_cutoffs <- vapply(model_names, function(model_name) {
+  select_f1_cutoff(
+    oof_probability[, model_name], train_data$is_top_tier
+  )
+}, numeric(1))
+
+oof_performance <- do.call(rbind, lapply(model_names, function(model_name) {
+  threshold_metrics <- classification_metrics(
+    oof_probability[, model_name],
+    train_data$is_top_tier,
+    oof_cutoffs[model_name]
+  )
+  data.frame(
+    Model = model_name,
+    Cutoff = oof_cutoffs[model_name],
+    t(threshold_metrics),
+    ROC_AUC = calc_auc(
+      oof_probability[, model_name], train_data$is_top_tier
+    ),
+    PR_AUC = calc_pr_auc(
+      oof_probability[, model_name], train_data$is_top_tier
+    ),
+    Brier = mean(
+      (oof_probability[, model_name] - train_data$is_top_tier)^2
+    ),
+    Log_Loss = -mean(
+      train_data$is_top_tier * log(pmax(oof_probability[, model_name], 1e-15)) +
+        (1 - train_data$is_top_tier) *
+          log(pmax(1 - oof_probability[, model_name], 1e-15))
+    ),
+    row.names = NULL
+  )
+}))
+
+grid_kable(
+  oof_performance,
+  align = c("l", rep("r", 10)),
+  digits = 3,
+  scale_down = TRUE
+)
+```
+
+\begin{center}
+\small\textit{Table 4. Five-fold out-of-fold predictive comparison on the training sample.}
+\end{center}
+
+The best OOF F1 is achieved by
+**`r oof_performance$Model[which.max(oof_performance$F1)]`**
+($F_1 = `r sprintf("%.3f", max(oof_performance$F1))`$), while the highest OOF
+PR-AUC is achieved by
+**`r oof_performance$Model[which.max(oof_performance$PR_AUC)]`**
+(`r sprintf("%.3f", max(oof_performance$PR_AUC))`). Relative to the additive
+GLM, the interaction model changes OOF F1 by
+`r sprintf("%+.3f", oof_performance$F1[oof_performance$Model == "Interaction GLM"] - oof_performance$F1[oof_performance$Model == "Additive GLM"])`,
+and Firth logistic changes it by
+`r sprintf("%+.3f", oof_performance$F1[oof_performance$Model == "Firth Logistic"] - oof_performance$F1[oof_performance$Model == "Additive GLM"])`.
+
+# Post-Hoc Test-Set Sensitivity Analysis
+
+```{r final-models-and-test}
+full_xgb_cv <- xgb.cv(
+  params = xgb_parameters,
+  data = xgb.DMatrix(x_train, label = train_data$is_top_tier),
+  nrounds = 300,
+  folds = make_stratified_folds(
+    train_data$is_top_tier, number_of_folds = 5, seed = 3452
+  ),
+  early_stopping_rounds = 20,
+  maximize = FALSE,
+  verbose = 0
+)
+full_xgb_rounds <- full_xgb_cv$early_stop$best_iteration
+full_xgb <- xgb.train(
+  params = xgb_parameters,
+  data = xgb.DMatrix(x_train, label = train_data$is_top_tier),
+  nrounds = full_xgb_rounds,
+  verbose = 0
+)
+
+test_probability <- cbind(
+  "Additive GLM" = predict(
+    glm_additive, newdata = test_model_data, type = "response"
+  ),
+  "Firth Logistic" = predict(
+    firth_additive, newdata = test_model_data, type = "response"
+  ),
+  "Interaction GLM" = predict(
+    glm_interaction, newdata = test_model_data, type = "response"
+  ),
+  "XGBoost" = predict(full_xgb, xgb.DMatrix(x_test))
+)
+stopifnot(!anyNA(test_probability))
+
+test_performance <- do.call(rbind, lapply(model_names, function(model_name) {
+  threshold_metrics <- classification_metrics(
+    test_probability[, model_name],
+    test_data$is_top_tier,
+    oof_cutoffs[model_name]
+  )
+  data.frame(
+    Model = model_name,
+    Cutoff = oof_cutoffs[model_name],
+    t(threshold_metrics),
+    ROC_AUC = calc_auc(
+      test_probability[, model_name], test_data$is_top_tier
+    ),
+    PR_AUC = calc_pr_auc(
+      test_probability[, model_name], test_data$is_top_tier
+    ),
+    Brier = mean(
+      (test_probability[, model_name] - test_data$is_top_tier)^2
+    ),
+    Log_Loss = -mean(
+      test_data$is_top_tier * log(pmax(test_probability[, model_name], 1e-15)) +
+        (1 - test_data$is_top_tier) *
+          log(pmax(1 - test_probability[, model_name], 1e-15))
+    ),
+    row.names = NULL
+  )
+}))
+
+grid_kable(
+  test_performance,
+  align = c("l", rep("r", 10)),
+  digits = 3,
+  scale_down = TRUE
+)
+```
+
+\begin{center}
+\small\textit{Table 5. Descriptive performance on the previously examined holdout test set using training-derived cutoffs.}
+\end{center}
+
+Because the holdout outcomes were already viewed in the main analysis, Table 5
+must not be used for another round of model selection. It serves only as a
+descriptive check of whether the OOF patterns persist.
+
+# XGBoost TreeSHAP Interpretation
+
+```{r shap-comparison}
+shap_matrix <- predict(
+  full_xgb,
+  xgb.DMatrix(x_test),
+  predcontrib = TRUE
+)
+shap_matrix <- as.matrix(shap_matrix)
+shap_feature_names <- setdiff(
+  colnames(shap_matrix), c("BIAS", "(Intercept)")
+)
+mean_absolute_shap <- colMeans(abs(
+  shap_matrix[, shap_feature_names, drop = FALSE]
+))
+
+feature_group <- function(feature_name) {
+  if (grepl("^work_year", feature_name)) return("Work year")
+  if (grepl("^experience_level", feature_name)) return("Experience level")
+  if (grepl("^employment_type", feature_name)) return("Employment type")
+  if (grepl("^job_category", feature_name)) return("Job category")
+  if (grepl("^remote_ratio", feature_name)) return("Remote ratio")
+  if (grepl("^company_size", feature_name)) return("Company size")
+  if (grepl("^employee_residence", feature_name)) return("Residence")
+  "Other"
+}
+
+shap_detail <- data.frame(
+  Encoded_Feature = names(mean_absolute_shap),
+  Feature_Group = vapply(
+    names(mean_absolute_shap), feature_group, character(1)
+  ),
+  Mean_Absolute_SHAP = as.numeric(mean_absolute_shap)
+)
+shap_grouped <- aggregate(
+  Mean_Absolute_SHAP ~ Feature_Group,
+  data = shap_detail,
+  FUN = sum
+)
+
+glm_z <- coef(summary(glm_additive))[-1, "z value"]
+glm_grouped <- aggregate(
+  abs(glm_z),
+  by = list(Feature_Group = vapply(names(glm_z), feature_group, character(1))),
+  FUN = max
+)
+names(glm_grouped)[2] <- "Maximum_Absolute_Wald_Z"
+
+importance_comparison <- merge(
+  glm_grouped, shap_grouped, by = "Feature_Group", all = TRUE
+)
+importance_comparison$GLM_Rank <- rank(
+  -importance_comparison$Maximum_Absolute_Wald_Z,
+  ties.method = "min"
+)
+importance_comparison$XGBoost_SHAP_Rank <- rank(
+  -importance_comparison$Mean_Absolute_SHAP,
+  ties.method = "min"
+)
+importance_comparison <- importance_comparison[
+  order(importance_comparison$XGBoost_SHAP_Rank),
+]
+
+grid_kable(
+  importance_comparison,
+  align = c("l", "r", "r", "r", "r"),
+  digits = 3
+)
+```
+
+\begin{center}
+\small\textit{Table 6. Grouped GLM Wald importance and XGBoost mean absolute TreeSHAP importance.}
+\end{center}
+
+```{r shap-importance-plot, echo=FALSE, fig.width=7, fig.height=4.8, fig.cap="Grouped mean absolute TreeSHAP importance on the holdout observations."}
+shap_plot_data <- shap_grouped[
+  order(shap_grouped$Mean_Absolute_SHAP),
+]
+par(mar = c(4.5, 8.5, 2.5, 1))
+barplot(
+  shap_plot_data$Mean_Absolute_SHAP,
+  names.arg = shap_plot_data$Feature_Group,
+  horiz = TRUE,
+  las = 1,
+  col = "#2c7fb8",
+  border = NA,
+  xlab = "Sum of Mean Absolute SHAP Values",
+  main = "XGBoost Feature-Group Importance"
+)
+grid(nx = NA, ny = NULL, col = "gray85")
+```
+
+The three most important XGBoost feature groups are
+**`r paste(head(importance_comparison$Feature_Group, 3), collapse = ", ")`**.
+Rank agreement with the GLM suggests that these drivers are not solely artifacts
+of the additive log-odds specification. Rank differences indicate where the tree
+model may be exploiting non-linear thresholds or higher-order interactions.
+TreeSHAP values explain model predictions; they do not establish causal effects.
+
+# Conclusions and Recommendation
+
+The Firth analysis should be preferred when the objective is stable inference
+for sparse categories, especially the Executive coefficient. Predictive model
+choice should instead follow the OOF results in Table 4. In this experiment,
+**`r oof_performance$Model[which.max(oof_performance$F1)]`** has the strongest
+OOF F1, whereas **`r oof_performance$Model[which.max(oof_performance$PR_AUC)]`**
+has the strongest OOF PR-AUC. The interaction should be retained only if its
+global likelihood-ratio evidence and OOF metrics justify the additional
+complexity. XGBoost is useful as a non-linear benchmark and robustness check,
+but the additive GLM remains preferable when its predictive performance is
+competitive because its coefficients and odds ratios are directly interpretable.
+
+For a future confirmatory study, the entire candidate-model comparison should be
+repeated using nested or repeated cross-validation, followed by evaluation on a
+new untouched test sample. The present holdout results are descriptive because
+the test data were already used in the original report.

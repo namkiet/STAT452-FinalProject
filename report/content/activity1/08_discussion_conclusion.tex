@@ -16,11 +16,13 @@ The main findings are summarized by research question:
   predictive performance. Evidence for the interaction is therefore model-dependent and
   should be interpreted cautiously rather than used for forecasting.
 
-  \item \textbf{RQ3 --- Probability of Top-Tier Income.} The logistic classifier showed
-  strong out-of-sample discrimination of top-quartile earners (ROC-AUC $=0.883$).
-  Executive and Senior experience and ML/AI specialization showed the strongest positive
-  adjusted associations with top-tier salary status, while residence geography also
-  remained an important predictor.
+  \item \textbf{RQ3 --- Probability of Top-Tier Income and Triangulation.} The locked
+  additive logistic model showed strong test discrimination of top-quartile earners
+  ($\geq\$150{,}000$; $\text{ROC--AUC}=0.875$, $\text{PR--AUC}=0.698$,
+  $\text{F1}=0.615$). Executive experience ($\text{OR}=72.817$) and ML/AI
+  Engineering ($\text{OR}=19.228$) had the largest positive adjusted associations,
+  while non-US residence groups had substantially lower odds. These patterns broadly
+  reinforce, but do not exactly reproduce, the continuous-regression evidence.
 \end{itemize}
 
 \subsection{Recommendations}
@@ -32,9 +34,10 @@ The main findings are summarized by research question:
     interaction is significant in the multivariable regression, it does not
     improve out-of-sample predictive accuracy.
 
-    \item \textbf{Classification:} The logistic model can characterize profiles
-    associated with top-tier compensation, but predictions for sparse groups
-    should be interpreted cautiously due to greater uncertainty.
+    \item \textbf{Classification:} Retain the additive GLM as the locked,
+    interpretable benchmark. Use Firth logistic regression when inference for sparse
+    categories is central; the tested interaction and XGBoost benchmark did not improve
+    out-of-fold predictive performance.
 
 \end{itemize}
 
@@ -54,7 +57,7 @@ adjusted associations rather than causal effects.
 \paragraph{Further Work.}
 Future data collection should include broader and repeated country samples together
 with education, industry, and certification information. With larger geographic
-samples, hierarchical partial pooling could provide more stable country-level
-estimates than coarse country grouping. Repeated validation across resamples and
-external datasets would further assess model stability and generalizability before
-operational salary prediction.
+samples, Firth regression or hierarchical partial pooling could provide more stable
+estimates for sparse categories than ordinary maximum likelihood and coarse country
+grouping. Repeated nested validation and a new external test set are needed to assess
+the post-analysis extensions without test-set reuse before operational salary prediction.

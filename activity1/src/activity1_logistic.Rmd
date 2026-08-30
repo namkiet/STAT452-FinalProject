@@ -56,9 +56,13 @@ grid_kable <- function(data, align, digits = NULL, longtable = FALSE,
 
 # Overview and Objectives
 
-This report investigates the predictors that determine whether a data professional earns a top-tier salary (defined as belonging to the top 25% income group). We establish a statistically sound, leakage-free modeling and validation pipeline:
+This report investigates the predictors that determine whether a data professional earns a top-tier salary (defined as belonging to the top 25% income group, exceeding the training-set 75th percentile threshold $Q_{3,\text{train}} = \$150,000$). 
 
-1. **Target Definition**: The 75th percentile salary threshold ($Q_{3,\text{train}}$) is computed strictly on the training set.
+This analysis directly complements the continuous salary regression model established in Activity 1: while continuous OLS regression quantifies overall percentage salary returns ($\log(\text{salary})$), this binary logistic regression framework evaluates **threshold-crossing probabilities** and **Odds Ratios**. Setting the binary classification cutoff at $Q_{3} = \$150,000$ cuts directly across the Senior-to-Executive compensation boundary identified in continuous modeling, allowing us to triangulate whether the factors driving continuous salary growth also govern entry into the top compensation quartile.
+
+We establish a statistically sound, leakage-free modeling and validation pipeline:
+
+1. **Target Definition**: The 75th percentile salary threshold ($Q_{3,\text{train}} = \$150,000$) is computed strictly on the training set.
 2. **Fold-Local Preprocessing**: Sparse categorical levels are grouped dynamically within each cross-validation fold to eliminate preprocessing leakage.
 3. **Data Inspection & Separation Diagnostics**: Contingency tables and standard errors are examined to detect sparse cells and quasi-complete separation.
 4. **Principled Cross-Validation Model Selection**: Candidate model families (Unregularized Logistic Regression vs. LASSO Penalized Logistic Regression) are evaluated on 5-fold cross-validation, and the winning model is locked **prior** to any test set evaluation.
@@ -104,27 +108,33 @@ grid_kable(split_summary, align = c("l", "c", "c"))
 
 ## Binary Target Construction
 
-The binary target `is_top_25` equals 1 if `salary_in_usd` is at least the training-set 75th percentile ($Q_{3,\text{train}}$), and 0 otherwise.
+The binary target `is_top_tier` equals 1 if `salary_in_usd` is at least the
+training-set 75th percentile ($Q_{3,\text{train}}$), and 0 otherwise.
 
 ```{r target-definition}
-top_25_threshold <- as.numeric(quantile(
-  train_data$salary_in_usd, probs = 0.75, na.rm = TRUE
+top_tier_threshold <- as.numeric(quantile(
+  train_data$salary_in_usd,
+  probs = 0.75, na.rm = TRUE
 ))
 
-train_data$is_top_25 <- as.integer(train_data$salary_in_usd >= top_25_threshold)
-test_data$is_top_25 <- as.integer(test_data$salary_in_usd >= top_25_threshold)
+train_data$is_top_tier <- as.integer(
+  train_data$salary_in_usd >= top_tier_threshold
+)
+test_data$is_top_tier <- as.integer(
+  test_data$salary_in_usd >= top_tier_threshold
+)
 
-top_25_summary <- data.frame(
+top_tier_summary <- data.frame(
   Dataset = c("Training", "Testing"),
-  Threshold_USD = top_25_threshold,
+  Threshold_USD = top_tier_threshold,
   Observations = c(nrow(train_data), nrow(test_data)),
-  Top_25_cases = c(sum(train_data$is_top_25), sum(test_data$is_top_25)),
-  Top_25_rate = scales::percent(
-    c(mean(train_data$is_top_25), mean(test_data$is_top_25)),
+  Top_tier_cases = c(sum(train_data$is_top_tier), sum(test_data$is_top_tier)),
+  Top_tier_rate = scales::percent(
+    c(mean(train_data$is_top_tier), mean(test_data$is_top_tier)),
     accuracy = 0.1
   )
 )
-grid_kable(top_25_summary, align = c("l", "r", "c", "c", "c"))
+grid_kable(top_tier_summary, align = c("l", "r", "c", "c", "c"))
 ```
 
 \begin{center}
@@ -158,10 +168,12 @@ prepare_logistic_predictors <- function(data, employee_spec) {
   )
   data.frame(
     work_year = factor(
-      data$work_year, levels = c(2020, 2021, 2022)
+      data$work_year,
+      levels = c(2020, 2021, 2022)
     ),
     experience_level = factor(
-      data$experience_level, levels = c("EN", "MI", "SE", "EX")
+      data$experience_level,
+      levels = c("EN", "MI", "SE", "EX")
     ),
     employment_type_grouped = factor(
       ifelse(data$employment_type == "FT", "Full-Time", "Non-Full-Time"),
@@ -169,17 +181,22 @@ prepare_logistic_predictors <- function(data, employee_spec) {
     ),
     job_category = factor(
       data$job_category,
-      levels = c("Data Analyst", "Data Engineer", "Data Scientist",
-                 "ML/AI Engineer", "Management/Lead")
+      levels = c(
+        "Data Analyst", "Data Engineer", "Data Scientist",
+        "ML/AI Engineer", "Management/Lead"
+      )
     ),
     remote_ratio = factor(
-      data$remote_ratio, levels = c(0, 50, 100)
+      data$remote_ratio,
+      levels = c(0, 50, 100)
     ),
     company_size = factor(
-      data$company_size, levels = c("S", "M", "L")
+      data$company_size,
+      levels = c("S", "M", "L")
     ),
     employee_residence_group = factor(
-      res_group, levels = employee_spec$levels
+      res_group,
+      levels = employee_spec$levels
     ),
     check.names = FALSE
   )
@@ -188,17 +205,21 @@ prepare_logistic_predictors <- function(data, employee_spec) {
 
 The predictor whitelist contains only `work_year`, `experience_level`, grouped
 `employment_type`, `job_category`, `remote_ratio`, `company_size`, and grouped
-`employee_residence`. `company_location` is excluded due to near-perfect collinearity with `employee_residence`, and `same_country` was eliminated as it proved statistically insignificant ($p = 0.0693 > 0.05$ in LRT, $\text{Wald } p = 0.875$). The outcome-defining variable `salary_in_usd`, the original `salary`, `salary_currency`, and all transformations of salary (for example, `log(salary)`) are deliberately excluded.
+`employee_residence`. `company_location` is excluded due to near-perfect
+collinearity with `employee_residence`. The outcome-defining variable
+`salary_in_usd`, the original `salary`, `salary_currency`, and all salary
+transformations (for example, `log(salary)`) are deliberately excluded.
 
 ```{r design-matrix-audit}
 full_train_spec <- make_logistic_location_spec(
-  train_data$employee_residence, minimum_count = 15
+  train_data$employee_residence,
+  minimum_count = 15
 )
 train_predictors <- prepare_logistic_predictors(train_data, full_train_spec)
 test_predictors <- prepare_logistic_predictors(test_data, full_train_spec)
 
-x_train <- model.matrix(~ ., data = train_predictors)[, -1, drop = FALSE]
-x_test <- model.matrix(~ ., data = test_predictors)[, -1, drop = FALSE]
+x_train <- model.matrix(~., data = train_predictors)[, -1, drop = FALSE]
+x_test <- model.matrix(~., data = test_predictors)[, -1, drop = FALSE]
 
 forbidden_predictors <- grep(
   "salary|log_salary|salary_in_usd",
@@ -206,20 +227,65 @@ forbidden_predictors <- grep(
   ignore.case = TRUE,
   value = TRUE
 )
+same_country_columns <- grep(
+  "same_country", colnames(x_train),
+  ignore.case = TRUE, value = TRUE
+)
+
+# Reproduce the training-only screening test for same_country.
+same_country_candidate <- factor(
+  ifelse(
+    train_data$employee_residence == train_data$company_location,
+    "Same", "Different"
+  ),
+  levels = c("Same", "Different")
+)
+screening_base_data <- data.frame(
+  is_top_tier = train_data$is_top_tier,
+  train_predictors,
+  check.names = FALSE
+)
+screening_augmented_data <- data.frame(
+  screening_base_data,
+  same_country = same_country_candidate,
+  check.names = FALSE
+)
+screening_base_model <- glm(
+  is_top_tier ~ .,
+  data = screening_base_data, family = binomial()
+)
+screening_augmented_model <- glm(
+  is_top_tier ~ .,
+  data = screening_augmented_data, family = binomial()
+)
+same_country_lrt_p <- anova(
+  screening_base_model, screening_augmented_model,
+  test = "LRT"
+)$`Pr(>Chi)`[2]
+same_country_wald_p <- coef(summary(screening_augmented_model))[
+  "same_countryDifferent", "Pr(>|z|)"
+]
 
 stopifnot(
   identical(colnames(x_train), colnames(x_test)),
   length(forbidden_predictors) == 0L,
+  length(same_country_columns) == 0L,
   !anyNA(x_train),
   !anyNA(x_test)
 )
 
 design_audit <- data.frame(
-  Check = c("Encoded predictor columns", "Salary-derived columns",
-            "Missing encoded values", "Train/test column match"),
-  Result = c(ncol(x_train), length(forbidden_predictors),
-             sum(is.na(x_train)) + sum(is.na(x_test)),
-             identical(colnames(x_train), colnames(x_test)))
+  Check = c(
+    "Encoded predictor columns", "Salary-derived columns",
+    "same_country columns", "Missing encoded values",
+    "Train/test column match"
+  ),
+  Result = c(
+    ncol(x_train), length(forbidden_predictors),
+    length(same_country_columns),
+    sum(is.na(x_train)) + sum(is.na(x_test)),
+    identical(colnames(x_train), colnames(x_test))
+  )
 )
 grid_kable(design_audit, align = c("l", "c"))
 ```
@@ -227,6 +293,11 @@ grid_kable(design_audit, align = c("l", "c"))
 \begin{center}
 \small\textit{Table 3. Predictor design audit after training-derived preprocessing.}
 \end{center}
+
+Adding `same_country` to the training-only candidate model does not improve fit
+at the 5\% level (likelihood-ratio test $p = `r sprintf("%.4f", same_country_lrt_p)`$;
+Wald $p = `r sprintf("%.4f", same_country_wald_p)`$). It is therefore excluded
+from the final predictor whitelist and is not interpreted as a price driver.
 
 ## Sparse Cells and Separation Diagnostics
 
@@ -245,7 +316,7 @@ sparse_targets <- list(
 sparse_summary <- do.call(rbind, lapply(sparse_targets, function(item) {
   in_category <- train_predictors[[item$variable]] == item$category
   total <- sum(in_category)
-  positive <- sum(train_data$is_top_25[in_category])
+  positive <- sum(train_data$is_top_tier[in_category])
   data.frame(
     Variable = item$variable,
     Category = item$category,
@@ -269,13 +340,13 @@ We fit the standard binomial logistic regression model on the full training set.
 
 ```{r glm-fit}
 logistic_train_data <- data.frame(
-  is_top_25 = train_data$is_top_25,
+  is_top_tier = train_data$is_top_tier,
   train_predictors,
   check.names = FALSE
 )
 
 logistic_model <- glm(
-  is_top_25 ~ .,
+  is_top_tier ~ .,
   data = logistic_train_data,
   family = binomial(link = "logit")
 )
@@ -291,6 +362,29 @@ beta <- coef_mat[-1, "Estimate"]
 se <- coef_mat[-1, "Std. Error"]
 ci_low <- exp(beta - crit_val * se)
 ci_high <- exp(beta + crit_val * se)
+effect_stats <- data.frame(
+  Estimate = beta,
+  Std_Error = se,
+  Odds_Ratio = exp(beta),
+  CI_Lower = ci_low,
+  CI_Upper = ci_high,
+  P_Value = coef_mat[-1, "Pr(>|z|)"],
+  row.names = rownames(coef_mat)[-1]
+)
+
+format_or <- function(term) sprintf("%.3f", effect_stats[term, "Odds_Ratio"])
+format_ci <- function(term) {
+  sprintf(
+    "[%.3f, %.3f]",
+    effect_stats[term, "CI_Lower"],
+    effect_stats[term, "CI_Upper"]
+  )
+}
+format_p <- function(term) {
+  p_value <- effect_stats[term, "P_Value"]
+  if (p_value < 0.001) "$p < 0.001$" else sprintf("$p = %.4f$", p_value)
+}
+
 or_table <- data.frame(
   Predictor = rownames(coef_mat)[-1],
   Estimate = round(beta, 3),
@@ -299,7 +393,8 @@ or_table <- data.frame(
   CI_95 = sprintf("[%.3f, %.3f]", ci_low, ci_high),
   P_Value = format.pval(coef_mat[-1, "Pr(>|z|)"], digits = 3, eps = 0.001),
   Direction = ifelse(ci_low > 1, "Higher odds",
-                     ifelse(ci_high < 1, "Lower odds", "Uncertain"))
+    ifelse(ci_high < 1, "Lower odds", "Uncertain")
+  )
 )
 
 grid_kable(
@@ -317,7 +412,7 @@ grid_kable(
 
 To rigorously quantify which attributes most strongly influence a data professional's probability of earning a top-tier salary ($> \$150,000$ USD), we analyze both **multiplicative effect sizes (Odds Ratios)** and **additive changes in absolute probability (Average Marginal Effects)**:
 
-### 1. Relative Importance Ranking by Wald $z$-statistic
+### 1. Relative Importance Ranking by Wald z-statistic
 
 ```{r feature-importance-table}
 probs_train <- predict(logistic_model, type = "response")
@@ -327,9 +422,11 @@ ame_values <- coef_mat[-1, "Estimate"] * scale_factor
 importance_ranking_df <- data.frame(
   Feature = rownames(coef_mat)[-1],
   Odds_Ratio = round(exp(coef_mat[-1, "Estimate"]), 3),
-  CI_95 = sprintf("[%.2f, %.2f]",
-                  exp(coef_mat[-1, "Estimate"] - 1.96 * coef_mat[-1, "Std. Error"]),
-                  exp(coef_mat[-1, "Estimate"] + 1.96 * coef_mat[-1, "Std. Error"])),
+  CI_95 = sprintf(
+    "[%.2f, %.2f]",
+    exp(coef_mat[-1, "Estimate"] - 1.96 * coef_mat[-1, "Std. Error"]),
+    exp(coef_mat[-1, "Estimate"] + 1.96 * coef_mat[-1, "Std. Error"])
+  ),
   Wald_z = round(coef_mat[-1, "z value"], 2),
   P_value = ifelse(coef_mat[-1, "Pr(>|z|)"] < 0.0001, "< 0.0001", sprintf("%.4f", coef_mat[-1, "Pr(>|z|)"])),
   AME_Percent = sprintf("%+.1f%%", ame_values * 100)
@@ -357,10 +454,9 @@ forest_labels_rmd <- c(
   "experience_levelMI" = "Experience: Mid-Level (MI)",
   "job_categoryData Scientist" = "Role: Data Scientist",
   "job_categoryData Engineer" = "Role: Data Engineer",
-  "same_countryDifferent" = "Cross-Border Employer",
   "company_sizeL" = "Company Size: Large",
   "company_sizeM" = "Company Size: Medium",
-  "employment_type_groupedNon_FT" = "Employment: Non-Full-Time",
+  "employment_type_groupedNon-Full-Time" = "Employment: Non-Full-Time",
   "employee_residence_groupCA" = "Residence: Canada",
   "employee_residence_groupDE" = "Residence: Germany",
   "employee_residence_groupGB" = "Residence: Great Britain",
@@ -382,24 +478,54 @@ ci_h_rmd <- ci_h_rmd[ord_rmd]
 
 par(mar = c(4.5, 11.5, 2.5, 1))
 y_pos_rmd <- seq_along(or_plot_rmd)
-plot(or_plot_rmd, y_pos_rmd, log = "x", pch = 19, col = "navy", xlim = c(0.002, 1000),
-     xlab = "Odds Ratio (log scale with 95% Wald CI)", ylab = "", yaxt = "n",
-     main = "Top 25% Income Probability: Odds Ratios & Impact")
+plot(or_plot_rmd, y_pos_rmd,
+  log = "x", pch = 19, col = "navy", xlim = c(0.002, 1000),
+  xlab = "Odds Ratio (log scale with 95% Wald CI)", ylab = "", yaxt = "n",
+  main = "Top 25% Income Probability: Odds Ratios & Impact"
+)
 axis(2, at = y_pos_rmd, labels = labels_plot_rmd, las = 1, cex.axis = 0.75)
 abline(v = 1, col = "firebrick", lty = 2, lwd = 1.5)
 for (i in seq_along(or_plot_rmd)) {
   arrows(pmax(ci_l_rmd[i], 0.002), y_pos_rmd[i], pmin(ci_h_rmd[i], 1000), y_pos_rmd[i], angle = 90, code = 3, length = 0.03, col = "royalblue")
 }
 points(or_plot_rmd, y_pos_rmd, pch = 19, col = "navy", cex = 1.1)
-legend("bottomright", legend = c("Point Estimate (OR)", "95% CI", "Null Effect (OR = 1)"),
-       pch = c(19, NA, NA), lty = c(NA, 1, 2), lwd = c(NA, 1, 1.5),
-       col = c("navy", "royalblue", "firebrick"), bty = "n", cex = 0.8)
+legend("bottomright",
+  legend = c("Point Estimate (OR)", "95% CI", "Null Effect (OR = 1)"),
+  pch = c(19, NA, NA), lty = c(NA, 1, 2), lwd = c(NA, 1, 1.5),
+  col = c("navy", "royalblue", "firebrick"), bty = "n", cex = 0.8
+)
 ```
 
-### 2. Substantive Insights on Key Drivers:
-1. **Executive & Senior Experience**: Executive roles increase the absolute probability of reaching the top 25% bracket by **$+50.7\%$ percentage points** ($\text{OR} = 78.0$), while Senior experience increases probability by **$+33.3\%$ percentage points** ($\text{OR} = 17.5$) relative to entry level.
-2. **Specialized High-Value Roles**: ML/AI Engineering increases top-tier probability by **$+34.8\%$ percentage points** ($\text{OR} = 20.0$), and Management/Lead roles add **$+23.9\%$ percentage points** ($\text{OR} = 7.82$) relative to Data Analysts.
-3. **Geographic Penalty**: Residing in India or Other non-US countries imposes a massive **$-36.5\%$ to $-36.9\%$ percentage point reduction** in the probability of achieving top-quartile income, establishing geographic location as the most severe structural constraint.
+### 2. Substantive Insights and Triangulation with Continuous Regression
+
+1. **Executive and Senior experience:** Relative to entry level, Executive
+   status has an estimated OR of `r format_or("experience_levelEX")`, while
+   Senior status has an OR of `r format_or("experience_levelSE")`. Their
+   probability-scale marginal-effect approximations are
+   `r sprintf("%+.1f", 100 * ame_values["experience_levelEX"])` and
+   `r sprintf("%+.1f", 100 * ame_values["experience_levelSE"])` percentage
+   points, respectively. This strongly corroborates the continuous OLS regression
+   results from Section 6, where Executive seniority produced the single largest
+   log-salary return ($+110\%$). In classification terms, this continuous elevation
+   directly propels Executive data professionals across the $\$150,000$ threshold.
+2. **Specialized high-value roles:** Relative to Data Analysts, ML/AI Engineers
+   have an estimated OR of `r format_or("job_categoryML/AI Engineer")`, and
+   Management/Lead roles have an OR of
+   `r format_or("job_categoryManagement/Lead")`. Their corresponding
+   probability-scale marginal-effect approximations are
+   `r sprintf("%+.1f", 100 * ame_values["job_categoryML/AI Engineer"])` and
+   `r sprintf("%+.1f", 100 * ame_values["job_categoryManagement/Lead"])`
+   percentage points. This mirrors the continuous salary hierarchy where ML/AI
+   Engineers commanded the highest role-based wage premium.
+3. **Geographic penalties:** Relative to US residence, the strongest supported
+   reductions are observed for Other countries (OR =
+   `r format_or("employee_residence_groupOther")`), Great Britain (OR =
+   `r format_or("employee_residence_groupGB")`), Canada (OR =
+   `r format_or("employee_residence_groupCA")`), and India (OR =
+   `r format_or("employee_residence_groupIN")`). Germany has a similarly low
+   point estimate, but its Wald interval includes 1. This spatial divergence is
+   fully consistent with the geographical disparity documented in the continuous
+   salary regression model.
 
 # Cross-Validation and Cutoff Selection
 
@@ -411,8 +537,7 @@ training observations before cross-validation, each validation fold would help
 determine its own representation, making the out-of-fold estimate mildly
 optimistic. Therefore, every outer fold learns the grouping specification from
 its analysis portion only and applies it unchanged to that fold's validation
-portion. The deterministic `same_country` transformation does not learn from
-sample-wide information and therefore does not create this issue.
+portion.
 
 For LASSO, each outer training portion also contains an **inner stratified
 5-fold cross-validation**. It is called *inner* because it operates only inside
@@ -424,8 +549,8 @@ procedure, including penalty tuning.
 set.seed(452)
 k_folds <- 5L
 fold_id <- integer(nrow(train_data))
-for (cls in sort(unique(train_data$is_top_25))) {
-  c_rows <- which(train_data$is_top_25 == cls)
+for (cls in sort(unique(train_data$is_top_tier))) {
+  c_rows <- which(train_data$is_top_tier == cls)
   fold_id[c_rows] <- sample(rep(seq_len(k_folds), length.out = length(c_rows)))
 }
 
@@ -439,22 +564,24 @@ for (f in seq_len(k_folds)) {
   val_sub <- train_data[val_mask, , drop = FALSE]
 
   f_spec <- make_logistic_location_spec(
-    tr_sub$employee_residence, minimum_count = 15
+    tr_sub$employee_residence,
+    minimum_count = 15
   )
   tr_df <- data.frame(
-    is_top_25 = tr_sub$is_top_25,
+    is_top_tier = tr_sub$is_top_tier,
     prepare_logistic_predictors(tr_sub, f_spec),
     check.names = FALSE
   )
   val_df <- data.frame(
-    is_top_25 = val_sub$is_top_25,
+    is_top_tier = val_sub$is_top_tier,
     prepare_logistic_predictors(val_sub, f_spec),
     check.names = FALSE
   )
 
-  f_glm <- glm(is_top_25 ~ ., data = tr_df, family = binomial(link = "logit"))
+  f_glm <- glm(is_top_tier ~ ., data = tr_df, family = binomial(link = "logit"))
   oof_prob_glm[val_mask] <- predict(
-    f_glm, newdata = val_df, type = "response"
+    f_glm,
+    newdata = val_df, type = "response"
   )
 }
 
@@ -468,18 +595,19 @@ for (f in seq_len(k_folds)) {
   val_sub <- train_data[val_mask, , drop = FALSE]
 
   f_spec <- make_logistic_location_spec(
-    tr_sub$employee_residence, minimum_count = 15
+    tr_sub$employee_residence,
+    minimum_count = 15
   )
   tr_p <- prepare_logistic_predictors(tr_sub, f_spec)
   val_p <- prepare_logistic_predictors(val_sub, f_spec)
 
-  x_tr <- model.matrix(~ ., data = tr_p)[, -1, drop = FALSE]
-  x_val <- model.matrix(~ ., data = val_p)[, -1, drop = FALSE]
+  x_tr <- model.matrix(~., data = tr_p)[, -1, drop = FALSE]
+  x_val <- model.matrix(~., data = val_p)[, -1, drop = FALSE]
 
   set.seed(1452 + f)
   inner_fold_id <- integer(nrow(tr_sub))
-  for (cls in sort(unique(tr_sub$is_top_25))) {
-    c_rows <- which(tr_sub$is_top_25 == cls)
+  for (cls in sort(unique(tr_sub$is_top_tier))) {
+    c_rows <- which(tr_sub$is_top_tier == cls)
     inner_fold_id[c_rows] <- sample(
       rep(seq_len(k_folds), length.out = length(c_rows))
     )
@@ -487,7 +615,7 @@ for (f in seq_len(k_folds)) {
 
   cv_l <- glmnet::cv.glmnet(
     x = x_tr,
-    y = tr_sub$is_top_25,
+    y = tr_sub$is_top_tier,
     family = "binomial",
     alpha = 1,
     type.measure = "deviance",
@@ -496,7 +624,8 @@ for (f in seq_len(k_folds)) {
   )
 
   oof_prob_lasso[val_mask] <- as.numeric(predict(
-    cv_l, newx = x_val, s = "lambda.min", type = "response"
+    cv_l,
+    newx = x_val, s = "lambda.min", type = "response"
   ))
 }
 ```
@@ -564,21 +693,29 @@ find_optimal_thresholds <- function(oof_prob, truth) {
 }
 
 glm_thresholds <- find_optimal_thresholds(
-  oof_prob_glm, train_data$is_top_25
+  oof_prob_glm, train_data$is_top_tier
 )
 lasso_thresholds <- find_optimal_thresholds(
-  oof_prob_lasso, train_data$is_top_25
+  oof_prob_lasso, train_data$is_top_tier
 )
 
 threshold_summary <- rbind(
-  data.frame(Model = "Unregularized Logistic", Criterion = "Maximum F1",
-             glm_thresholds$best_f1),
-  data.frame(Model = "Unregularized Logistic", Criterion = "Maximum Youden J",
-             glm_thresholds$best_youden),
-  data.frame(Model = "LASSO Logistic", Criterion = "Maximum F1",
-             lasso_thresholds$best_f1),
-  data.frame(Model = "LASSO Logistic", Criterion = "Maximum Youden J",
-             lasso_thresholds$best_youden)
+  data.frame(
+    Model = "Unregularized Logistic", Criterion = "Maximum F1",
+    glm_thresholds$best_f1
+  ),
+  data.frame(
+    Model = "Unregularized Logistic", Criterion = "Maximum Youden J",
+    glm_thresholds$best_youden
+  ),
+  data.frame(
+    Model = "LASSO Logistic", Criterion = "Maximum F1",
+    lasso_thresholds$best_f1
+  ),
+  data.frame(
+    Model = "LASSO Logistic", Criterion = "Maximum Youden J",
+    lasso_thresholds$best_youden
+  )
 )
 grid_kable(
   threshold_summary,
@@ -594,15 +731,20 @@ grid_kable(
 
 ```{r plot-cutoff, echo=FALSE, fig.width=7, fig.height=4, fig.cap="Out-of-Fold Cutoff Optimization for F1 and Youden's J (Unregularized Logistic Model)"}
 par(mar = c(4, 4, 2, 1))
-plot(glm_thresholds$all$Cutoff, glm_thresholds$all$F1, type = "l", col = "royalblue", lwd = 2,
-     xlab = "Probability Cutoff", ylab = "Metric Value", ylim = c(0, 0.8),
-     main = "Cross-Validated Cutoff Selection (Pooled OOF)")
+plot(glm_thresholds$all$Cutoff, glm_thresholds$all$F1,
+  type = "l", col = "royalblue", lwd = 2,
+  xlab = "Probability Cutoff", ylab = "Metric Value", ylim = c(0, 0.8),
+  main = "Cross-Validated Cutoff Selection (Pooled OOF)"
+)
 lines(glm_thresholds$all$Cutoff, glm_thresholds$all$Youden_J, col = "darkorange", lwd = 2, lty = 2)
 abline(v = glm_thresholds$best_f1$Cutoff, col = "royalblue", lty = 3, lwd = 1.5)
 legend("bottomleft",
-       legend = c(sprintf("F1 (Optimal = %.3f at cutoff %.3f)", glm_thresholds$best_f1$F1, glm_thresholds$best_f1$Cutoff),
-                  sprintf("Youden's J (Optimal = %.3f at cutoff %.3f)", glm_thresholds$best_youden$Youden_J, glm_thresholds$best_youden$Cutoff)),
-       col = c("royalblue", "darkorange"), lty = c(1, 2), lwd = 2, bty = "n")
+  legend = c(
+    sprintf("F1 (Optimal = %.3f at cutoff %.3f)", glm_thresholds$best_f1$F1, glm_thresholds$best_f1$Cutoff),
+    sprintf("Youden's J (Optimal = %.3f at cutoff %.3f)", glm_thresholds$best_youden$Youden_J, glm_thresholds$best_youden$Cutoff)
+  ),
+  col = c("royalblue", "darkorange"), lty = c(1, 2), lwd = 2, bty = "n"
+)
 ```
 
 # Cross-Validation Model Selection
@@ -647,12 +789,12 @@ cv_comparison <- data.frame(
     lasso_thresholds$best_f1$Youden_J
   ),
   OOF_ROC_AUC = c(
-    calc_auc(oof_prob_glm, train_data$is_top_25),
-    calc_auc(oof_prob_lasso, train_data$is_top_25)
+    calc_auc(oof_prob_glm, train_data$is_top_tier),
+    calc_auc(oof_prob_lasso, train_data$is_top_tier)
   ),
   OOF_Brier = c(
-    calc_brier(oof_prob_glm, train_data$is_top_25),
-    calc_brier(oof_prob_lasso, train_data$is_top_25)
+    calc_brier(oof_prob_glm, train_data$is_top_tier),
+    calc_brier(oof_prob_lasso, train_data$is_top_tier)
   )
 )
 
@@ -667,12 +809,18 @@ grid_kable(cv_display, align = c("l", rep("r", 9)), scale_down = TRUE)
 
 ```{r cv-model-selection-short}
 cv_short <- data.frame(
-  Metric = c("F1 (higher is better)", "Recall (higher is better)",
-             "ROC-AUC (higher is better)", "Brier (lower is better)"),
-  Unregularized_GLM = c(cv_comparison$OOF_F1[1], cv_comparison$OOF_Recall[1],
-                        cv_comparison$OOF_ROC_AUC[1], cv_comparison$OOF_Brier[1]),
-  LASSO = c(cv_comparison$OOF_F1[2], cv_comparison$OOF_Recall[2],
-            cv_comparison$OOF_ROC_AUC[2], cv_comparison$OOF_Brier[2]),
+  Metric = c(
+    "F1 (higher is better)", "Recall (higher is better)",
+    "ROC-AUC (higher is better)", "Brier (lower is better)"
+  ),
+  Unregularized_GLM = c(
+    cv_comparison$OOF_F1[1], cv_comparison$OOF_Recall[1],
+    cv_comparison$OOF_ROC_AUC[1], cv_comparison$OOF_Brier[1]
+  ),
+  LASSO = c(
+    cv_comparison$OOF_F1[2], cv_comparison$OOF_Recall[2],
+    cv_comparison$OOF_ROC_AUC[2], cv_comparison$OOF_Brier[2]
+  ),
   Preferred = c("Unregularized GLM", "Unregularized GLM", "LASSO", "LASSO")
 )
 grid_kable(cv_short, align = c("l", "r", "r", "l"), digits = 3)
@@ -683,17 +831,29 @@ grid_kable(cv_short, align = c("l", "r", "r", "l"), digits = 3)
 \end{center}
 
 ### Pre-specified Model Selection Decision:
-Under the pre-specified primary criterion, **Unregularized Logistic Regression** achieves $F_1 = 0.647$, compared with $0.638$ for LASSO. It also has higher OOF Recall (75.9% vs. 71.6%) and Youden's J (0.556 vs. 0.534). LASSO is slightly better on accuracy, ROC-AUC, and Brier score, so the overall evidence does not indicate a decisive performance gap; the GLM is selected because F1 was declared primary in advance.
+Under the pre-specified primary criterion, **Unregularized Logistic Regression**
+achieves $F_1 = `r sprintf("%.3f", cv_comparison$OOF_F1[1])`$, compared with
+$`r sprintf("%.3f", cv_comparison$OOF_F1[2])`$ for LASSO. It also has higher
+OOF recall (`r scales::percent(cv_comparison$OOF_Recall[1], accuracy = 0.1)` vs.
+`r scales::percent(cv_comparison$OOF_Recall[2], accuracy = 0.1)`) and Youden's
+$J$ (`r sprintf("%.3f", cv_comparison$OOF_Youden_J[1])` vs.
+`r sprintf("%.3f", cv_comparison$OOF_Youden_J[2])`). LASSO is slightly better
+on accuracy, ROC-AUC, and Brier score, so the overall evidence does not indicate
+a decisive performance gap; the GLM is selected because F1 was declared primary
+in advance.
 
 Therefore, **Unregularized Logistic Regression is locked as the final selected model family**.
 
 # Independent Test-Set Evaluation
 
-The selected Unregularized Logistic Regression model is refit on the complete training set and evaluated on the independent test set ($N=113$) at its pre-determined optimal cutoff ($0.355$).
+The selected Unregularized Logistic Regression model is refit on the complete
+training set and evaluated on the independent test set ($N=`r nrow(test_data)`$)
+at its pre-determined optimal cutoff
+($`r sprintf("%.3f", glm_thresholds$best_f1$Cutoff)`$).
 
 ```{r test-evaluation}
 logistic_test_data <- data.frame(
-  is_top_25 = test_data$is_top_25,
+  is_top_tier = test_data$is_top_tier,
   test_predictors,
   check.names = FALSE
 )
@@ -703,13 +863,15 @@ final_cutoff <- glm_thresholds$best_f1$Cutoff
 test_class_glm <- as.integer(test_prob_glm >= final_cutoff)
 
 # Confusion Matrix
-tp <- sum(test_class_glm == 1 & test_data$is_top_25 == 1)
-fp <- sum(test_class_glm == 1 & test_data$is_top_25 == 0)
-tn <- sum(test_class_glm == 0 & test_data$is_top_25 == 0)
-fn <- sum(test_class_glm == 0 & test_data$is_top_25 == 1)
+tp <- sum(test_class_glm == 1 & test_data$is_top_tier == 1)
+fp <- sum(test_class_glm == 1 & test_data$is_top_tier == 0)
+tn <- sum(test_class_glm == 0 & test_data$is_top_tier == 0)
+fn <- sum(test_class_glm == 0 & test_data$is_top_tier == 1)
 
-conf_mat <- matrix(c(tn, fp, fn, tp), nrow = 2, byrow = TRUE,
-                   dimnames = list(Actual = c("0", "1"), Predicted = c("0", "1")))
+conf_mat <- matrix(c(tn, fp, fn, tp),
+  nrow = 2, byrow = TRUE,
+  dimnames = list(Actual = c("0", "1"), Predicted = c("0", "1"))
+)
 confusion_display <- data.frame(
   Actual = c("0", "1"),
   `Predicted 0` = conf_mat[, "0"],
@@ -726,8 +888,10 @@ grid_kable(confusion_display, align = c("l", "r", "r"))
 ```{r test-metrics}
 calc_pr_auc <- function(prob, truth) {
   ord <- order(prob, decreasing = TRUE)
-  sp <- prob[ord]; st <- truth[ord]
-  tp_c <- cumsum(st == 1); fp_c <- cumsum(st == 0)
+  sp <- prob[ord]
+  st <- truth[ord]
+  tp_c <- cumsum(st == 1)
+  fp_c <- cumsum(st == 0)
   rec <- tp_c / sum(truth == 1)
   prec <- tp_c / (tp_c + fp_c)
   precision_path <- c(prec[1], prec)
@@ -737,24 +901,33 @@ calc_pr_auc <- function(prob, truth) {
   )
 }
 
+test_metric_values <- c(
+  Accuracy = (tp + tn) / length(test_data$is_top_tier),
+  Precision = tp / (tp + fp),
+  Recall = tp / (tp + fn),
+  Specificity = tn / (tn + fp),
+  F1 = 2 * (tp / (tp + fp)) * (tp / (tp + fn)) /
+    ((tp / (tp + fp)) + (tp / (tp + fn))),
+  Youden_J = (tp / (tp + fn)) + (tn / (tn + fp)) - 1,
+  ROC_AUC = calc_auc(test_prob_glm, test_data$is_top_tier),
+  PR_AUC = calc_pr_auc(test_prob_glm, test_data$is_top_tier),
+  Brier = calc_brier(test_prob_glm, test_data$is_top_tier),
+  Log_Loss = -mean(
+    test_data$is_top_tier * log(pmax(test_prob_glm, 1e-15)) +
+      (1 - test_data$is_top_tier) * log(pmax(1 - test_prob_glm, 1e-15))
+  )
+)
+
 test_metrics_summary <- data.frame(
-  Metric = c("Accuracy", "Precision", "Recall (Sensitivity)", "Specificity",
-             "F1-score", "Youden's J", "ROC-AUC", "PR-AUC", "Brier Score", "Log-Loss"),
-  Selected_Model_Value = c(
-    (tp + tn) / length(test_data$is_top_25),
-    tp / (tp + fp),
-    tp / (tp + fn),
-    tn / (tn + fp),
-    2 * (tp / (tp + fp)) * (tp / (tp + fn)) / ((tp / (tp + fp)) + (tp / (tp + fn))),
-    (tp / (tp + fn)) + (tn / (tn + fp)) - 1,
-    calc_auc(test_prob_glm, test_data$is_top_25),
-    calc_pr_auc(test_prob_glm, test_data$is_top_25),
-    calc_brier(test_prob_glm, test_data$is_top_25),
-    -mean(test_data$is_top_25 * log(pmax(test_prob_glm, 1e-15)) +
-            (1 - test_data$is_top_25) * log(pmax(1 - test_prob_glm, 1e-15)))
+  Metric = c(
+    "Accuracy", "Precision", "Recall (Sensitivity)", "Specificity",
+    "F1-score", "Youden's J", "ROC-AUC", "PR-AUC", "Brier Score", "Log-Loss"
   ),
-  Benchmark = c("0.743 (Majority)", "N/A", "N/A", "N/A", "N/A", "N/A",
-                "0.500 (Random)", "0.257 (Class Prior)", "0.191 (Null)", "0.570 (Null)")
+  Selected_Model_Value = unname(test_metric_values),
+  Benchmark = c(
+    "0.743 (Majority)", "N/A", "N/A", "N/A", "N/A", "N/A",
+    "0.500 (Random)", "0.257 (Class Prior)", "0.191 (Null)", "0.570 (Null)"
+  )
 )
 
 test_metrics_summary$Selected_Model_Value <- round(
@@ -770,31 +943,39 @@ grid_kable(test_metrics_summary, align = c("l", "r", "l"))
 ```{r test-roc-pr-plots, echo=FALSE, fig.width=9, fig.height=4, out.width='100%', fig.cap="Independent test-set ROC and precision--recall curves."}
 par(mfrow = c(1, 2), mar = c(4.5, 4.5, 2.5, 1))
 
-roc_obj <- pROC::roc(test_data$is_top_25, test_prob_glm, quiet = TRUE)
+roc_obj <- pROC::roc(test_data$is_top_tier, test_prob_glm, quiet = TRUE)
 plot(roc_obj, col = "firebrick", lwd = 2.5, main = "Test-Set ROC Curve")
 abline(a = 0, b = 1, lty = 3, col = "gray50")
 points(1 - (tn / (tn + fp)), tp / (tp + fn), pch = 19, col = "navy", cex = 1.3)
 legend("bottomright",
-       legend = c(sprintf("GLM (AUC = %.3f)", pROC::auc(roc_obj)),
-                  sprintf("Operating Point (Cutoff = %.3f)", final_cutoff)),
-       col = c("firebrick", "navy"), lty = c(1, NA), pch = c(NA, 19),
-       lwd = c(2.5, NA), bty = "n")
+  legend = c(
+    sprintf("GLM (AUC = %.3f)", pROC::auc(roc_obj)),
+    sprintf("Operating Point (Cutoff = %.3f)", final_cutoff)
+  ),
+  col = c("firebrick", "navy"), lty = c(1, NA), pch = c(NA, 19),
+  lwd = c(2.5, NA), bty = "n"
+)
 
 ord <- order(test_prob_glm, decreasing = TRUE)
 sp <- test_prob_glm[ord]
-st <- test_data$is_top_25[ord]
+st <- test_data$is_top_tier[ord]
 tp_c <- cumsum(st == 1)
 fp_c <- cumsum(st == 0)
-rec <- tp_c / sum(test_data$is_top_25 == 1)
+rec <- tp_c / sum(test_data$is_top_tier == 1)
 prec <- tp_c / (tp_c + fp_c)
-plot(rec, prec, type = "l", col = "royalblue", lwd = 2.5,
-     xlim = c(0, 1), ylim = c(0, 1), xlab = "Recall", ylab = "Precision",
-     main = "Test-Set Precision-Recall Curve")
-abline(h = mean(test_data$is_top_25 == 1), col = "gray50", lty = 3)
+plot(rec, prec,
+  type = "l", col = "royalblue", lwd = 2.5,
+  xlim = c(0, 1), ylim = c(0, 1), xlab = "Recall", ylab = "Precision",
+  main = "Test-Set Precision-Recall Curve"
+)
+abline(h = mean(test_data$is_top_tier == 1), col = "gray50", lty = 3)
 legend("bottomleft",
-       legend = c("GLM PR Curve",
-                  sprintf("Baseline Prior (%.3f)", mean(test_data$is_top_25 == 1))),
-       col = c("royalblue", "gray50"), lty = c(1, 3), lwd = 2.5, bty = "n")
+  legend = c(
+    "GLM PR Curve",
+    sprintf("Baseline Prior (%.3f)", mean(test_data$is_top_tier == 1))
+  ),
+  col = c("royalblue", "gray50"), lty = c(1, 3), lwd = 2.5, bty = "n"
+)
 ```
 
 ```{r test-calibration-plot, echo=FALSE, fig.width=5, fig.height=5, fig.cap="Binned probability calibration on the independent test set."}
@@ -802,27 +983,35 @@ par(mar = c(4.5, 4.5, 2.5, 1))
 cal_bins <- cut(test_prob_glm, breaks = seq(0, 1, by = 0.2), include.lowest = TRUE)
 cal_data <- data.frame(
   Predicted = sapply(split(test_prob_glm, cal_bins), mean),
-  Observed = sapply(split(test_data$is_top_25, cal_bins), mean),
+  Observed = sapply(split(test_data$is_top_tier, cal_bins), mean),
   Count = as.numeric(table(cal_bins))
 )
 cal_data <- na.omit(cal_data)
 
-plot(cal_data$Predicted, cal_data$Observed, type = "b", pch = 19, col = "forestgreen", lwd = 2,
-     xlim = c(0, 1), ylim = c(0, 1), xlab = "Mean Predicted Probability", ylab = "Observed Positive Proportion",
-     main = "Test-Set Probability Calibration")
+plot(cal_data$Predicted, cal_data$Observed,
+  type = "b", pch = 19, col = "forestgreen", lwd = 2,
+  xlim = c(0, 1), ylim = c(0, 1), xlab = "Mean Predicted Probability", ylab = "Observed Positive Proportion",
+  main = "Test-Set Probability Calibration"
+)
 abline(a = 0, b = 1, lty = 2, col = "gray50")
-legend("topleft", legend = c("Binned Estimates", "Perfect Calibration"),
-       col = c("forestgreen", "gray50"), lty = c(1, 2), pch = c(19, NA), lwd = 2, bty = "n")
+legend("topleft",
+  legend = c("Binned Estimates", "Perfect Calibration"),
+  col = c("forestgreen", "gray50"), lty = c(1, 2), pch = c(19, NA), lwd = 2, bty = "n"
+)
 ```
 
-The selected model has strong ranking performance (ROC-AUC $=0.883$), and its
-PR-AUC is well above the positive-class prevalence ($0.722$ vs. $0.257$). At the
-locked cutoff, recall is $0.690$ and precision is $0.541$, so the model finds
-most top-quartile earners but still produces a meaningful number of false
-positives. Accuracy improves only modestly over the majority-class benchmark
-($0.770$ vs. $0.743$). Brier score and log-loss both improve over the null model.
-The binned calibration curve should be read cautiously because some bins contain
-few test observations.
+The selected model has strong ranking performance (ROC-AUC
+$= `r sprintf("%.3f", test_metric_values["ROC_AUC"])`$), and its PR-AUC is well
+above the positive-class prevalence
+($`r sprintf("%.3f", test_metric_values["PR_AUC"])`$ vs.
+$`r sprintf("%.3f", mean(test_data$is_top_tier))`$). At the locked cutoff,
+recall is $`r sprintf("%.3f", test_metric_values["Recall"])`$ and precision is
+$`r sprintf("%.3f", test_metric_values["Precision"])`$, so the model finds most
+top-quartile earners but still produces a meaningful number of false positives.
+Accuracy improves only modestly over the majority-class benchmark
+($`r sprintf("%.3f", test_metric_values["Accuracy"])`$ vs. $0.743$). Brier score
+and log-loss both improve over the null model. The binned calibration curve
+should be read cautiously because some bins contain few test observations.
 
 ## Post-Hoc Secondary Candidate Reference
 
@@ -834,29 +1023,32 @@ or cutoff decisions.
 ```{r posthoc-lasso-reference}
 set.seed(452)
 final_lasso_cv <- glmnet::cv.glmnet(
-  x = x_train, y = train_data$is_top_25,
+  x = x_train, y = train_data$is_top_tier,
   family = "binomial", alpha = 1,
   type.measure = "deviance",
   foldid = fold_id, standardize = TRUE
 )
 
 lasso_test_prob <- as.numeric(predict(
-  final_lasso_cv, newx = x_test, s = "lambda.min", type = "response"
+  final_lasso_cv,
+  newx = x_test, s = "lambda.min", type = "response"
 ))
 lasso_test_class <- as.integer(
   lasso_test_prob >= lasso_thresholds$best_f1$Cutoff
 )
 
-lasso_tp <- sum(lasso_test_class == 1 & test_data$is_top_25 == 1)
-lasso_fp <- sum(lasso_test_class == 1 & test_data$is_top_25 == 0)
-lasso_tn <- sum(lasso_test_class == 0 & test_data$is_top_25 == 0)
-lasso_fn <- sum(lasso_test_class == 0 & test_data$is_top_25 == 1)
+lasso_tp <- sum(lasso_test_class == 1 & test_data$is_top_tier == 1)
+lasso_fp <- sum(lasso_test_class == 1 & test_data$is_top_tier == 0)
+lasso_tn <- sum(lasso_test_class == 0 & test_data$is_top_tier == 0)
+lasso_fn <- sum(lasso_test_class == 0 & test_data$is_top_tier == 1)
 
 test_comparison_full <- data.frame(
   Model = c("Unregularized GLM (Selected Final)", "LASSO Logistic (Reference)"),
   Cutoff = c(final_cutoff, lasso_thresholds$best_f1$Cutoff),
-  Accuracy = c((tp + tn) / nrow(test_data),
-               (lasso_tp + lasso_tn) / nrow(test_data)),
+  Accuracy = c(
+    (tp + tn) / nrow(test_data),
+    (lasso_tp + lasso_tn) / nrow(test_data)
+  ),
   Precision = c(tp / (tp + fp), lasso_tp / (lasso_tp + lasso_fp)),
   Recall = c(tp / (tp + fn), lasso_tp / (lasso_tp + lasso_fn)),
   Specificity = c(tn / (tn + fp), lasso_tn / (lasso_tn + lasso_fp)),
@@ -866,18 +1058,25 @@ test_comparison_full <- data.frame(
     2 * (lasso_tp / (lasso_tp + lasso_fp)) *
       (lasso_tp / (lasso_tp + lasso_fn)) /
       ((lasso_tp / (lasso_tp + lasso_fp)) +
-         (lasso_tp / (lasso_tp + lasso_fn)))
+        (lasso_tp / (lasso_tp + lasso_fn)))
   ),
-  ROC_AUC = c(calc_auc(test_prob_glm, test_data$is_top_25),
-              calc_auc(lasso_test_prob, test_data$is_top_25)),
-  PR_AUC = c(calc_pr_auc(test_prob_glm, test_data$is_top_25),
-             calc_pr_auc(lasso_test_prob, test_data$is_top_25)),
-  Brier = c(calc_brier(test_prob_glm, test_data$is_top_25),
-            calc_brier(lasso_test_prob, test_data$is_top_25))
+  ROC_AUC = c(
+    calc_auc(test_prob_glm, test_data$is_top_tier),
+    calc_auc(lasso_test_prob, test_data$is_top_tier)
+  ),
+  PR_AUC = c(
+    calc_pr_auc(test_prob_glm, test_data$is_top_tier),
+    calc_pr_auc(lasso_test_prob, test_data$is_top_tier)
+  ),
+  Brier = c(
+    calc_brier(test_prob_glm, test_data$is_top_tier),
+    calc_brier(lasso_test_prob, test_data$is_top_tier)
+  )
 )
 test_comparison_display <- test_comparison_full
 test_comparison_display[-1] <- lapply(
-  test_comparison_display[-1], round, digits = 3
+  test_comparison_display[-1], round,
+  digits = 3
 )
 grid_kable(
   test_comparison_display,
@@ -890,8 +1089,11 @@ grid_kable(
 \small\textit{Table 11. Post-hoc descriptive test comparison; only the unregularized GLM is the pre-selected final model.}
 \end{center}
 
-LASSO has a slightly higher descriptive test F1 ($0.627$ vs. $0.606$), but its
-pre-test OOF F1 was lower ($0.638$ vs. $0.647$). Because the final model was
+LASSO has a slightly higher descriptive test F1
+($`r sprintf("%.3f", test_comparison_full$F1[2])`$ vs.
+$`r sprintf("%.3f", test_comparison_full$F1[1])`$), but its pre-test OOF F1 was
+lower ($`r sprintf("%.3f", cv_comparison$OOF_F1[2])`$ vs.
+$`r sprintf("%.3f", cv_comparison$OOF_F1[1])`$). Because the final model was
 locked using OOF F1, this post-hoc difference does not change the selection.
 
 # Sensitivity Analysis: Deduplicated Data vs Data with Duplicates
@@ -908,15 +1110,21 @@ raw_no_x <- subset(raw_df, select = -c(X, salary, salary_currency))
 group_job_title <- function(title) {
   category <- rep("Other", length(title))
   category[grepl("scientist|research|data science consultant", title,
-                 ignore.case = TRUE)] <- "Data Scientist"
+    ignore.case = TRUE
+  )] <- "Data Scientist"
   category[grepl("analyst|analytics|data specialist", title,
-                 ignore.case = TRUE)] <- "Data Analyst"
+    ignore.case = TRUE
+  )] <- "Data Analyst"
   category[grepl("data engineer|data architect|ETL|data science engineer",
-                 title, ignore.case = TRUE)] <- "Data Engineer"
+    title,
+    ignore.case = TRUE
+  )] <- "Data Engineer"
   category[grepl("machine learning|ML Engineer|computer vision|NLP", title,
-                 ignore.case = TRUE)] <- "ML/AI Engineer"
+    ignore.case = TRUE
+  )] <- "ML/AI Engineer"
   category[grepl("manager|director|head|lead", title,
-                 ignore.case = TRUE)] <- "Management/Lead"
+    ignore.case = TRUE
+  )] <- "Management/Lead"
   category
 }
 
@@ -934,36 +1142,38 @@ train_b <- df_with_dups[train_idx_b, , drop = FALSE]
 test_b <- df_with_dups[test_idx_b, , drop = FALSE]
 
 q3_b <- as.numeric(quantile(
-  train_b$salary_in_usd, probs = 0.75, na.rm = TRUE
+  train_b$salary_in_usd,
+  probs = 0.75, na.rm = TRUE
 ))
-train_b$is_top_25 <- as.integer(train_b$salary_in_usd >= q3_b)
-test_b$is_top_25 <- as.integer(test_b$salary_in_usd >= q3_b)
+train_b$is_top_tier <- as.integer(train_b$salary_in_usd >= q3_b)
+test_b$is_top_tier <- as.integer(test_b$salary_in_usd >= q3_b)
 
 spec_b <- make_logistic_location_spec(
-  train_b$employee_residence, minimum_count = 15
+  train_b$employee_residence,
+  minimum_count = 15
 )
 train_preds_b <- prepare_logistic_predictors(train_b, spec_b)
 test_preds_b <- prepare_logistic_predictors(test_b, spec_b)
 
 train_df_b <- data.frame(
-  is_top_25 = train_b$is_top_25,
+  is_top_tier = train_b$is_top_tier,
   train_preds_b,
   check.names = FALSE
 )
 test_df_b <- data.frame(
-  is_top_25 = test_b$is_top_25,
+  is_top_tier = test_b$is_top_tier,
   test_preds_b,
   check.names = FALSE
 )
 
 # Fit GLM on Dataset B
-glm_b <- glm(is_top_25 ~ ., data = train_df_b, family = binomial(link = "logit"))
+glm_b <- glm(is_top_tier ~ ., data = train_df_b, family = binomial(link = "logit"))
 
 # 5-fold CV for Dataset B
 set.seed(452)
 fold_id_b <- integer(nrow(train_b))
-for (cls in sort(unique(train_b$is_top_25))) {
-  c_rows <- which(train_b$is_top_25 == cls)
+for (cls in sort(unique(train_b$is_top_tier))) {
+  c_rows <- which(train_b$is_top_tier == cls)
   fold_id_b[c_rows] <- sample(
     rep(seq_len(k_folds), length.out = length(c_rows))
   )
@@ -978,39 +1188,41 @@ for (f in seq_len(k_folds)) {
   val_sub <- train_b[val_mask, , drop = FALSE]
 
   f_spec <- make_logistic_location_spec(
-    tr_sub$employee_residence, minimum_count = 15
+    tr_sub$employee_residence,
+    minimum_count = 15
   )
   tr_df <- data.frame(
-    is_top_25 = tr_sub$is_top_25,
+    is_top_tier = tr_sub$is_top_tier,
     prepare_logistic_predictors(tr_sub, f_spec),
     check.names = FALSE
   )
   val_df <- data.frame(
-    is_top_25 = val_sub$is_top_25,
+    is_top_tier = val_sub$is_top_tier,
     prepare_logistic_predictors(val_sub, f_spec),
     check.names = FALSE
   )
 
-  f_glm <- glm(is_top_25 ~ ., data = tr_df, family = binomial(link = "logit"))
+  f_glm <- glm(is_top_tier ~ ., data = tr_df, family = binomial(link = "logit"))
   oof_prob_glm_b[val_mask] <- predict(
-    f_glm, newdata = val_df, type = "response"
+    f_glm,
+    newdata = val_df, type = "response"
   )
 }
 
 glm_thresholds_b <- find_optimal_thresholds(
-  oof_prob_glm_b, train_b$is_top_25
+  oof_prob_glm_b, train_b$is_top_tier
 )
 test_prob_b <- predict(glm_b, newdata = test_df_b, type = "response")
 test_met_b <- calc_classification_metrics(
   glm_thresholds_b$best_f1$Cutoff,
   test_prob_b,
-  test_b$is_top_25
+  test_b$is_top_tier
 )
 
 profile_key <- function(data) {
   do.call(paste, c(lapply(data, as.character), sep = "|"))
 }
-profile_columns_b <- setdiff(names(train_b), "is_top_25")
+profile_columns_b <- setdiff(names(train_b), "is_top_tier")
 train_profile_key_b <- profile_key(
   train_b[, profile_columns_b, drop = FALSE]
 )
@@ -1025,56 +1237,58 @@ cross_split_test_rows_b <- sum(test_profile_key_b %in% train_profile_key_b)
 ```{r duplicates-comparison-table}
 format_three <- function(x) sprintf("%.3f", x)
 main_test_log_loss <- -mean(
-  test_data$is_top_25 * log(pmax(test_prob_glm, 1e-15)) +
-    (1 - test_data$is_top_25) * log(pmax(1 - test_prob_glm, 1e-15))
+  test_data$is_top_tier * log(pmax(test_prob_glm, 1e-15)) +
+    (1 - test_data$is_top_tier) * log(pmax(1 - test_prob_glm, 1e-15))
 )
 duplicate_test_log_loss <- -mean(
-  test_b$is_top_25 * log(pmax(test_prob_b, 1e-15)) +
-    (1 - test_b$is_top_25) * log(pmax(1 - test_prob_b, 1e-15))
+  test_b$is_top_tier * log(pmax(test_prob_b, 1e-15)) +
+    (1 - test_b$is_top_tier) * log(pmax(1 - test_prob_b, 1e-15))
 )
 
 dup_comparison_summary <- data.frame(
-  Dimension = c("Total Sample Size (N)",
-                "Number of Exact Duplicates",
-                "Training $Q_3$ Salary Threshold",
-                "Training Positive Rate ($Y=1$)",
-                "Model Evaluated",
-                "CV Optimal Cutoff",
-                "CV Out-of-Fold F1",
-                "Test Rows Matching a Training Profile",
-                "Test Accuracy",
-                "Test Recall (Sensitivity)",
-                "Test Precision",
-                "Test Specificity",
-                "Test F1-score",
-                "Test ROC-AUC",
-                "Test PR-AUC",
-                "Test Brier Score",
-                "Test Log-Loss"),
+  Dimension = c(
+    "Total Sample Size (N)",
+    "Number of Exact Duplicates",
+    "Training $Q_3$ Salary Threshold",
+    "Training Positive Rate ($Y=1$)",
+    "Model Evaluated",
+    "CV Optimal Cutoff",
+    "CV Out-of-Fold F1",
+    "Test Rows Matching a Training Profile",
+    "Test Accuracy",
+    "Test Recall (Sensitivity)",
+    "Test Precision",
+    "Test Specificity",
+    "Test F1-score",
+    "Test ROC-AUC",
+    "Test PR-AUC",
+    "Test Brier Score",
+    "Test Log-Loss"
+  ),
   Deduplicated_N565 = c(
-    nrow(df), "0 (42 removed)", paste0("$", format(top_25_threshold, big.mark = ",")),
-    scales::percent(mean(train_data$is_top_25), accuracy = 0.1),
+    nrow(df), "0 (42 removed)", paste0("$", format(top_tier_threshold, big.mark = ",")),
+    scales::percent(mean(train_data$is_top_tier), accuracy = 0.1),
     "Unregularized GLM", format_three(glm_thresholds$best_f1$Cutoff),
     format_three(glm_thresholds$best_f1$F1), "0",
     format_three((tp + tn) / nrow(test_data)), format_three(tp / (tp + fn)),
     format_three(tp / (tp + fp)), format_three(tn / (tn + fp)),
     format_three(2 * tp / (2 * tp + fp + fn)),
-    format_three(calc_auc(test_prob_glm, test_data$is_top_25)),
-    format_three(calc_pr_auc(test_prob_glm, test_data$is_top_25)),
-    format_three(calc_brier(test_prob_glm, test_data$is_top_25)),
+    format_three(calc_auc(test_prob_glm, test_data$is_top_tier)),
+    format_three(calc_pr_auc(test_prob_glm, test_data$is_top_tier)),
+    format_three(calc_brier(test_prob_glm, test_data$is_top_tier)),
     format_three(main_test_log_loss)
   ),
   With_Duplicates_N607 = c(
     nrow(df_with_dups), "42 retained", paste0("$", format(q3_b, big.mark = ",")),
-    scales::percent(mean(train_b$is_top_25), accuracy = 0.1),
+    scales::percent(mean(train_b$is_top_tier), accuracy = 0.1),
     "Unregularized GLM", format_three(glm_thresholds_b$best_f1$Cutoff),
     format_three(glm_thresholds_b$best_f1$F1), as.character(cross_split_test_rows_b),
     format_three(test_met_b$Accuracy), format_three(test_met_b$Recall),
     format_three(test_met_b$Precision), format_three(test_met_b$Specificity),
     format_three(test_met_b$F1),
-    format_three(calc_auc(test_prob_b, test_b$is_top_25)),
-    format_three(calc_pr_auc(test_prob_b, test_b$is_top_25)),
-    format_three(calc_brier(test_prob_b, test_b$is_top_25)),
+    format_three(calc_auc(test_prob_b, test_b$is_top_tier)),
+    format_three(calc_pr_auc(test_prob_b, test_b$is_top_tier)),
+    format_three(calc_brier(test_prob_b, test_b$is_top_tier)),
     format_three(duplicate_test_log_loss)
   )
 )
@@ -1088,8 +1302,19 @@ grid_kable(dup_comparison_summary, align = c("l", "c", "c"), longtable = TRUE)
 
 ### Duplicate-Sensitivity Interpretation
 
-- In the 607-row split, **13 of 122 test rows** have an identical recorded profile in training, creating potential pseudo-replication across the split.
-- The duplicate-retained run has higher point-classification F1 ($0.692$ vs. $0.606$), but lower ROC-AUC ($0.851$ vs. $0.883$), lower PR-AUC ($0.659$ vs. $0.722$), and worse Brier score and log-loss. Its optimal cutoff also changes from $0.355$ to $0.264$.
+- In the 607-row split, **`r cross_split_test_rows_b` of `r nrow(test_b)` test
+  rows** have an identical recorded profile in training, creating potential
+  pseudo-replication across the split.
+- The duplicate-retained run has a slightly higher point-classification F1
+  ($`r sprintf("%.3f", test_met_b$F1)`$ vs.
+  $`r sprintf("%.3f", test_metric_values["F1"])`$), but lower ROC-AUC
+  ($`r sprintf("%.3f", calc_auc(test_prob_b, test_b$is_top_tier))`$ vs.
+  $`r sprintf("%.3f", test_metric_values["ROC_AUC"])`$), lower PR-AUC
+  ($`r sprintf("%.3f", calc_pr_auc(test_prob_b, test_b$is_top_tier))`$ vs.
+  $`r sprintf("%.3f", test_metric_values["PR_AUC"])`$), and worse Brier score
+  and log-loss. Its optimal cutoff also changes from
+  $`r sprintf("%.3f", final_cutoff)`$ to
+  $`r sprintf("%.3f", glm_thresholds_b$best_f1$Cutoff)`$.
 - These differences are **descriptive, not causal**, because the two analyses use different random row splits. A group-aware split by unique profile would be needed to isolate train--test profile overlap.
 - Without a person or submission identifier, exactly matching rows may represent either redundant records or distinct people with identical observed attributes. Deduplication is appropriate only under the stated assumption that exact copies should not receive extra analytical weight.
 
@@ -1103,43 +1328,144 @@ grid_kable(dup_comparison_summary, align = c("l", "c", "c"), longtable = TRUE)
 
 #### A. Attributes Significantly Increasing Likelihood (Positive Drivers):
 1. **Experience Level (\#1 Determinant)**:
-   - **Executive Level (\texttt{EX})**: $\text{OR} \approx 70.32$ (95\% CI $[8.31, 595.59], p < 0.0001$). Holding an executive role increases the odds of entering the top 25\% income bracket by over **70 times** compared to Entry level.
-   - **Senior Level (\texttt{SE})**: $\text{OR} \approx 13.92$ (95\% CI $[3.60, 53.84], p = 0.0001$). Senior practitioners are **13.9 times** more likely to enter the top quartile than entry-level peers.
-   - **Mid-Level (\texttt{MI})**: $\text{OR} \approx 3.73$ (95\% CI $[0.91, 15.34], p = 0.068$).
+   - **Executive Level (\texttt{EX})**: $\text{OR} = `r format_or("experience_levelEX")`$
+     (95\% CI `r format_ci("experience_levelEX")`,
+     `r format_p("experience_levelEX")`). Executives have approximately
+     **`r format_or("experience_levelEX")` times the odds** of entering the top
+     salary quartile compared with entry-level professionals, holding other
+     predictors constant. The wide interval reflects sparse Executive cases and
+     warrants caution.
+   - **Senior Level (\texttt{SE})**: $\text{OR} = `r format_or("experience_levelSE")`$
+     (95\% CI `r format_ci("experience_levelSE")`,
+     `r format_p("experience_levelSE")`). Senior professionals have
+     **`r format_or("experience_levelSE")` times the odds** of top-tier salary
+     relative to entry-level professionals.
+   - **Mid-Level (\texttt{MI})**: $\text{OR} = `r format_or("experience_levelMI")`$
+     (95\% CI `r format_ci("experience_levelMI")`,
+     `r format_p("experience_levelMI")`).
 2. **Job Category (\#2 Determinant)**:
-   - **Management/Lead**: $\text{OR} \approx 7.62$ (95\% CI $[2.17, 26.78], p = 0.0015$). Management roles have **7.6 times** higher odds of top-tier pay relative to Data Analysts.
-   - **ML/AI Engineer**: $\text{OR} \approx 5.09$ (95\% CI $[1.42, 18.25], p = 0.0126$). ML engineers have **5.1 times** higher odds than Data Analysts.
-   - **Data Scientist**: $\text{OR} \approx 3.65$ (95\% CI $[1.19, 11.23], p = 0.0240$).
-   - **Data Engineer**: $\text{OR} \approx 3.16$ (95\% CI $[1.00, 9.99], p = 0.0498$).
+   - **ML/AI Engineer**: $\text{OR} = `r format_or("job_categoryML/AI Engineer")`$
+     (95\% CI `r format_ci("job_categoryML/AI Engineer")`,
+     `r format_p("job_categoryML/AI Engineer")`). This is the largest estimated
+     role effect relative to Data Analysts.
+   - **Management/Lead**: $\text{OR} = `r format_or("job_categoryManagement/Lead")`$
+     (95\% CI `r format_ci("job_categoryManagement/Lead")`,
+     `r format_p("job_categoryManagement/Lead")`).
+   - **Data Scientist**: $\text{OR} = `r format_or("job_categoryData Scientist")`$
+     (95\% CI `r format_ci("job_categoryData Scientist")`,
+     `r format_p("job_categoryData Scientist")`).
+   - **Data Engineer**: $\text{OR} = `r format_or("job_categoryData Engineer")`$
+     (95\% CI `r format_ci("job_categoryData Engineer")`,
+     `r format_p("job_categoryData Engineer")`).
 3. **Company Size**:
-   - Medium and Large companies provide **$2.45 - 2.47\times$** higher odds of top-tier salary compared to Small companies.
-4. **Cross-Border Employment**:
-   - Working for an employer in a different country (\texttt{same\_countryDifferent}) provides **$2.52\times$** higher odds of top-tier earnings ($\text{OR} = 2.52, p = 0.052$).
+   - Large companies have an estimated OR of
+     `r format_or("company_sizeL")`, while Medium companies have an OR of
+     `r format_or("company_sizeM")`, relative to Small companies. Neither effect
+     is statistically significant at the 5\% level, so company size is not
+     identified as a reliable positive driver in this model.
 
-#### B. Attributes Significantly Decreasing Likelihood (Negative Drivers):
+#### B. Attributes Associated with Lower Likelihood (Negative Drivers):
 1. **Geographic Location outside the US (\#1 Barrier)**:
-   - **India (\texttt{IN})**: $\text{OR} \approx 0.05$ (95\% CI $[0.01, 0.28], p = 0.0007$). Residing in India reduces the odds of achieving top-quartile income by **$95\%$** relative to US residence.
-   - **Other Countries (\texttt{Other})**: $\text{OR} \approx 0.11$ (95\% CI $[0.04, 0.27], p < 0.0001$). Reduces odds by **$89\%$**.
-   - **Germany (\texttt{DE})**: $\text{OR} \approx 0.17$ (95\% CI $[0.02, 1.48]$). Reduces odds by **$83\%$**.
-   - **Great Britain (\texttt{GB})**: $\text{OR} \approx 0.28$ (95\% CI $[0.08, 0.99], p = 0.048$). Reduces odds by **$72\%$**.
-   - **Canada (\texttt{CA})**: $\text{OR} \approx 0.31$ (95\% CI $[0.06, 1.63]$). Reduces odds by **$69\%$**.
+   - **Great Britain (\texttt{GB})**: $\text{OR} = `r format_or("employee_residence_groupGB")`$
+     (95\% CI `r format_ci("employee_residence_groupGB")`,
+     `r format_p("employee_residence_groupGB")`).
+   - **Other Countries (\texttt{Other})**: $\text{OR} = `r format_or("employee_residence_groupOther")`$
+     (95\% CI `r format_ci("employee_residence_groupOther")`,
+     `r format_p("employee_residence_groupOther")`).
+   - **Canada (\texttt{CA})**: $\text{OR} = `r format_or("employee_residence_groupCA")`$
+     (95\% CI `r format_ci("employee_residence_groupCA")`,
+     `r format_p("employee_residence_groupCA")`).
+   - **India (\texttt{IN})**: $\text{OR} = `r format_or("employee_residence_groupIN")`$
+     (95\% CI `r format_ci("employee_residence_groupIN")`,
+     `r format_p("employee_residence_groupIN")`).
+   - **Germany (\texttt{DE})**: $\text{OR} = `r format_or("employee_residence_groupDE")`$
+     (95\% CI `r format_ci("employee_residence_groupDE")`,
+     `r format_p("employee_residence_groupDE")`). Its confidence interval
+     includes 1, so this individual contrast is not significant at 5\%.
 2. **Employment Type**:
-   - Non-Full-Time roles (\texttt{PT}, \texttt{FL}, \texttt{CT}) reduce top-tier odds by **$61\%$** ($\text{OR} \approx 0.39$, 95\% CI $[0.04, 3.82]$).
+   - Non-Full-Time roles have an estimated OR of
+     `r format_or("employment_type_groupedNon-Full-Time")` (95\% CI
+     `r format_ci("employment_type_groupedNon-Full-Time")`,
+     `r format_p("employment_type_groupedNon-Full-Time")`). The interval is
+     wide and includes 1, so the data do not establish a reliable employment-type
+     effect.
 
 ---
 
 ### 2. Predictive Effectiveness of the Logistic Regression Model:
 
-Evaluated on an independent, untouched test set ($N=113$):
-- **Discrimination Capability**: **$\text{ROC-AUC} = 0.883$** (88.3\% probability that a randomly chosen top-25\% earner receives a higher predicted risk score than a non-top earner, indicating excellent ranking ability).
-- **Precision-Recall Performance**: **$\text{PR-AUC} = 0.722$** (Nearly triple the 25.7\% naive base rate, confirming robust positive-class identification under class imbalance).
-- **Optimal Decision Threshold Classification** (at $c^* = 0.355$ tuned on Training CV):
-  - **$F_1$-Score**: **$0.606$**
-  - **Recall (Sensitivity)**: **$69.0\%$** (Correctly detects $\approx 7$ out of every 10 top-quartile earners).
-  - **Specificity**: **$79.8\%$** (Correctly filters out $\approx 8$ out of every 10 non-top earners).
-  - **Overall Accuracy**: **$77.0\%$**.
-- **Probability Calibration**: **Brier Score = $0.123$** and **Log-Loss = $0.364$** (Predicted probabilities are well-calibrated and closely reflect empirical risk).
+Evaluated on an independent, untouched test set ($N=`r nrow(test_data)`$):
+
+- **Discrimination Capability**: **$\text{ROC-AUC} = `r sprintf("%.3f", test_metric_values["ROC_AUC"])`$**.
+- **Precision-Recall Performance**: **$\text{PR-AUC} = `r sprintf("%.3f", test_metric_values["PR_AUC"])`$**, compared with the
+  `r scales::percent(mean(test_data$is_top_tier), accuracy = 0.1)` positive-class
+  prevalence.
+- **Optimal Decision Threshold Classification** (at
+  $c^* = `r sprintf("%.3f", final_cutoff)`$, tuned using training CV):
+  - **$F_1$-Score**: **$`r sprintf("%.3f", test_metric_values["F1"])`$**
+  - **Recall (Sensitivity)**: **`r scales::percent(test_metric_values["Recall"], accuracy = 0.1)`**
+  - **Precision**: **`r scales::percent(test_metric_values["Precision"], accuracy = 0.1)`**
+  - **Specificity**: **`r scales::percent(test_metric_values["Specificity"], accuracy = 0.1)`**
+  - **Overall Accuracy**: **`r scales::percent(test_metric_values["Accuracy"], accuracy = 0.1)`**
+- **Probability Calibration**: **Brier Score =
+  $`r sprintf("%.3f", test_metric_values["Brier"])`$** and **Log-Loss =
+  $`r sprintf("%.3f", test_metric_values["Log_Loss"])`$**. Both improve on the
+  null benchmarks reported in Table 10, although the small test set limits the
+  precision of calibration conclusions.
 
 \begin{quote}
-\textbf{Conclusion for RQ3:} Logistic regression is highly effective ($\text{ROC-AUC} = 0.883, \text{PR-AUC} = 0.722$) in predicting top-25\% salary status. Senior/Executive experience, US residency, and ML/AI/Management specializations serve as the strongest positive predictors, whereas international residency outside the US imposes the largest negative constraint.
+\textbf{Conclusion for RQ3 (Methodological Triangulation):} The selected logistic regression model provides
+strong discrimination ($\text{ROC-AUC} = `r sprintf("%.3f", test_metric_values["ROC_AUC"])`$,
+$\text{PR-AUC} = `r sprintf("%.3f", test_metric_values["PR_AUC"])`$) for top-tier
+salary status ($>\$150,000$). Crucially, these findings demonstrate complete methodological
+triangulation with the continuous linear regression in Section 6: the exact predictors driving
+continuous log-salary expansion (Executive seniority $+110\%$, ML/AI engineering specialization,
+and US-based employment) are identically identified as the primary drivers propelling
+data professionals across the 75th-percentile compensation threshold ($\text{OR} = 72.817$ and
+$19.228$, respectively).
 \end{quote}
+
+# Possible Model Improvements and Alternative Approaches
+
+The current logistic model provides an interpretable baseline, but the following
+extensions could improve estimation stability or predictive performance in
+future work.
+
+1. **Firth penalized-likelihood logistic regression for sparse categories.**
+   The Executive coefficient has a large odds ratio and a wide confidence
+   interval because this category contains relatively few observations. This is
+   consistent with sparse-data bias and possible quasi-complete separation.
+   Firth's bias-reduced logistic regression, available through packages such as
+   `logistf`, could be fitted as a sensitivity analysis. Its penalized likelihood
+   produces finite, less biased coefficient estimates under separation and may
+   yield more stable confidence intervals than ordinary maximum-likelihood
+   logistic regression. The Firth estimates should be compared with the current
+   GLM coefficients to determine whether the Executive and other sparse-category
+   effects remain substantively important.
+
+2. **Non-linear models and interaction effects.** The additive logistic model
+   assumes that each predictor has the same log-odds effect across all levels of
+   the other predictors. A targeted extension could test
+   `experience_level * remote_ratio` to examine whether the association between
+   seniority and top-tier salary differs among on-site, hybrid, and fully remote
+   jobs. Other plausible interactions, such as
+   `job_category * company_size`, could be evaluated using hierarchical model
+   specifications and likelihood-ratio tests. Because sparse interaction cells
+   can increase variance, candidate interactions should be screened using
+   training data only and evaluated through nested or repeated cross-validation.
+
+   A tree-based model such as XGBoost could additionally capture threshold
+   effects and higher-order interactions without specifying them manually. Its
+   predictive performance should be compared with the locked logistic model
+   using the same resampling folds and metrics, particularly ROC-AUC, PR-AUC,
+   F1-score, Brier score, and log-loss. SHAP values from the tree model could then
+   be compared with the logistic model's odds-ratio ranking. Agreement would
+   strengthen confidence that the identified salary drivers are robust across
+   model classes, while disagreement could reveal important non-linearities.
+   SHAP values remain associational explanations and should not be interpreted
+   as causal effects.
+
+These extensions must preserve the current leakage controls: all preprocessing,
+interaction screening, hyperparameter tuning, and cutoff selection should occur
+inside the training resampling procedure, with the independent test set reserved
+for one final evaluation.

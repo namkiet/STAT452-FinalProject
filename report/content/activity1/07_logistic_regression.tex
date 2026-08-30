@@ -1,137 +1,188 @@
 \section{Binary Logistic Regression}
+\label{sec:a1-logistic}
 
-Binary logistic regression models the probability of an outcome with two categories.
-It links predictors to the log-odds of the outcome, keeping predicted probabilities
-between 0 and 1.
+Binary logistic regression addresses RQ3 by estimating the probability that a data
+professional belongs to the top salary quartile. It complements the continuous model
+in \cref{sec:a1-continuous-regression}: the latter estimates salary differences, whereas
+the classifier evaluates whether the same characteristics distinguish top-tier earners.
 
-\subsection{Binary Outcome Definition}
-To analyze the attributes that propel data professionals into the highest compensation tier, we define the binary response variable:
+\subsection{Outcome and Validation Strategy}
+
+The outcome was defined using the third salary quartile estimated from the training
+data only:
 \begin{equation}
-  Y_i =
-  \begin{cases}
-    1, & \text{if } \text{salary}_i > Q_{3,\,\mathrm{training}},\\
-    0, & \text{otherwise.}
-  \end{cases}
+  Y_i = \mathbf{1}\!\left(\mathrm{salary}_i \geq
+  Q_{3,\,\mathrm{training}}\right),
+  \qquad Q_{3,\,\mathrm{training}}=\$150{,}000.
 \end{equation}
-The 75th percentile salary threshold is estimated strictly from the 452 training observations as $Q_{3,\,\mathrm{training}} = \mathbf{\$150{,}000\text{ USD}}$. This definition creates a positive class prevalence of $25.7\%$ on the training set ($116/452$) and $25.7\%$ on the independent test set ($29/113$), maintaining zero data leakage across the partition.
-The 75th-percentile definition follows the assignment specification for the
-highest-compensation tier. The cutoff is estimated from training data so that the
-test outcomes do not influence the class definition.
+The deduplicated sample ($N=565$) was split into 452 training and 113 test
+observations. Both partitions contained 25.7\% positive cases (116 and 29,
+respectively). Category grouping and model tuning were performed within the training
+workflow, and the independent test set was evaluated only after the model and cutoff
+had been locked.
 
-\subsection{Logistic Regression Specification and Separation Diagnostics}
-Candidate predictors include work year, experience level, employment type (grouped into Full-Time vs.\ Non-Full-Time), job category, remote work ratio, company size, employee residence group, and cross-border employer status (\texttt{same\_country}). 
-
-For an individual coefficient, the Wald test uses:
+The prespecified additive model used work year, experience level, grouped employment
+type, job category, remote ratio, company size, and grouped employee residence:
 \begin{equation}
-  H_0: \beta_j=0
-  \qquad \text{versus} \qquad
-  H_1: \beta_j\ne0.
+\begin{split}
+  \operatorname{logit}\{P(Y_i=1)\}={}&\beta_0+
+  \mathrm{WorkYear}_i+\mathrm{Experience}_i+
+  \mathrm{EmploymentType}_i\\
+  &+\mathrm{JobCategory}_i+\mathrm{RemoteRatio}_i+
+  \mathrm{CompanySize}_i+\mathrm{Residence}_i.
+\end{split}
 \end{equation}
-Thus, $H_0$ means that the predictor has no adjusted association with the log-odds.
-The reported $p$-values quantify evidence against this null hypothesis.
+Employer location was excluded because it was redundant with employee residence.
+The candidate indicator \texttt{same\_country} was also excluded after training-only
+screening found insufficient incremental evidence (likelihood-ratio $p=0.0645$;
+Wald $p=0.0650$). Some factor combinations contained few positive cases, so sparse-data
+uncertainty and quasi-separation were examined explicitly.
 
-Contingency table audits confirm that all design matrix categories contain observations, avoiding complete separation. Complete separation occurs when predictors perfectly divide the two outcome classes, so a finite logistic coefficient cannot be estimated. However, certain cells (e.g., Non-Full-Time contracts, European and Indian residences, Entry level) have few positive events, producing quasi-separation tendencies that widen Wald confidence intervals for extreme contrasts (e.g., Executive level).
+\subsection{Adjusted Associations in the Additive Model}
 
-\subsection{Model Estimates, Odds Ratios, and Feature Importance}
-Table~\ref{tab:a1-logistic-estimates} reports the estimated slope coefficients ($\hat{\beta}$), standard errors, Wald $z$-values, odds ratios ($\text{OR} = \exp(\hat{\beta})$), 95\% Wald confidence intervals, and Average Marginal Effects (AME). An odds ratio compares the odds for a one-unit or category change, while an AME is the average change in predicted probability across the observations.
+\Cref{tab:a1-logistic-key-effects} reports the most substantively important adjusted
+odds ratios (ORs). Experience level and job category produced the largest positive
+associations, while residence outside the United States was associated with markedly
+lower odds. Work year, company size, employment type, and remote ratio did not show
+clear adjusted effects in this specification.
 
 \begin{table}[H]
   \centering
-  \footnotesize
-  \resizebox{\textwidth}{!}{%
-  \begin{tabular}{lrrrrrr}
+  \small
+  \begin{tabular}{llrrr}
     \toprule
-    \textbf{Predictor Variable} & \textbf{Estimate ($\hat{\beta}$)} & \textbf{Std.\ Error} & \textbf{Wald $z$} & \textbf{$p$-value} & \textbf{Odds Ratio (95\% CI)} & \textbf{AME ($\Delta P$)} \\
+    \textbf{Factor} & \textbf{Contrast} & \textbf{OR} & \textbf{95\% CI} & \textbf{$p$-value} \\
     \midrule
-    (Intercept) & $-3.412$ & $0.915$ & $-3.73$ & $0.0002$ & -- & -- \\
-    \texttt{experience\_levelEX} & $4.357$ & $1.048$ & $4.16$ & $< 0.0001$ & $78.00$ $[10.04, 606.17]$ & $+50.7\%$ \\
-    \texttt{job\_categoryML/AI Engineer} & $2.994$ & $0.634$ & $4.72$ & $< 0.0001$ & $19.97$ $[5.75, 69.29]$ & $+34.8\%$ \\
-    \texttt{experience\_levelSE} & $2.861$ & $0.849$ & $3.37$ & $0.0008$ & $17.48$ $[3.31, 92.42]$ & $+33.3\%$ \\
-    \texttt{job\_categoryManagement/Lead} & $2.057$ & $0.528$ & $3.89$ & $0.0001$ & $7.82$ $[2.77, 22.07]$ & $+23.9\%$ \\
-    \texttt{job\_categoryData Scientist} & $1.514$ & $0.462$ & $3.28$ & $0.0010$ & $4.54$ $[1.84, 11.21]$ & $+17.6\%$ \\
-    \texttt{job\_categoryData Engineer} & $1.282$ & $0.447$ & $2.87$ & $0.0041$ & $3.61$ $[1.50, 8.65]$ & $+14.9\%$ \\
-    \texttt{experience\_levelMI} & $0.771$ & $0.706$ & $1.09$ & $0.2749$ & $2.16$ $[0.54, 8.63]$ & $+9.0\%$ \\
-    \texttt{company\_sizeL} & $0.741$ & $0.537$ & $1.38$ & $0.1678$ & $2.10$ $[0.73, 6.02]$ & $+8.6\%$ \\
-    \texttt{company\_sizeM} & $0.518$ & $0.480$ & $1.08$ & $0.2799$ & $1.68$ $[0.65, 4.30]$ & $+6.0\%$ \\
-    \texttt{employment\_type\_groupedNon\_FT} & $-1.156$ & $1.196$ & $-0.97$ & $0.3338$ & $0.31$ $[0.03, 3.28]$ & $-13.5\%$ \\
-    \texttt{employee\_residence\_groupCA} & $-2.079$ & $0.845$ & $-2.46$ & $0.0139$ & $0.12$ $[0.02, 0.65]$ & $-24.2\%$ \\
-    \texttt{employee\_residence\_groupDE} & $-2.226$ & $1.136$ & $-1.96$ & $0.0500$ & $0.11$ $[0.01, 1.00]$ & $-25.9\%$ \\
-    \texttt{employee\_residence\_groupGB} & $-2.631$ & $1.052$ & $-2.50$ & $0.0124$ & $0.07$ $[0.01, 0.57]$ & $-30.6\%$ \\
-    \texttt{employee\_residence\_groupIN} & $-3.147$ & $1.259$ & $-2.50$ & $0.0124$ & $0.04$ $[0.00, 0.51]$ & $-36.5\%$ \\
-    \texttt{employee\_residence\_groupOther} & $-3.170$ & $0.679$ & $-4.67$ & $< 0.0001$ & $0.04$ $[0.01, 0.16]$ & $-36.9\%$ \\
+    Experience & Mid vs Entry & 4.530 & $[1.084,\ 18.935]$ & 0.0385 \\
+    Experience & Senior vs Entry & 13.619 & $[3.257,\ 56.950]$ & $<0.001$ \\
+    Experience & Executive vs Entry & 72.817 & $[11.180,\ 474.282]$ & $<0.001$ \\
+    Job category & Data Engineer vs Analyst & 4.090 & $[1.736,\ 9.635]$ & 0.0013 \\
+    Job category & Data Scientist vs Analyst & 4.791 & $[1.975,\ 11.622]$ & $<0.001$ \\
+    Job category & Management/Lead vs Analyst & 7.256 & $[2.614,\ 20.142]$ & $<0.001$ \\
+    Job category & ML/AI Engineer vs Analyst & 19.228 & $[5.798,\ 63.768]$ & $<0.001$ \\
+    Residence & Canada vs United States & 0.109 & $[0.021,\ 0.584]$ & 0.0096 \\
+    Residence & Great Britain vs United States & 0.063 & $[0.008,\ 0.500]$ & 0.0088 \\
+    Residence & India vs United States & 0.178 & $[0.033,\ 0.977]$ & 0.0469 \\
+    Residence & Other vs United States & 0.074 & $[0.027,\ 0.202]$ & $<0.001$ \\
     \bottomrule
   \end{tabular}
-  }
-  \caption{Logistic Regression Parameter Estimates, Odds Ratios, and Average Marginal Effects}
-  \label{tab:a1-logistic-estimates}
+  \caption{Selected adjusted odds ratios from the additive logistic model}
+  \label{tab:a1-logistic-key-effects}
 \end{table}
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.90\textwidth]{figures/activity1/logistic/logistic_feature_importance.pdf}
-  \caption{Estimated Odds Ratios (log scale) and 95\% Wald Confidence Intervals for Top 25\% Salary Predictors}
+  \includegraphics[width=0.78\textwidth]{figures/activity1/logistic/logistic_feature_importance.pdf}
+  \caption{Adjusted odds ratios and 95\% Wald confidence intervals for the additive model}
   \label{fig:a1-logistic-importance}
 \end{figure}
 
-\subsection{Cross-Validation Model Selection and Threshold Optimization}
-A stratified 5-fold cross-validation scheme repeatedly holds out each of five outcome-balanced folds to estimate out-of-sample performance. Strict fold-local preprocessing prevents information from a validation fold entering training. We selected the probability cutoff by cross-validation because the costs of false positives and false negatives need not be identical; the chosen cutoff therefore reflects the classification objective rather than the default value 0.5. For LASSO logistic regression, inner 5-fold CV was executed inside each outer training loop to tune $\lambda_{\min}$ without leakage. LASSO adds a penalty that shrinks some coefficients toward zero, which can simplify the model.
+The wide Executive interval reflects sparse observations rather than a precisely
+estimated $72.8$-fold effect. As a sensitivity analysis, Firth's penalized likelihood
+reduced this estimate to OR $=46.504$ (95\% profile-likelihood CI
+$[9.008,301.947]$), while preserving the qualitative seniority pattern. Thus, the
+direction and importance of experience are stable, but the magnitude for rare groups
+should be interpreted cautiously. All ORs are adjusted associations, not causal effects.
+
+\subsection{Training-Only Model Selection}
+
+The unregularized model and a nested-CV LASSO model were compared using pooled
+out-of-fold predictions from stratified five-fold cross-validation. The cutoff was
+optimized on training predictions, with F1-score specified as the primary selection
+criterion.
 
 \begin{table}[H]
   \centering
   \small
-  \resizebox{\textwidth}{!}{%
   \begin{tabular}{lrrrrrr}
     \toprule
-    \textbf{Model} & \textbf{Optimal Cutoff} & \textbf{CV Accuracy} & \textbf{CV Precision} & \textbf{CV Recall} & \textbf{CV Specificity} & \textbf{CV F1-score} \\
+    \textbf{Model} & \textbf{Cutoff} & \textbf{Precision} & \textbf{Recall} &
+    \textbf{F1} & \textbf{ROC--AUC} & \textbf{Brier} \\
     \midrule
-    \textbf{Unregularized Logistic (Winner)} & \textbf{0.355} & \textbf{0.788} & \textbf{0.564} & \textbf{0.759} & \textbf{0.798} & \textbf{0.647} \\
-    LASSO Logistic ($\lambda_{\min}$) & 0.342 & 0.792 & 0.576 & 0.716 & 0.818 & 0.639 \\
+    \textbf{Additive GLM (locked)} & \textbf{0.341} & \textbf{0.556} &
+    \textbf{0.767} & \textbf{0.645} & 0.817 & 0.139 \\
+    LASSO logistic & 0.367 & 0.582 & 0.707 & 0.638 & 0.825 & 0.138 \\
     \bottomrule
   \end{tabular}
-  }
-  \caption{Stratified 5-Fold Cross-Validation Performance on Training Data}
+  \caption{Training out-of-fold model comparison}
   \label{tab:a1-cv-logistic-comparison}
 \end{table}
 
-Because Unregularized Logistic achieves the highest cross-validated F1-score ($0.647$) and higher recall ($75.9\%$), it was locked as the final selected classification model prior to test set evaluation.
+Although LASSO was marginally better on ROC--AUC and Brier score, the additive GLM
+had the higher F1-score and recall. It was therefore locked before test evaluation,
+preserving the prespecified selection rule and an interpretable full-factor model.
 
-\subsection{Independent Test-Set Performance}
-The locked model was evaluated on the untouched test set ($N=113$) at its pre-specified decision threshold of $c^* = 0.355$.
+\subsection{Independent Test Performance}
+
+At the locked cutoff of 0.341, the model identified 20 of 29 top-tier earners and
+correctly rejected 68 of 84 non-top-tier earners (20 true positives, 9 false negatives,
+16 false positives, and 68 true negatives).
 
 \begin{table}[H]
   \centering
   \small
-  \begin{tabular}{rrrrrrr}
+  \resizebox{0.92\textwidth}{!}{%
+  \begin{tabular}{rrrrrrrrr}
     \toprule
-    \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{Specificity} & \textbf{F1-score} & \textbf{ROC--AUC} & \textbf{PR--AUC} \\
+    \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{Specificity} &
+    \textbf{F1} & \textbf{ROC--AUC} & \textbf{PR--AUC} & \textbf{Brier} &
+    \textbf{Log-loss} \\
     \midrule
-    $0.770$ & $0.541$ & $0.690$ & $0.798$ & $0.606$ & $0.883$ & $0.722$ \\
+    0.779 & 0.556 & 0.690 & 0.810 & 0.615 & 0.875 & 0.698 & 0.125 & 0.372 \\
     \bottomrule
-  \end{tabular}
-  \caption{Test-Set Performance of Final Selected Logistic Regression Model}
+  \end{tabular}%
+  }
+  \caption{Independent test performance of the locked additive logistic model ($N=113$)}
   \label{tab:a1-classification-performance}
 \end{table}
 
+The ROC--AUC of 0.875 indicates strong ranking discrimination. The PR--AUC of 0.698
+is also substantially above the positive-class prevalence of 0.257, while the F1-score
+shows the remaining precision--recall trade-off at the operating cutoff. The Brier
+score (0.125) and log-loss (0.372) improved on the class-prior benchmarks of 0.191 and
+0.570, respectively.
+
+\subsection{Executed Improvements and Robustness Checks}
+
+Three proposed extensions were executed after the primary analysis. Firth regression
+addressed sparse-cell bias; an Experience $\times$ Remote Ratio interaction tested
+whether remote work changed the seniority effect; and XGBoost with SHAP supplied a
+nonlinear benchmark and an alternative feature-ranking view.
+
 \begin{table}[H]
   \centering
   \small
-  \begin{tabular}{lrr}
+  \begin{tabular}{lrrrrr}
     \toprule
-    \textbf{Actual Status} & \textbf{Predicted Non-Top ($< c^*$)} & \textbf{Predicted Top-Tier ($\ge c^*$)} \\
+    \textbf{Training OOF model} & \textbf{F1} & \textbf{ROC--AUC} &
+    \textbf{PR--AUC} & \textbf{Brier} & \textbf{Log-loss} \\
     \midrule
-    Non-Top Earner ($Y=0$) & 67 (True Negative)  & 17 (False Positive) \\
-    Top-25\% Earner ($Y=1$) & 9 (False Negative)  & 20 (True Positive) \\
+    Additive GLM & 0.645 & 0.817 & 0.631 & 0.139 & 0.590 \\
+    Firth logistic & 0.646 & 0.828 & 0.634 & 0.138 & 0.435 \\
+    Experience $\times$ Remote Ratio & 0.644 & 0.795 & 0.566 & 0.146 & 0.771 \\
+    XGBoost & 0.575 & 0.770 & 0.496 & 0.159 & 0.477 \\
     \bottomrule
   \end{tabular}
-  \caption{Test-Set Confusion Matrix ($N=113$, Cutoff $c^* = 0.355$)}
-  \label{tab:a1-logistic-confusion}
+  \caption{Post-analysis comparison using common out-of-fold training predictions}
+  \label{tab:a1-logistic-improvements}
 \end{table}
 
-The test-set $\text{ROC-AUC} = 0.883$ and $\text{PR-AUC} = 0.722$ (nearly triple the $25.7\%$ naive class prior) confirm excellent discriminative capability. ROC-AUC summarizes ranking performance across classification thresholds, while PR-AUC focuses on precision--recall trade-offs and is informative for an imbalanced positive class. The Brier score is the mean squared probability error, and Log-Loss penalizes confident wrong probabilities; lower values are better for both.
+Firth regression improved the training F1-score by only 0.001 but produced more
+stable sparse-group estimates, making it useful primarily for inference. The interaction
+was unsupported by the global likelihood-ratio test ($p=0.247$) and worsened AIC/BIC
+and predictive metrics. XGBoost also underperformed the additive models; its SHAP
+ranking emphasized experience, residence, and remote ratio, broadly overlapping the
+GLM evidence but not improving prediction. Because these extensions were examined
+after the test set had already been analyzed, their test results are descriptive and
+were not used to replace the locked model. Full sensitivity results are reported in
+\cref{sec:a1-app-logistic}.
 
-\subsection{Substantive Drivers of Top-Tier Compensation}
-\begin{enumerate}
-  \item \textbf{Executive and seniority:} Executive roles increase the odds of entering the top 25\% by $78\times$ ($\text{OR} = 78.00, p < 0.0001, \Delta P = +50.7\%$), while Senior roles increase odds by $17.5\times$ ($\text{OR} = 17.48, p = 0.0008, \Delta P = +33.3\%$).
-  \item \textbf{Technical specialization:} ML/AI Engineering increases top-tier odds by $20.0\times$ ($\text{OR} = 19.97, p < 0.0001, \Delta P = +34.8\%$), and Management/Lead roles increase odds by $7.8\times$ ($\text{OR} = 7.82, p = 0.0001, \Delta P = +23.9\%$) relative to Data Analysts.
-  \item \textbf{Geographic barrier:} International residency outside the United States is the primary structural barrier, reducing the probability of achieving top-quartile income by $30.6\%$ to $36.9\%$ percentage points.
-\end{enumerate}
+\subsection{Conclusion for RQ3}
+
+The locked logistic model distinguishes top-tier earners well, but classification at a
+single cutoff remains imperfect. Adjusted odds are highest for Executive/Senior and
+ML/AI or leadership roles, and substantially lower for residence groups outside the
+United States. These patterns broadly reinforce the continuous salary analysis without
+implying identical effect scales or causality. Firth regression is the preferred future
+extension when sparse-category inference is central; larger external samples and
+repeated nested validation are needed before operational deployment.
