@@ -1,18 +1,24 @@
 \section{Activity 1 Supplementary Material}
 \label{sec:a1-app-activity}
 
+% Compact appendix layout: preserve readability while reducing float whitespace.
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\captionsetup{skip=3pt}
+
 \subsection{Notebook and Output Map}
 \label{sec:a1-app-files}
 
-The appendix is supported by the following analysis sources and rendered outputs:
-\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
-  \item \textbf{Preprocessing:} \texttt{activity1/src/activity1\_preprocessing.Rmd} and its rendered output.
-  \item \textbf{EDA:} \texttt{activity1/src/activity1\_eda.Rmd} and its rendered output.
-  \item \textbf{ANOVA:} \texttt{activity1/src/activity1\_anova.Rmd} and its rendered output.
-  \item \textbf{Linear regression:} \texttt{activity1/src/activity1\_linear.Rmd} and\\
-  \texttt{activity1/src/linear\_improvement.rmd}, with rendered outputs.
-  \item \textbf{Logistic regression:} \texttt{activity1/src/}\\
-  \texttt{activity1\_logistic.Rmd} and \texttt{activity1\_logistic\_improvements.Rmd}, with rendered outputs.
+The appendix is supported by the following reproducible analysis sources and rendered HTML outputs in the \texttt{activity1/output/} directory:
+\begin{itemize}[leftmargin=1.5em,itemsep=3pt,topsep=2pt]
+  \item \textbf{Preprocessing:} \href{../../activity1/output/activity1_preprocessing.html}{\texttt{activity1/output/activity1\_preprocessing.html}}.
+  \item \textbf{EDA:} \href{../../activity1/output/activity1_eda.html}{\texttt{activity1/output/activity1\_eda.html}}.
+  \item \textbf{ANOVA:} \href{../../activity1/output/activity1_anova.html}{\texttt{activity1/output/activity1\_anova.html}}.
+  \item \textbf{Linear Regression:} \href{../../activity1/output/activity1_linear.html}{\texttt{activity1/output/activity1\_linear.html}} and\\
+  \href{../../activity1/output/linear_improvement.html}{\texttt{activity1/output/linear\_improvement.html}}.
+  \item \textbf{Logistic Regression:} \href{../../activity1/output/activity1_logistic.html}{\texttt{activity1/output/activity1\_logistic.html}} and\\
+  \href{../../activity1/output/activity1_logistic_improvements.html}{\texttt{activity1/output/activity1\_logistic\_improvements.html}}.
 \end{itemize}
 
 \subsection{Preprocessing and Mappings}
@@ -141,7 +147,7 @@ Management/Lead, ML/AI Engineer, Data Engineer, Data Analyst, and Data Scientist
 
 Material below supplements the main EDA section: geographic distributions, geographic salary
 distributions, the categorical association heatmap, and selected joint patterns. The full calculations remain in
-\href{../../activity1/src/activity1_eda.Rmd}{\texttt{activity1/src/activity1\_eda.Rmd}}.
+\href{../../activity1/output/activity1_eda.html}{\texttt{activity1/output/activity1\_eda.html}}.
 
 \subsubsection{Work-Arrangement Composition}
 \label{sec:a1-app-work-arrangements}
@@ -394,7 +400,7 @@ $F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.90\textwidth]{anova_year_diagnostics.pdf}
+  \includegraphics[width=0.80\textwidth]{anova_year_diagnostics.pdf}
   \caption{Residual diagnostics for the work-year model}
   \label{fig:a1-app-anova-year-diagnostics}
 \end{figure}
@@ -402,21 +408,20 @@ $F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
 \subsection{Linear Regression Supplementary Material}
 \label{sec:a1-app-regression}
 
-The complete model summaries and executable code are available in the
-\href{../../activity1/output/activity1_linear.pdf}
-{supporting regression notebook}. This appendix retains the
-diagnostics and detailed interaction predictions needed to audit the condensed
-results in Section~\ref{sec:a1-continuous-regression}.
+The complete step-by-step model derivations, reproducible code, and interactive outputs are available
+in the rendered \href{../../activity1/output/activity1_linear.html}{linear-regression} and
+\href{../../activity1/output/linear_improvement.html}{methodological-improvement} HTML reports.
+This appendix retains the diagnostics, full parameter tables, and detailed interaction predictions
+needed to audit the condensed results in Section~\ref{sec:a1-continuous-regression}.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.55\textwidth]
+  \includegraphics[width=0.50\textwidth]
     {figures/activity1/regression/regression_observed_predicted.pdf}
   \caption{Observed and predicted test salaries for the backward-BIC model}
   \label{fig:a1-app-observed-predicted}
 \end{figure}
 
-\clearpage
 \subsubsection{Collinearity Screening}
 \begin{longtable}{|p{0.62\textwidth}|r|l|}
   \hline
@@ -505,13 +510,13 @@ results in Section~\ref{sec:a1-continuous-regression}.
 
 \begin{figure}[H]
   \centering
-  \begin{subfigure}[b]{0.43\textwidth}
+  \begin{subfigure}[b]{0.39\textwidth}
     \centering
     \includegraphics[width=\textwidth]{figures/activity1/regression/boxcox_profile.pdf}
     \caption{Box--Cox profile}
   \end{subfigure}
   \hfill
-  \begin{subfigure}[b]{0.53\textwidth}
+  \begin{subfigure}[b]{0.49\textwidth}
     \centering
     \includegraphics[width=\textwidth]{figures/activity1/regression/qq_comparison.pdf}
     \caption{Residual Q--Q comparison}
@@ -522,7 +527,7 @@ results in Section~\ref{sec:a1-continuous-regression}.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.78\textwidth]
+  \includegraphics[width=0.68\textwidth]
     {figures/activity1/regression/ols_diagnostics_4panel.pdf}
   \caption{Four-panel diagnostics for the backward-BIC additive model}
   \label{fig:a1-app-regression-diagnostics}
@@ -694,7 +699,7 @@ The following materials document the six advanced methodological improvements ev
 \subsection{Logistic Supplementary Material}
 \label{sec:a1-app-logistic}
 
-The following sensitivity tables retain supporting results that would interrupt the
+The full reproducible classification pipeline, threshold optimization algorithms, and test-set evaluations are documented in the rendered HTML reports \href{../../activity1/output/activity1_logistic.html}{\texttt{activity1/output/activity1\_logistic.html}} and \href{../../activity1/output/activity1_logistic_improvements.html}{\texttt{activity1/output/activity1\_logistic\_improvements.html}}. The following sensitivity tables retain supporting results that would interrupt the
 main logistic narrative. They do not replace the prespecified additive GLM, because
 the extensions were investigated after the original test set had been examined.
 

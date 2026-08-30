@@ -38,7 +38,6 @@ Load the raw laptop-price data and inspect its dimensions and variable types.
 ```{r load-data}
 raw <- read.csv(
   "dataset/laptop_price.csv",
-  fileEncoding = "latin1",
   stringsAsFactors = FALSE,
   check.names = FALSE
 )
@@ -174,12 +173,10 @@ data[1, "Weight", drop = FALSE]
 Extract screen configuration from the resolution text.
 
 ```{r resolution-parsing}
-resolution <- regmatches(
-  data$ScreenResolution,
-  regexpr("[0-9]+x[0-9]+$", data$ScreenResolution)
-)
-data$ScreenWidth <- as.numeric(sub("x.*", "", resolution))
-data$ScreenHeight <- as.numeric(sub(".*x", "", resolution))
+m <- regexec("([0-9]+)x([0-9]+)$", data$ScreenResolution)
+matches <- do.call(rbind, lapply(regmatches(data$ScreenResolution, m), function(x) x[2:3]))
+data$ScreenWidth <- as.numeric(matches[, 1])
+data$ScreenHeight <- as.numeric(matches[, 2])
 data$Touchscreen <- ifelse(grepl("Touchscreen", data$ScreenResolution), "Yes", "No")
 data$Ips <- ifelse(grepl("IPS", data$ScreenResolution), "Yes", "No")
 data$ScreenResolution <- NULL
@@ -259,8 +256,7 @@ sort(outliers$Price_euros)
 # Output Dataset
 
 ```{r export-clean-data}
-write.csv(data, "dataset/laptop_price_clean.csv", row.names = FALSE,
-          fileEncoding = "UTF-8")
+write.csv(data, "dataset/laptop_price_clean.csv", row.names = FALSE)
 stopifnot(file.exists("dataset/laptop_price_clean.csv"), nrow(data) == 1275)
 ```
 

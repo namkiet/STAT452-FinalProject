@@ -120,7 +120,6 @@ stopifnot(length(data_path) == 1, file.exists(data_path))
 
 laptop <- read.csv(
   data_path,
-  fileEncoding = "UTF-8",
   check.names = FALSE
 )
 stopifnot(nrow(laptop) == 1275, ncol(laptop) == 19, sum(is.na(laptop)) == 0)
@@ -418,21 +417,6 @@ draw_boxcox_profile <- function() {
 }
 
 output_dir <- file.path(project_root, "output")
-dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
-
-boxcox_plot_path <- file.path(
-  output_dir, "activity2_boxcox_profile.png"
-)
-png(boxcox_plot_path, width = 1200, height = 800, res = 150)
-draw_boxcox_profile()
-invisible(dev.off())
-
-write.csv(
-  boxcox_summary,
-  file.path(output_dir, "activity2_boxcox_summary.csv"),
-  row.names = FALSE
-)
-
 draw_boxcox_profile()
 ```
 
@@ -1020,12 +1004,6 @@ stopifnot(
   high_correlation_pairs$Feature_1[1] == "Inches",
   high_correlation_pairs$Feature_2[1] == "Weight_kg"
 )
-
-write.csv(
-  high_correlation_pairs,
-  file.path(output_dir, "activity2_high_correlation_pairs.csv"),
-  row.names = FALSE
-)
 ```
 
 ```{r numeric-correlation-heatmap, fig.width=8, fig.height=7, fig.cap="Pearson correlation heatmap for selected numeric predictors in the training set."}
@@ -1077,13 +1055,6 @@ draw_correlation_heatmap <- function(correlation_matrix) {
     cex = 0.9
   )
 }
-
-correlation_plot_path <- file.path(
-  output_dir, "activity2_numeric_correlation_heatmap.png"
-)
-png(correlation_plot_path, width = 1200, height = 1050, res = 150)
-draw_correlation_heatmap(numeric_correlation_matrix)
-invisible(dev.off())
 
 draw_correlation_heatmap(numeric_correlation_matrix)
 ```
@@ -1182,17 +1153,6 @@ stopifnot(
   ),
   main_effects_model$rank == 23,
   BIC(main_effects_model) < BIC(baseline_model)
-)
-
-write.csv(
-  bic_term_decision,
-  file.path(output_dir, "activity2_bic_term_decisions.csv"),
-  row.names = FALSE
-)
-write.csv(
-  bic_model_comparison,
-  file.path(output_dir, "activity2_bic_model_comparison.csv"),
-  row.names = FALSE
 )
 ```
 
@@ -1377,19 +1337,12 @@ interaction_comparison_table <- data.frame(
   CV_RMSE_Euro = c(cv_main_rmse, cv_lasso_rmse, cv_post_rmse),
   CV_MAE_Euro = c(cv_main_mae, cv_lasso_mae, cv_post_mae)
 )
-
-write.csv(
-  interaction_comparison_table,
-  file.path(output_dir, "activity2_interaction_model_comparison.csv"),
-  row.names = FALSE
-)
 ```
 
 ```{r interaction-table, results='asis'}
 print_table(
   interaction_comparison_table[c(
-    "Model", "Adjusted_R_squared", "BIC", "CV_RMSE_Euro",
-    "CV_MAE_Euro"
+    "Model", "Adjusted_R_squared", "BIC", "CV_RMSE_Euro", "CV_MAE_Euro"
   )],
   "Training-set and 10-fold CV comparison: Main-effects baseline vs. interaction specification",
   digits = 4,
@@ -1594,7 +1547,8 @@ plot(final_model, which = 1:4, pch = 20, col = "#2b5c8f", lwd = 1.5)
 
 ```{r qq-envelope-plot, fig.width=7, fig.height=5.2, fig.cap="Residual Normal Q-Q plot with simulated 95% confidence envelope."}
 car::qqPlot(
-  final_model,
+  rstudent(final_model),
+  distribution = "norm",
   id = FALSE,
   col = "#1f77b4",
   col.lines = "#d62728",
