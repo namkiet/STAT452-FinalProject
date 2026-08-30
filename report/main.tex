@@ -136,33 +136,44 @@
 
 \hypersetup{pageanchor=false}
 \begin{titlepage}
+  \newcommand{\HRule}{\rule{\linewidth}{0.5mm}}
   \centering
-  {\large UNIVERSITY OF SCIENCE\par}
-  {\large FACULTY OF \underline{\hspace{6cm}}\par}
-  \vspace{1.5cm}
-  \fbox{\parbox[c][3.2cm][c]{0.32\textwidth}{\centering Optional cover image}}\par
-  \vspace{1.5cm}
-  {\Huge\bfseries FINAL PROJECT\par}
-  \vspace{0.4cm}
-  {\Large Applied Statistics for Engineers and Scientists II\par}
-  \vspace{1.5cm}
-  \begin{tabular}{@{}ll@{}}
-    \textbf{Instructor:} & [Instructor name] \\
-    \textbf{Class:} & [Class code] \\
-    \textbf{Group:} & [Group number] \\
-  \end{tabular}\par
-  \vspace{1.2cm}
-  \begin{tabular}{@{}lll@{}}
-    \toprule
-    \textbf{No.} & \textbf{Full name} & \textbf{Student ID} \\
-    \midrule
-    1 & Trinh Vo Nam Kiet & 24125013 \\
-    2 & Cao Quang Hung & 24125010 \\
-    3 & Tran Dang Le Huy & 24125057 \\
-    \bottomrule
-  \end{tabular}
+
+  {\fontsize{19}{23}\selectfont\textsc{Vietnam National University Ho Chi Minh City}}\\[0.6cm]
+  \textsc{\LARGE University of Science}\\[0.6cm]
+  \textsc{\Large Faculty of Information Technology}\\[0.6cm]
+  \textsc{\large Advanced Program in Computer Science}\\[0.7cm]
+
+  \HRule\\[0.5cm]
+  {\Huge\bfseries Final Project\par}
+  \vspace{0.5cm}
+  {\LARGE Applied Statistics for Engineers and Scientists II\par}
+  \vspace{0.5cm}
+  \HRule\\[0.75cm]
+
+  \begin{minipage}[t]{0.46\textwidth}
+    \begin{flushleft}\Large
+      \emph{Instructor:}\\[0.25cm]
+      Nguyen Thi Mong Ngoc\\[0.55cm]
+      \emph{Class:} 24A01\\[0.2cm]
+      \emph{Group:} 11
+    \end{flushleft}
+  \end{minipage}
+  \hfill
+  \begin{minipage}[t]{0.46\textwidth}
+    \begin{flushright}\Large
+      \emph{Students:}\\[0.25cm]
+      Trinh Vo Nam Kiet (24125013)\\[0.2cm]
+      Cao Quang Hung (24125010)\\[0.2cm]
+      Tran Dang Le Huy (24125057)
+    \end{flushright}
+  \end{minipage}\\[1.2cm]
+
   \vfill
-  {Ho Chi Minh City, August 2026\par}
+  {\Large Ho Chi Minh City, August 2026\par}
+  \vspace{1.2cm}
+  \includegraphics[width=0.4\textwidth]{hcmus-logo.png}
+  \vfill
 \end{titlepage}
 
 % Roman numerals for front matter; the title page is unnumbered.
@@ -258,7 +269,7 @@ Activity 2 analyses the \textbf{Laptop Price dataset} using:
 \clearpage
 \phantomsection
 \addcontentsline{toc}{part}{References}
-\bibliographystyle{unsrt}
+\bibliographystyle{unsrtnat}
 \bibliography{references}
 
 \clearpage
