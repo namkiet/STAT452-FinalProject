@@ -2,57 +2,146 @@
 \label{sec:a1-logistic}
 
 Binary logistic regression addresses RQ3 by estimating the probability that a data
-professional belongs to the top salary quartile. It complements the continuous model
-in \cref{sec:a1-continuous-regression}: the latter estimates salary differences, whereas
-the classifier evaluates whether the same characteristics distinguish top-tier earners.
+professional earns a top-quartile salary. This complements the continuous model in
+\cref{sec:a1-continuous-regression}: the continuous analysis estimates salary changes,
+whereas the classifier evaluates threshold-crossing probabilities and adjusted odds.
 
-\subsection{Outcome and Validation Strategy}
+\subsection{Outcome, Data Partition, and Candidate Models}
 
-The outcome was defined using the third salary quartile estimated from the training
-data only:
+The binary outcome was defined using the third salary quartile estimated from the
+training data only:
 \begin{equation}
-  \boxed{Y_i = \mathbf{1}\!\left(\mathrm{salary}_i \geq
+  Y_i=\mathbf{1}\!\left(\mathrm{salary}_i\geq
   Q_{3,\,\mathrm{training}}\right),
-  \qquad Q_{3,\,\mathrm{training}}=\$150{,}000.}
+  \qquad Q_{3,\,\mathrm{training}}=\$150{,}000.
 \end{equation}
-The deduplicated sample ($N=565$) was split into 452 training and 113 test
-observations. Both partitions contained 25.7\% positive cases (116 and 29,
-respectively). Category grouping and model tuning were performed within the training
-workflow, and the independent test set was evaluated only after the model and cutoff
-had been locked.
+After removing exact duplicate records, the sample contained 565 observations. A
+stratified 80/20 split produced 452 training observations (116 top-tier cases) and 113
+test observations (29 top-tier cases), so the positive prevalence was 25.7\% in both
+partitions. The test set was not used for preprocessing decisions, model selection, or
+cutoff optimization.
 
-The prespecified additive model used work year, experience level, grouped employment
-type, job category, remote ratio, company size, and grouped employee residence:
+Rare residence levels (fewer than 15 training observations) were grouped as
+\texttt{Other}, and minor employment types were grouped as
+\texttt{Non-Full-Time}. Employer location was omitted because it was structurally
+redundant with employee residence. Adding \texttt{same\_country} to the training GLM
+gave insufficient incremental evidence (likelihood-ratio $p=0.0645$; Wald
+$p=0.0650$), so it was also excluded. These decisions left seven candidate factors:
+work year, experience level, grouped employment type, job category, remote-work ratio,
+company size, and grouped employee residence.
+
+Two candidate classifiers were evaluated. The first was an additive logistic GLM,
 \begin{equation}
-\boxed{\begin{split}
-  \operatorname{logit}\{P(Y_i=1)\}={}&\beta_0+
-  \mathrm{WorkYear}_i+\mathrm{Experience}_i+
-  \mathrm{EmploymentType}_i\\
-  &+\mathrm{JobCategory}_i+\mathrm{RemoteRatio}_i+
-  \mathrm{CompanySize}_i+\mathrm{Residence}_i.
-\end{split}}
+  \begin{aligned}
+  \operatorname{logit}\{P(Y_i=1)\}=\beta_0
+  &+\mathrm{WorkYear}_i+\mathrm{Experience}_i+\mathrm{EmploymentType}_i\\
+  &+\mathrm{JobCategory}_i+\mathrm{RemoteRatio}_i\\
+  &+\mathrm{CompanySize}_i+\mathrm{Residence}_i.
+  \end{aligned}
 \end{equation}
-Employer location was excluded because it was redundant with employee residence.
-The candidate indicator \texttt{same\_country} was also excluded after training-only
-screening found insufficient incremental evidence (likelihood-ratio $p=0.0645$;
-Wald $p=0.0650$). With 116 positive cases across 20 encoded parameters, the events-per-variable
-ratio ($\mathrm{EPV}\approx 5.8$) falls below the standard $10\text{--}15$ threshold,
-so small-sample bias and quasi-separation were audited explicitly.
+and the second applied the LASSO penalty to the same design matrix:
+\begin{equation}
+  \widehat{\boldsymbol\beta}_{\lambda}
+  =\arg\min_{\boldsymbol\beta}
+  \left\{-\ell(\boldsymbol\beta)+
+  \lambda\sum_{j=1}^{p}|\beta_j|\right\}.
+\end{equation}
+The unpenalized design comprised 19 encoded predictors, or 20 estimated coefficients
+including the intercept. With 116 training events, the ratio was therefore 5.8 events
+per estimated coefficient. This motivated an explicit penalized competitor and a
+sparse-category sensitivity analysis. Factor significance was deliberately deferred
+until after the final model family had been locked.
 
-\subsection{Adjusted Associations in the Additive Model}
+\subsection{Nested Tuning and Model Selection}
+\label{sec:a1-cv-model-selection}
 
-\Cref{tab:a1-logistic-key-effects} reports the most substantively important adjusted
-odds ratios (ORs). Experience level and job category produced the largest positive
-associations, while residence outside the United States was associated with markedly
-lower odds. Work year, company size, employment type, and remote ratio did not show
-clear adjusted effects in this specification.
+Both candidates were compared using pooled out-of-fold (OOF) predictions from the same
+stratified five-fold outer resampling. Within every outer training fold, LASSO selected
+\texttt{lambda.min} by a separate five-fold inner cross-validation. Thus the penalty
+was never tuned on the outer validation observations. After collecting one OOF
+probability for each training case, an $F_1$-maximizing cutoff was selected separately
+for each model. This two-stage procedure tunes different quantities for different
+purposes: $\lambda$ controls LASSO complexity, whereas the cutoff converts probabilities
+into class labels. The GLM cutoff was 0.341 and the LASSO cutoff was 0.367; no common
+cutoff was imposed.
+
+For a posterior probability $\widehat p_i=P(Y_i=1\mid\mathbf{x}_i)$, prediction uses
+$\widehat Y_i(c)=\mathbf{1}(\widehat p_i\geq c)$. If false positives and false
+negatives have costs $C_{\mathrm{FP}}$ and $C_{\mathrm{FN}}$, minimizing conditional
+risk gives
+\begin{equation}
+  C_{\mathrm{FP}}(1-p_i)\leq C_{\mathrm{FN}}p_i
+  \quad\Longleftrightarrow\quad
+  p_i\geq c_{\mathrm{cost}}
+  =\frac{C_{\mathrm{FP}}}{C_{\mathrm{FP}}+C_{\mathrm{FN}}}.
+  \label{eq:a1-cost-cutoff}
+\end{equation}
+Thus, 0.5 is optimal only for equal misclassification costs; class imbalance alone does
+not change this Bayes cutoff for calibrated probabilities.
+
+Here, the prespecified objective was instead the minority-class $F_1$-score. Each model
+selected its cutoff from pooled OOF training predictions:
+\begin{equation}
+  F_1(c)=\frac{2\,\mathrm{TP}(c)}
+  {2\,\mathrm{TP}(c)+\mathrm{FP}(c)+\mathrm{FN}(c)},
+  \qquad
+  c_m^*=\underset{c\in\mathcal{C}}{\arg\max}\;F_{1,m}^{\mathrm{OOF}}(c).
+  \label{eq:a1-oof-cutoff-selection}
+\end{equation}
+Because $F_1$ does not reward true negatives directly, its optimum need not be 0.5.
+For the GLM, $c^*=0.341$ increased OOF recall from 60.3\% to 76.7\%, while yielding
+precision 55.6\%, specificity 78.9\%, and $F_1=0.645$. Youden's $J$ gave the lower
+alternative cutoff 0.264 ($J=0.558$), as shown in \cref{fig:a1-logistic-cutoff}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\textwidth]{figures/activity1/logistic/logistic_cutoff_optimization.pdf}
+  \caption{Pooled out-of-fold cutoff profiles for the additive GLM. The vertical
+  markers identify the $F_1$-optimal cutoff (0.341) and the conventional 0.5 cutoff;
+  Youden's $J$ is shown as a secondary decision criterion.}
+  \label{fig:a1-logistic-cutoff}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{lrrrrrrrr}
+    \toprule
+    \textbf{Model} & \textbf{Cutoff} & \textbf{Accuracy} & \textbf{Precision} &
+    \textbf{Recall} & \textbf{Specificity} & \textbf{F1} &
+    \textbf{ROC--AUC} & \textbf{Brier} \\
+    \midrule
+    \textbf{Additive GLM (locked)} & \textbf{0.341} & 0.783 & 0.556 &
+      \textbf{0.767} & 0.789 & \textbf{0.645} & 0.817 & 0.139 \\
+    LASSO logistic & 0.367 & 0.794 & 0.582 & 0.707 & 0.824 & 0.638 &
+      0.825 & 0.138 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Training out-of-fold comparison at each model's independently tuned cutoff}
+  \label{tab:a1-cv-logistic-comparison}
+\end{table}
+
+The GLM was locked because its OOF $F_1$ (0.645) exceeded LASSO's 0.638 under the
+prespecified criterion. LASSO performed slightly better on accuracy, ROC--AUC, and
+Brier score, but this secondary trade-off did not override the selection rule. The model
+and cutoff were frozen before test evaluation.
+
+\subsection{Adjusted Associations in the Locked Model}
+\label{sec:a1-model-estimation}
+
+Only after model selection was complete was the additive GLM refitted to all 452
+training observations for factor-level inference. \Cref{tab:a1-logistic-key-effects}
+reports the principal adjusted odds ratios (ORs). These are conditional associations,
+not causal effects.
 
 \begin{table}[H]
   \centering
   \small
   \begin{tabular}{llrrr}
     \toprule
-    \textbf{Factor} & \textbf{Contrast} & \textbf{OR} & \textbf{95\% CI} & \textbf{$p$-value} \\
+    \textbf{Factor} & \textbf{Contrast} & \textbf{OR} & \textbf{95\% CI} &
+      \textbf{$p$-value} \\
     \midrule
     Experience & Mid vs Entry & 4.530 & $[1.084,\ 18.935]$ & 0.0385 \\
     Experience & Senior vs Entry & 13.619 & $[3.257,\ 56.950]$ & $<0.001$ \\
@@ -67,72 +156,40 @@ clear adjusted effects in this specification.
     Residence & Other vs United States & 0.074 & $[0.027,\ 0.202]$ & $<0.001$ \\
     \bottomrule
   \end{tabular}
-  \caption{Selected adjusted odds ratios from the additive logistic model}
+  \caption{Selected adjusted odds ratios from the locked additive logistic model}
   \label{tab:a1-logistic-key-effects}
 \end{table}
 
+Experience and job category provided the strongest positive signals: Executive
+($\mathrm{OR}=72.817$), Senior ($13.619$), and ML/AI Engineer ($19.228$).
+Several non-US residence groups had substantially lower odds, whereas work year,
+company size, employment type, remote ratio, and Germany ($p=0.0515$) were not
+significant at 5\%. The wide Executive interval in
+\cref{fig:a1-logistic-odds-ratios} indicates sparse-category uncertainty. Firth
+regression reduced this OR to 46.504 ($95\%$ CI $[9.008,\ 301.947]$) without changing
+the substantive seniority pattern.
+
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.78\textwidth]{figures/activity1/logistic/logistic_feature_importance.pdf}
-  \caption{Adjusted odds ratios and 95\% Wald confidence intervals for the additive model}
-  \label{fig:a1-logistic-importance}
+  \includegraphics[width=0.68\textwidth]{figures/activity1/logistic/logistic_feature_importance.pdf}
+  \caption{Adjusted odds ratios and 95\% Wald confidence intervals from the locked
+  additive GLM. The logarithmic horizontal scale makes both positive and negative
+  associations visible; intervals crossing OR $=1$ indicate insufficient evidence at
+  the 5\% level.}
+  \label{fig:a1-logistic-odds-ratios}
 \end{figure}
 
-The wide Executive interval reflects sparse observations rather than a precisely
-estimated $72.8$-fold effect. As a sensitivity analysis, Firth's penalized likelihood
-reduced this estimate to OR $=46.504$ (95\% profile-likelihood CI
-$[9.008,301.947]$), while preserving the qualitative seniority pattern. Thus, the
-direction and importance of experience are stable, but the magnitude for rare groups
-should be interpreted cautiously. All ORs are adjusted associations, not causal effects.
-
-\subsection{Training-Only Model Selection and Decision Cutoff Optimization}
-
-The canonical threshold $c=0.50$ is optimal only under symmetric class balance
-($\pi=0.50$) and equal error costs. For our imbalanced outcome ($\pi_{\mathrm{train}}=0.257$),
-applying $c=0.50$ implicitly penalizes false positives nearly three times more heavily than
-false negatives ($\frac{C(\mathrm{FP})}{C(\mathrm{FN})} = \frac{1-\pi}{\pi}\approx 2.89$),
-which severely suppresses sensitivity (Recall).
-
-To maximize analytical utility, candidate decision cutoffs were optimized on pooled
-out-of-fold (OOF) predictions from stratified five-fold cross-validation. The $F_1$-score
-was pre-specified as the primary objective function ($F_1 = 2\,\mathrm{TP}/(2\,\mathrm{TP}+\mathrm{FP}+\mathrm{FN})$)
-to balance precision and recall for minority top earners. Ties were deterministically resolved
-by selecting the candidate closest to $0.50$. The optimal cutoff was strictly frozen
-before evaluating the independent test set.
-
-\begin{table}[H]
-  \centering
-  \small
-  \begin{tabular}{lrrrrrr}
-    \toprule
-    \textbf{Model} & \textbf{Cutoff} & \textbf{Precision} & \textbf{Recall} &
-    \textbf{F1} & \textbf{ROC--AUC} & \textbf{Brier} \\
-    \midrule
-    \textbf{Additive GLM (locked)} & \textbf{0.341} & \textbf{0.556} &
-    \textbf{0.767} & \textbf{0.645} & 0.817 & 0.139 \\
-    LASSO logistic & 0.367 & 0.582 & 0.707 & 0.638 & 0.825 & 0.138 \\
-    \bottomrule
-  \end{tabular}
-  \caption{Training out-of-fold model comparison}
-  \label{tab:a1-cv-logistic-comparison}
-\end{table}
-
-At the optimal training cutoff ($c^*=0.341$), the additive GLM achieved higher OOF $F_1$
-(0.645 vs.\ 0.638) and substantially higher recall (0.767 vs.\ 0.707) than LASSO.
-It was therefore locked as the final model family.
-
 \subsection{Independent Test Performance}
+\label{sec:a1-test-performance}
 
-The locked model was refit on the full training partition and evaluated once on the
-untouched test set ($N=113$) at $c^*=0.341$. The resulting confusion matrix comprises:
-$\mathrm{TP}=20$, $\mathrm{TN}=68$, $\mathrm{FP}=16$, and $\mathrm{FN}=9$. The classifier
-successfully captures 69.0\% of all top earners ($20/29$) while maintaining an 81.0\%
-specificity ($68/84$).
+The locked GLM was evaluated once on the untouched test set at cutoff 0.341. It
+produced 68 true negatives, 16 false positives, 9 false negatives, and 20 true
+positives. Hence it identified 69.0\% of top-tier earners while correctly rejecting
+81.0\% of non-top-tier earners.
 
 \begin{table}[H]
   \centering
   \small
-  \resizebox{0.92\textwidth}{!}{%
   \begin{tabular}{rrrrrrrrr}
     \toprule
     \textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{Specificity} &
@@ -141,59 +198,51 @@ specificity ($68/84$).
     \midrule
     0.779 & 0.556 & 0.690 & 0.810 & 0.615 & 0.875 & 0.698 & 0.125 & 0.372 \\
     \bottomrule
-  \end{tabular}%
-  }
+  \end{tabular}
   \caption{Independent test performance of the locked additive logistic model ($N=113$)}
   \label{tab:a1-classification-performance}
 \end{table}
 
-The test ROC--AUC of 0.875 indicates strong ranking discrimination. For imbalanced classification,
-the Precision--Recall AUC ($\mathrm{PR}\text{--}\mathrm{AUC}=0.698$) is particularly informative,
-achieving a \textbf{$2.71\times$ lift} over the uninformative baseline prior prevalence
-($\pi=0.257$). The Brier score ($0.125$) and log-loss ($0.372$) both substantially outperformed
-null benchmarks ($0.191$ and $0.570$, respectively), confirming robust probabilistic calibration.
+The ROC--AUC of 0.875 indicates strong discrimination, while PR--AUC $=0.698$ was
+2.72 times the prevalence baseline. Brier score (0.125) and log-loss (0.372) improved
+on the null benchmarks (0.191 and 0.570). However, the small calibration bins in
+\cref{fig:a1-logistic-test-diagnostics} warrant caution.
 
-\subsection{Executed Improvements and Robustness Checks}
-
-Three proposed extensions were executed after the primary analysis. Firth regression
-addressed sparse-cell bias; an Experience $\times$ Remote Ratio interaction tested
-whether remote work changed the seniority effect; and XGBoost with SHAP supplied a
-nonlinear benchmark and an alternative feature-ranking view.
-
-\begin{table}[H]
+\begin{figure}[H]
   \centering
-  \small
-  \begin{tabular}{lrrrrr}
-    \toprule
-    \textbf{Training OOF model} & \textbf{F1} & \textbf{ROC--AUC} &
-    \textbf{PR--AUC} & \textbf{Brier} & \textbf{Log-loss} \\
-    \midrule
-    Additive GLM & 0.645 & 0.817 & 0.631 & 0.139 & 0.590 \\
-    Firth logistic & 0.646 & 0.828 & 0.634 & 0.138 & 0.435 \\
-    Experience $\times$ Remote Ratio & 0.644 & 0.795 & 0.566 & 0.146 & 0.771 \\
-    XGBoost & 0.575 & 0.770 & 0.496 & 0.159 & 0.477 \\
-    \bottomrule
-  \end{tabular}
-  \caption{Post-analysis comparison using common out-of-fold training predictions}
-  \label{tab:a1-logistic-improvements}
-\end{table}
+  \begin{subfigure}[t]{0.65\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/activity1/logistic/logistic_test_roc_pr.pdf}
+    \caption{Test ROC and precision--recall curves.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/activity1/logistic/logistic_test_calibration.pdf}
+    \caption{Binned test calibration.}
+  \end{subfigure}
+  \caption{Independent test diagnostics for the locked additive GLM. The marked
+  operating point uses the training-derived cutoff of 0.341; the calibration panel
+  should be interpreted cautiously because the test set contains only 113 observations.}
+  \label{fig:a1-logistic-test-diagnostics}
+\end{figure}
 
-Firth regression improved the training F1-score by only 0.001 but produced more
-stable sparse-group estimates, making it useful primarily for inference. The interaction
-was unsupported by the global likelihood-ratio test ($p=0.247$) and worsened AIC/BIC
-and predictive metrics. XGBoost also underperformed the additive models; its SHAP
-ranking emphasized experience, residence, and remote ratio, broadly overlapping the
-GLM evidence but not improving prediction. Because these extensions were examined
-after the test set had already been analyzed, their test results are descriptive and
-were not used to replace the locked model. Full sensitivity results are reported in
+The previously trained LASSO achieved test $F_1=0.636$, ROC--AUC $=0.881$,
+PR--AUC $=0.742$, and Brier score $=0.122$ at cutoff 0.367. These post-selection test
+results are descriptive and cannot reverse the OOF decision.
+
+\subsection{Sensitivity Analyses and Model Extensions}
+
+Retaining duplicates introduced 13 exact train--test matches. Although test $F_1$
+rose to 0.640, ROC--AUC (0.845), PR--AUC (0.652), Brier score (0.132), and log-loss
+(0.403) worsened. This comparison is descriptive because the splits differed.
+Post-analysis OOF checks also left the conclusion unchanged: Firth improved $F_1$ only from 0.645 to
+0.646, the Experience $\times$ Remote Ratio interaction was unsupported
+($p=0.2470$), and XGBoost underperformed. Full sensitivity results are retained in
 \cref{sec:a1-app-logistic}.
 
 \subsection{Conclusion for RQ3}
 
-The locked logistic model distinguishes top-tier earners well, but classification at a
-single cutoff remains imperfect. Adjusted odds are highest for Executive/Senior and
-ML/AI or leadership roles, and substantially lower for residence groups outside the
-United States. These patterns broadly reinforce the continuous salary analysis without
-implying identical effect scales or causality. Firth regression is the preferred future
-extension when sparse-category inference is central; larger external samples and
-repeated nested validation are needed before operational deployment.
+The locked GLM showed strong test discrimination but imperfect classification and
+calibration. Experience, job category, and residence were the principal adjusted
+signals, consistent with the continuous analysis but not causal. Firth regression is
+preferred for sparse-category inference; external validation is required before use.

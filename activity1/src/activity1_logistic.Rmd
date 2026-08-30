@@ -58,16 +58,21 @@ grid_kable <- function(data, align, digits = NULL, longtable = FALSE,
 
 This report investigates the predictors that determine whether a data professional earns a top-tier salary (defined as belonging to the top 25% income group, exceeding the training-set 75th percentile threshold $Q_{3,\text{train}} = \$150,000$). 
 
-This analysis directly complements the continuous salary regression model established in Activity 1: while continuous OLS regression quantifies overall percentage salary returns ($\log(\text{salary})$), this binary logistic regression framework evaluates **threshold-crossing probabilities** and **Odds Ratios**. Setting the binary classification cutoff at $Q_{3} = \$150,000$ cuts directly across the Senior-to-Executive compensation boundary identified in continuous modeling, allowing us to triangulate whether the factors driving continuous salary growth also govern entry into the top compensation quartile.
+This analysis directly complements the continuous salary regression model established in Section 6: while continuous OLS regression quantifies overall percentage salary returns ($\log(\text{salary})$), this binary logistic regression framework evaluates **threshold-crossing probabilities** and **Odds Ratios**. Setting the binary classification cutoff at $Q_{3} = \$150,000$ cuts directly across the Senior-to-Executive compensation boundary identified in continuous modeling, allowing us to triangulate whether the factors driving continuous salary growth also govern entry into the top compensation quartile.
+
+To maintain methodological synergy and avoid redundant variable screening, the logistic specification directly leverages the categorical consolidation and multicollinearity diagnostics established in the continuous linear regression:
+- **Multicollinearity Elimination:** `company_location` is excluded a priori due to severe structural collinearity with `employee_residence` ($\mathrm{GVIF} > 10$, Cramér's $V > 0.90$).
+- **Sparse Category Consolidation:** Rare residences ($<15$ cases) and minor employment types are consolidated into `Other` and `Non-Full-Time` categories, executed strictly fold-locally during cross-validation to eliminate data leakage.
+- **Screening Redundancies:** The candidate cross-border indicator `same_country` was formally screened out on training data ($p=0.0645$), confirming that geographic residence alone fully captures the spatial wage gap.
 
 We establish a statistically sound, leakage-free modeling and validation pipeline:
 
-1. **Target Definition**: The 75th percentile salary threshold ($Q_{3,\text{train}} = \$150,000$) is computed strictly on the training set.
-2. **Fold-Local Preprocessing**: Sparse categorical levels are grouped dynamically within each cross-validation fold to eliminate preprocessing leakage.
-3. **Data Inspection & Separation Diagnostics**: Contingency tables and standard errors are examined to detect sparse cells and quasi-complete separation.
-4. **Principled Cross-Validation Model Selection**: Candidate model families (Unregularized Logistic Regression vs. LASSO Penalized Logistic Regression) are evaluated on 5-fold cross-validation, and the winning model is locked **prior** to any test set evaluation.
-5. **Independent Test Evaluation**: The selected model is evaluated once on the untouched test set using comprehensive discrimination, calibration, and threshold-dependent metrics.
-6. **Sensitivity Analysis (Duplicates Experiment)**: We descriptively compare the deduplicated dataset ($N=565$) with the dataset retaining 42 exact duplicate rows ($N=607$). Because each workflow uses its own random split, this is a robustness check rather than a causal estimate of the effect of deduplication.
+1. **Target Definition & Partitioning**: The 75th percentile salary threshold ($Q_{3,\text{train}} = \$150,000$) is computed strictly on the training partition ($N_{\text{train}}=452$).
+2. **Fold-Local Preprocessing & Separation Diagnostics**: Rare categories are consolidated fold-locally to eliminate data leakage, and sparse contingency cells are audited.
+3. **Cross-Validation, Cutoff Optimization & Model Selection**: Stratified 5-fold cross-validation evaluates generalization, tunes the classification cutoff, and compares the unregularized GLM against LASSO.
+4. **Locked-Model Inference**: Only after the model family is selected do we estimate and interpret adjusted odds ratios, Wald tests, and probability-scale effects from the final GLM fitted on all training observations.
+5. **Independent Test Evaluation**: The locked model is evaluated on the untouched holdout test set using discrimination, calibration, and confusion matrix diagnostics.
+6. **Sensitivity Analysis (Duplicates Experiment)**: We descriptively compare the deduplicated dataset ($N=565$) with the duplicate-retained dataset ($N=607$).
 
 # Data Loading and Train-Test Split
 
@@ -342,118 +347,61 @@ With 116 positive events distributed over 20 encoded predictor columns, the even
 - In such configurations, the likelihood surface becomes extremely flat along certain parameter dimensions, driving standard errors to infinity and inflating Wald test statistics.
 - While no exact zero cell appears in one-way marginal contingency tables, high-dimensional multi-way combinations exhibit sparsity. Consequently, point estimates of very large Odds Ratios (e.g., Executive seniority) and their corresponding Wald intervals must be interpreted as qualitative directional indicators rather than exact point values. As a robustness check, we later contrast these estimates with Firth's penalized likelihood estimator in Section 8.
 
-# Unregularized Logistic Regression
+# Candidate Model Specifications
 
-We fit the standard binomial logistic regression model on the full training set.
+Two candidate logistic model families are prespecified before validation. They
+use the same leakage-free predictor set and differ only in how their coefficients
+are estimated. Keeping their inputs identical ensures that the later comparison
+isolates the effect of regularization rather than a difference in available
+information.
 
-```{r glm-fit}
-logistic_train_data <- data.frame(
-  is_top_tier = train_data$is_top_tier,
-  train_predictors,
-  check.names = FALSE
-)
+## Candidate 1: Additive Logistic GLM
 
-logistic_model <- glm(
-  is_top_tier ~ .,
-  data = logistic_train_data,
-  family = binomial(link = "logit")
-)
+For observation $i$, let $Y_i=1$ denote a top-tier salary and let
+$\mathbf{x}_i$ contain the encoded work-year, experience, employment-type,
+job-category, remote-ratio, company-size, and residence predictors. The additive
+GLM specifies
 
-stopifnot(logistic_model$converged)
+\[
+Y_i\mid\mathbf{x}_i\sim\operatorname{Bernoulli}(p_i),
+\qquad
+\operatorname{logit}(p_i)=\beta_0+\mathbf{x}_i^{\mathsf T}\boldsymbol\beta.
+\]
 
-# Print full standard model summary to inspect p-values
-summary(logistic_model)
+The coefficient vector is estimated by maximum likelihood without a penalty.
+This model retains the complete prespecified factor structure and therefore
+provides conventional coefficient estimates, Wald tests, confidence intervals,
+and adjusted odds ratios if it is selected. No coefficient is interpreted at
+this stage because the model family has not yet been locked.
 
-coef_mat <- coef(summary(logistic_model))
-crit_val <- qnorm(0.975)
-beta <- coef_mat[-1, "Estimate"]
-se <- coef_mat[-1, "Std. Error"]
-ci_low <- exp(beta - crit_val * se)
-ci_high <- exp(beta + crit_val * se)
-effect_stats <- data.frame(
-  Estimate = beta,
-  Std_Error = se,
-  Odds_Ratio = exp(beta),
-  CI_Lower = ci_low,
-  CI_Upper = ci_high,
-  P_Value = coef_mat[-1, "Pr(>|z|)"],
-  row.names = rownames(coef_mat)[-1]
-)
+## Candidate 2: LASSO Logistic Regression
 
-format_or <- function(term) sprintf("%.3f", effect_stats[term, "Odds_Ratio"])
-format_ci <- function(term) {
-  sprintf(
-    "[%.3f, %.3f]",
-    effect_stats[term, "CI_Lower"],
-    effect_stats[term, "CI_Upper"]
-  )
-}
-format_p <- function(term) {
-  p_value <- effect_stats[term, "P_Value"]
-  if (p_value < 0.001) "$p < 0.001$" else sprintf("$p = %.4f$", p_value)
-}
+LASSO uses the same binomial likelihood but estimates the coefficients through
+the penalized objective
 
-or_table <- data.frame(
-  Predictor = rownames(coef_mat)[-1],
-  Estimate = round(beta, 3),
-  Std_Error = round(se, 3),
-  Odds_Ratio = round(exp(beta), 3),
-  CI_95 = sprintf("[%.3f, %.3f]", ci_low, ci_high),
-  P_Value = format.pval(coef_mat[-1, "Pr(>|z|)"], digits = 3, eps = 0.001),
-  Direction = ifelse(ci_low > 1, "Higher odds",
-    ifelse(ci_high < 1, "Lower odds", "Uncertain")
-  )
-)
+\[
+(\widehat\beta_0,\widehat{\boldsymbol\beta}_{\lambda})
+=\arg\min_{\beta_0,\boldsymbol\beta}
+\left\{
+-\frac{1}{n}\ell(\beta_0,\boldsymbol\beta)
++\lambda\sum_{j=1}^{p}|\beta_j|
+\right\},
+\qquad \lambda\geq0.
+\]
 
-grid_kable(
-  or_table,
-  align = c("l", "r", "r", "r", "c", "r", "l"),
-  scale_down = TRUE
-)
-```
+The intercept is not penalized. Increasing $\lambda$ shrinks slope coefficients
+toward zero and may set weak coefficients exactly to zero, trading some bias for
+lower variance and a simpler predictive model. Because model performance depends
+on $\lambda$, it must be tuned inside the training resampling procedure. Standard
+Wald p-values from an ordinary GLM are not attached to these penalized estimates;
+LASSO is included here primarily as a predictive competitor.
 
-\begin{center}
-\small\textit{Table 5. Estimated odds ratios and 95\% Wald confidence intervals for all encoded predictors.}
-\end{center}
+At this point neither candidate is called the final model. The next section
+evaluates the complete GLM and LASSO procedures using leakage-free out-of-fold
+predictions before any factor-significance interpretation is performed.
 
-# Feature Importance and Marginal Impact Analysis
-
-To rigorously quantify which attributes most strongly influence a data professional's probability of earning a top-tier salary ($> \$150,000$ USD), we analyze both **multiplicative effect sizes (Odds Ratios)** and **additive changes in absolute probability (Average Marginal Effects)**:
-
-### 1. Relative Importance Ranking by Wald z-statistic
-
-```{r feature-importance-table}
-probs_train <- predict(logistic_model, type = "response")
-scale_factor <- mean(probs_train * (1 - probs_train)) # dP/dz = p*(1-p)*beta
-ame_values <- coef_mat[-1, "Estimate"] * scale_factor
-
-importance_ranking_df <- data.frame(
-  Feature = rownames(coef_mat)[-1],
-  Odds_Ratio = round(exp(coef_mat[-1, "Estimate"]), 3),
-  CI_95 = sprintf(
-    "[%.2f, %.2f]",
-    exp(coef_mat[-1, "Estimate"] - 1.96 * coef_mat[-1, "Std. Error"]),
-    exp(coef_mat[-1, "Estimate"] + 1.96 * coef_mat[-1, "Std. Error"])
-  ),
-  Wald_z = round(coef_mat[-1, "z value"], 2),
-  P_value = ifelse(coef_mat[-1, "Pr(>|z|)"] < 0.0001, "< 0.0001", sprintf("%.4f", coef_mat[-1, "Pr(>|z|)"])),
-  AME_Percent = sprintf("%+.1f%%", ame_values * 100)
-)
-importance_ranking_df <- importance_ranking_df[order(-abs(coef_mat[-1, "z value"])), ]
-row.names(importance_ranking_df) <- NULL
-
-grid_kable(
-  importance_ranking_df,
-  align = c("l", "r", "c", "r", "c", "r"),
-  scale_down = TRUE
-)
-```
-
-\begin{center}
-\small\textit{Table 6. Feature importance ranking sorted by absolute Wald $z$-score, with Average Marginal Effects (AME).}
-\end{center}
-
-```{r plot-forest-importance, echo=FALSE, fig.width=7.5, fig.height=5, fig.cap="Odds Ratios and 95% Confidence Intervals for Top 25% Salary Predictors"}
+```{r define-forest-importance, include=FALSE}
+draw_forest_importance <- function() {
 forest_labels_rmd <- c(
   "experience_levelEX" = "Experience: Executive (EX)",
   "job_categoryML/AI Engineer" = "Role: ML/AI Engineer",
@@ -508,42 +456,93 @@ legend("bottomright",
   pch = c(19, NA, NA), lty = c(NA, 1, 2), lwd = c(NA, 1, 1.5),
   col = c("navy", "royalblue", "firebrick"), bty = "n", cex = 0.8
 )
+}
 ```
 
-### 2. Substantive Insights and Triangulation with Continuous Regression
+# Cross-Validation, Cutoff Optimization, and Model Selection
 
-1. **Executive and Senior experience:** Relative to entry level, Executive
-   status has an estimated OR of `r format_or("experience_levelEX")`, while
-   Senior status has an OR of `r format_or("experience_levelSE")`. Their
-   probability-scale marginal-effect approximations are
-   `r sprintf("%+.1f", 100 * ame_values["experience_levelEX"])` and
-   `r sprintf("%+.1f", 100 * ame_values["experience_levelSE"])` percentage
-   points, respectively. This strongly corroborates the continuous OLS regression
-   results from Section 6, where Executive seniority produced the single largest
-   log-salary return ($+110\%$). In classification terms, this continuous elevation
-   directly propels Executive data professionals across the $\$150,000$ threshold.
-2. **Specialized high-value roles:** Relative to Data Analysts, ML/AI Engineers
-   have an estimated OR of `r format_or("job_categoryML/AI Engineer")`, and
-   Management/Lead roles have an OR of
-   `r format_or("job_categoryManagement/Lead")`. Their corresponding
-   probability-scale marginal-effect approximations are
-   `r sprintf("%+.1f", 100 * ame_values["job_categoryML/AI Engineer"])` and
-   `r sprintf("%+.1f", 100 * ame_values["job_categoryManagement/Lead"])`
-   percentage points. This mirrors the continuous salary hierarchy where ML/AI
-   Engineers commanded the highest role-based wage premium.
-3. **Geographic penalties:** Relative to US residence, the strongest supported
-   reductions are observed for Other countries (OR =
-   `r format_or("employee_residence_groupOther")`), Great Britain (OR =
-   `r format_or("employee_residence_groupGB")`), Canada (OR =
-   `r format_or("employee_residence_groupCA")`), and India (OR =
-   `r format_or("employee_residence_groupIN")`). Germany has a similarly low
-   point estimate, but its Wald interval includes 1. This spatial divergence is
-   fully consistent with the geographical disparity documented in the continuous
-   salary regression model.
+Before examining factor significance, we address generalizability and the
+class-imbalance problem ($\pi = 25.7\%$). We perform stratified 5-fold
+cross-validation to optimize the decision threshold and evaluate whether
+regularized shrinkage (LASSO) improves out-of-fold predictive discrimination.
 
-# Cross-Validation and Cutoff Selection
+## Two-Stage Tuning and Selection Protocol
 
-We perform a stratified 5-fold cross-validation. For each fold, preprocessing is fit strictly on the 4 training folds and applied to the validation fold.
+The two candidate specifications are now evaluated under a common outer
+validation design. LASSO additionally requires an inner tuning loop because its
+penalty strength $\lambda$ must be selected before it can generate an honest
+outer-fold prediction.
+
+It is important to distinguish three different quantities in this workflow:
+
+- **Model coefficients $\boldsymbol{\beta}$** determine the predicted
+  probabilities.
+- **The LASSO penalty $\lambda$** controls coefficient shrinkage and variable
+  selection. It applies only to LASSO.
+- **The classification cutoff $c$** converts probabilities into class labels.
+  It is not a regression coefficient and is optimized separately for each model.
+
+### Stage 1: Generate Leakage-Free Out-of-Fold Probabilities
+
+The training set is divided into five stratified outer folds. For each outer
+fold, its validation observations remain completely unavailable while the
+candidate model is fitted:
+
+\[
+\begin{aligned}
+\text{GLM:}\quad
+&\text{outer training}
+  \longrightarrow \widehat{\boldsymbol\beta}_{\mathrm{GLM}}
+  \longrightarrow \widehat p_{\mathrm{GLM,outer}},\\
+\text{LASSO:}\quad
+&\text{outer training}
+  \longrightarrow \text{inner 5-fold CV for }\lambda_{\min}
+  \longrightarrow \widehat{\boldsymbol\beta}_{\mathrm{LASSO}}(\lambda_{\min})
+  \longrightarrow \widehat p_{\mathrm{LASSO,outer}}.
+\end{aligned}
+\]
+
+Thus, LASSO receives an additional inner cross-validation loop inside every
+outer training partition. The value of $\lambda_{\min}$ may differ across outer
+folds; this is intentional because the outer loop evaluates the complete LASSO
+tuning procedure rather than a single penalty chosen using all training rows.
+The GLM does not require this inner loop.
+
+After all five outer folds have been processed, every training observation has
+exactly one prediction from a model that was not fitted on that observation.
+These predictions are pooled separately into a GLM OOF vector and a LASSO OOF
+vector.
+
+### Stage 2: Select a Separate Operating Cutoff for Each Model
+
+The same pre-specified F1-maximization rule is applied independently to the two
+OOF probability vectors:
+
+\[
+\begin{aligned}
+\{\widehat p_{\mathrm{GLM,OOF}}\}
+  &\longrightarrow c^*_{\mathrm{GLM}}=0.341,\\
+\{\widehat p_{\mathrm{LASSO,OOF}}\}
+  &\longrightarrow c^*_{\mathrm{LASSO}}=0.367.
+\end{aligned}
+\]
+
+Therefore, the models do **not** share a common cutoff, and $\lambda$ and $c$
+are not optimized as though they were the same parameter. LASSO first tunes
+$\lambda$ inside each outer training set to produce unbiased OOF probabilities;
+only after those probabilities have been assembled is its operating cutoff
+selected. The GLM cutoff is obtained independently from the GLM OOF predictions.
+
+### Model Selection and Finalization
+
+Each model is evaluated at its own locked OOF cutoff. Positive-class F1 is the
+pre-specified primary selection metric, while ROC--AUC and Brier score provide
+threshold-independent secondary evidence. The model family with the stronger
+primary result is then locked. Only the selected family is refitted on all 452
+training observations for coefficient inference, and its previously selected
+cutoff is carried unchanged to the independent test set.
+
+## Stratified Cross-Validation Setup
 
 **Why strict fold-local preprocessing?** Rare-residence grouping is learned from
 observed category counts. If the grouping rule were estimated once from all
@@ -646,20 +645,31 @@ for (f in seq_len(k_folds)) {
 
 ## Cutoff Optimization on Pooled Out-of-Fold Predictions
 
-### Theoretical Motivation: Why the Canonical 0.5 Threshold Fails
+### Why Optimize the Operating Cutoff Instead of Assuming 0.5?
 
-In standard logistic regression software, predicted probabilities $\hat{p}_i = \hat{P}(Y_i=1 \mid \mathbf{x}_i)$ are conventionally converted into binary classifications using the default decision threshold $\hat{Y}_i = \mathbf{1}(\hat{p}_i \ge 0.50)$. However, classical decision theory establishes that $c = 0.50$ is statistically optimal **only under two highly restrictive conditions**:
-1. A perfectly balanced 50/50 prior class distribution ($\pi = P(Y=1) = 0.50$), and
-2. Symmetric misclassification costs for false positives and false negatives ($C(\text{FP}) = C(\text{FN})$).
+Predicted probabilities $\hat p_i=P(Y_i=1\mid\mathbf{x}_i)$ are often converted
+to labels using $\widehat Y_i=\mathbf{1}(\hat p_i\geq0.5)$. For calibrated
+posterior probabilities, the 0.5 cutoff minimizes expected classification cost
+when false positives and false negatives have equal costs; it does **not** require
+a balanced class distribution because the class prevalence is already reflected
+in the posterior probability.
 
-Under Bayesian decision theory, the cost-minimizing classification cutoff $c^*$ satisfies:
-$$c^* = \frac{C(\text{FP}) \cdot (1 - \pi)}{C(\text{FP}) \cdot (1 - \pi) + C(\text{FN}) \cdot \pi}$$
+More generally, if a false positive costs $C(\mathrm{FP})$ and a false negative
+costs $C(\mathrm{FN})$, predict the positive class when
 
-In our analytical training sample, top-quartile earners constitute an imbalanced minority ($\pi = 25.7\%$, 116 positive cases out of 452). Applying the naive $c = 0.50$ threshold implicitly imposes an asymmetric cost ratio of:
-$$\frac{C(\text{FP})}{C(\text{FN})} = \frac{1 - \pi}{\pi} = \frac{0.743}{0.257} \approx 2.89$$
-This inadvertently penalizes false positives nearly three times more heavily than false negatives. Consequently, $c=0.50$ severely suppresses positive-class sensitivity (Recall), misclassifying over half of true top-tier earners as non-top-tier.
+\[
+C(\mathrm{FP})(1-\hat p_i)<C(\mathrm{FN})\hat p_i,
+\qquad\text{or equivalently}\qquad
+\hat p_i>\frac{C(\mathrm{FP})}{C(\mathrm{FP})+C(\mathrm{FN})}.
+\]
 
-To maximize practical analytical and economic utility, we evaluate candidate classification cutoffs across the empirical spectrum $[0, 1]$ using midpoint candidates derived from unique out-of-fold predicted probabilities.
+The present analysis does not claim a known monetary cost ratio. Instead, it
+pre-specifies positive-class F1 as the operational objective because top-tier
+earners form only 25.7\% of the training sample and both missed positives and
+false alerts matter. A cutoff of 0.5 is not generally optimal for F1, so the
+cutoff is estimated from pooled OOF predictions rather than from the independent
+test set. Candidate cutoffs are the midpoints between consecutive unique OOF
+probabilities, with 0 and 1 included as boundary cases.
 
 ### Optimization Criteria: $F_1$-Score vs. Youden's $J$
 
@@ -742,6 +752,9 @@ glm_thresholds <- find_optimal_thresholds(
 lasso_thresholds <- find_optimal_thresholds(
   oof_prob_lasso, train_data$is_top_tier
 )
+glm_metrics_at_05 <- calc_classification_metrics(
+  0.5, oof_prob_glm, train_data$is_top_tier
+)
 
 threshold_summary <- rbind(
   data.frame(
@@ -770,7 +783,7 @@ grid_kable(
 ```
 
 \begin{center}
-\small\textit{Table 6. Cutoffs selected from pooled out-of-fold predictions. Ties are resolved by choosing the candidate closest to 0.5.}
+\small\textit{Table 5. Cutoffs selected from pooled out-of-fold predictions. Ties are resolved by choosing the candidate closest to 0.5.}
 \end{center}
 
 ```{r plot-cutoff, echo=FALSE, fig.width=7, fig.height=4, fig.cap="Out-of-Fold Cutoff Optimization for F1 and Youden's J (Unregularized Logistic Model)"}
@@ -794,11 +807,11 @@ legend("bottomleft",
 ### Substantive Interpretation of Threshold Optimization Curves
 
 As visualized in Figure~\ref{fig:plot-cutoff}:
-- **The $F_1$ Trajectory (Solid Blue Line):** Starts near zero at $c \to 0$ (where precision is severely degraded by excessive false positives), climbs steeply to a well-defined global maximum at $c^* = 0.341$ with peak out-of-fold $F_1 = 0.645$ ($\text{Precision} = 55.6\%$, $\text{Recall} = 76.7\%$, $\text{Specificity} = 80.7\%$), and declines rapidly as $c \to 1$ (where recall collapses).
-- **The Youden's $J$ Trajectory (Dashed Orange Line):** Reaches its maximum at a slightly lower cutoff $c^* = 0.301$ with $J = 0.587$ ($\text{Recall} = 81.9\%$, $\text{Specificity} = 76.8\%$). Because Youden's index penalizes false alarms via specificity rather than precision, it accepts a moderate increase in false positives to capture additional high-earning individuals.
-- **Operating Trade-off Analysis:** Shifting from the naive default $c = 0.50$ down to the $F_1$-optimal threshold $c^* = 0.341$ boosts top-earner identification (Recall) by over $28$ percentage points (from $\approx 48\%$ to $76.7\%$) while preserving high specificity ($>80\%$). This proves that threshold tuning on cross-validated predictions is vital for imbalanced classification.
+- **The $F_1$ Trajectory (Solid Blue Line):** At $c=0$, every observation is classified as positive, giving $F_1 = `r sprintf("%.3f", glm_thresholds$all$F1[1])`$. The curve reaches its global maximum at $c^* = `r sprintf("%.3f", glm_thresholds$best_f1$Cutoff)`$ with OOF $F_1 = `r sprintf("%.3f", glm_thresholds$best_f1$F1)`$ ($\text{Precision} = `r scales::percent(glm_thresholds$best_f1$Precision, accuracy = 0.1)`$, $\text{Recall} = `r scales::percent(glm_thresholds$best_f1$Recall, accuracy = 0.1)`$, $\text{Specificity} = `r scales::percent(glm_thresholds$best_f1$Specificity, accuracy = 0.1)`$), and then declines as increasingly few observations are classified as positive.
+- **The Youden's $J$ Trajectory (Dashed Orange Line):** Reaches its maximum at a slightly lower cutoff $c^* = 0.264$ with $J = 0.558$ ($\text{Recall} = 79.3\%$, $\text{Specificity} = 76.5\%$). Because Youden's index penalizes false alarms via specificity rather than precision, it accepts a moderate increase in false positives to capture additional high-earning individuals.
+- **Operating Trade-off Analysis:** At $c=0.50$, OOF recall is `r scales::percent(glm_metrics_at_05$Recall, accuracy = 0.1)`. Moving to the F1-optimal cutoff raises recall to `r scales::percent(glm_thresholds$best_f1$Recall, accuracy = 0.1)`, an increase of `r sprintf("%.1f", 100 * (glm_thresholds$best_f1$Recall - glm_metrics_at_05$Recall))` percentage points, while specificity remains `r scales::percent(glm_thresholds$best_f1$Specificity, accuracy = 0.1)`. This quantifies the operating trade-off learned from the OOF training predictions.
 
-# Cross-Validation Model Selection
+## Cross-Validation Model Selection
 
 To prevent test-data contamination, model family selection is performed **strictly on cross-validation results** before touching the test set. Positive-class F1 is the pre-specified primary selection metric because the outcome is imbalanced and both missed top earners and false alerts matter.
 
@@ -855,7 +868,7 @@ grid_kable(cv_display, align = c("l", rep("r", 9)), scale_down = TRUE)
 ```
 
 \begin{center}
-\small\textit{Table 7. Full out-of-fold model comparison using training data only.}
+\small\textit{Table 6. Full out-of-fold model comparison using training data only.}
 \end{center}
 
 ```{r cv-model-selection-short}
@@ -878,7 +891,7 @@ grid_kable(cv_short, align = c("l", "r", "r", "l"), digits = 3)
 ```
 
 \begin{center}
-\small\textit{Table 8. Short comparison of the primary metric and key secondary metrics.}
+\small\textit{Table 7. Short comparison of the primary metric and key secondary metrics.}
 \end{center}
 
 ### Pre-specified Model Selection Decision:
@@ -894,6 +907,164 @@ a decisive performance gap; the GLM is selected because F1 was declared primary
 in advance.
 
 Therefore, **Unregularized Logistic Regression is locked as the final selected model family**.
+
+# Factor Significance and Effect Sizes of the Locked Model
+
+Only after the unregularized GLM has been selected do we refit it on all 452
+training observations and examine factor significance. The estimates below
+therefore belong to the locked model specification rather than to a model that
+is still competing in the selection stage. They quantify adjusted associations
+with top-tier salary status ($\geq \$150,000$ USD).
+
+```{r selected-glm-inference}
+logistic_train_data <- data.frame(
+  is_top_tier = train_data$is_top_tier,
+  train_predictors,
+  check.names = FALSE
+)
+
+logistic_model <- glm(
+  is_top_tier ~ .,
+  data = logistic_train_data,
+  family = binomial(link = "logit")
+)
+stopifnot(logistic_model$converged)
+
+summary(logistic_model)
+
+coef_mat <- coef(summary(logistic_model))
+crit_val <- qnorm(0.975)
+beta <- coef_mat[-1, "Estimate"]
+se <- coef_mat[-1, "Std. Error"]
+ci_low <- exp(beta - crit_val * se)
+ci_high <- exp(beta + crit_val * se)
+effect_stats <- data.frame(
+  Estimate = beta,
+  Std_Error = se,
+  Odds_Ratio = exp(beta),
+  CI_Lower = ci_low,
+  CI_Upper = ci_high,
+  P_Value = coef_mat[-1, "Pr(>|z|)"],
+  row.names = rownames(coef_mat)[-1]
+)
+
+format_or <- function(term) sprintf("%.3f", effect_stats[term, "Odds_Ratio"])
+format_ci <- function(term) {
+  sprintf(
+    "[%.3f, %.3f]",
+    effect_stats[term, "CI_Lower"],
+    effect_stats[term, "CI_Upper"]
+  )
+}
+format_p <- function(term) {
+  p_value <- effect_stats[term, "P_Value"]
+  if (p_value < 0.001) "$p < 0.001$" else sprintf("$p = %.4f$", p_value)
+}
+
+or_table <- data.frame(
+  Predictor = rownames(coef_mat)[-1],
+  Estimate = round(beta, 3),
+  Std_Error = round(se, 3),
+  Odds_Ratio = round(exp(beta), 3),
+  CI_95 = sprintf("[%.3f, %.3f]", ci_low, ci_high),
+  P_Value = format.pval(
+    coef_mat[-1, "Pr(>|z|)"], digits = 3, eps = 0.001
+  ),
+  Direction = ifelse(
+    ci_low > 1, "Higher odds",
+    ifelse(ci_high < 1, "Lower odds", "Uncertain")
+  )
+)
+
+grid_kable(
+  or_table,
+  align = c("l", "r", "r", "r", "c", "r", "l"),
+  scale_down = TRUE
+)
+```
+
+\begin{center}
+\small\textit{Table 8. Estimated odds ratios and 95\% Wald confidence intervals for the locked additive GLM.}
+\end{center}
+
+## Factor Importance and Probability-Scale Impact
+
+The locked model is interpreted using multiplicative effect sizes (odds ratios),
+Wald statistics, and probability-scale derivative approximations. Because the
+predictors are categorical contrasts, the probability-scale values are used as
+compact local impact summaries rather than exact discrete average marginal effects.
+
+```{r selected-feature-importance-table}
+probs_train <- predict(logistic_model, type = "response")
+scale_factor <- mean(probs_train * (1 - probs_train))
+ame_values <- coef_mat[-1, "Estimate"] * scale_factor
+
+importance_ranking_df <- data.frame(
+  Feature = rownames(coef_mat)[-1],
+  Odds_Ratio = round(exp(coef_mat[-1, "Estimate"]), 3),
+  CI_95 = sprintf(
+    "[%.2f, %.2f]",
+    exp(coef_mat[-1, "Estimate"] - 1.96 * coef_mat[-1, "Std. Error"]),
+    exp(coef_mat[-1, "Estimate"] + 1.96 * coef_mat[-1, "Std. Error"])
+  ),
+  Wald_z = round(coef_mat[-1, "z value"], 2),
+  P_value = ifelse(
+    coef_mat[-1, "Pr(>|z|)"] < 0.0001,
+    "< 0.0001",
+    sprintf("%.4f", coef_mat[-1, "Pr(>|z|)"])
+  ),
+  Probability_Derivative_Percent = sprintf("%+.1f%%", ame_values * 100)
+)
+importance_ranking_df <- importance_ranking_df[
+  order(-abs(coef_mat[-1, "z value"])),
+]
+row.names(importance_ranking_df) <- NULL
+
+grid_kable(
+  importance_ranking_df,
+  align = c("l", "r", "c", "r", "c", "r"),
+  scale_down = TRUE
+)
+```
+
+\begin{center}
+\small\textit{Table 9. Locked-model factors ranked by absolute Wald $z$-score, with probability-scale derivative approximations.}
+\end{center}
+
+```{r plot-forest-importance, echo=FALSE, fig.width=7.5, fig.height=5, fig.cap="Odds Ratios and 95% Confidence Intervals for the Locked Top-25% Salary Model"}
+draw_forest_importance()
+```
+
+## Substantive Interpretation
+
+1. **Executive and Senior experience:** Relative to entry level, Executive
+   status has an estimated OR of `r format_or("experience_levelEX")`, while
+   Senior status has an OR of `r format_or("experience_levelSE")`. Their
+   probability-scale derivative approximations are
+   `r sprintf("%+.1f", 100 * ame_values["experience_levelEX"])` and
+   `r sprintf("%+.1f", 100 * ame_values["experience_levelSE"])` percentage
+   points, respectively. The large Executive interval reflects sparse cases, so
+   its direction is more reliable than its exact magnitude.
+2. **Specialized high-value roles:** Relative to Data Analysts, ML/AI Engineers
+   have an estimated OR of `r format_or("job_categoryML/AI Engineer")`, and
+   Management/Lead roles have an OR of
+   `r format_or("job_categoryManagement/Lead")`. Their corresponding
+   probability-scale derivative approximations are
+   `r sprintf("%+.1f", 100 * ame_values["job_categoryML/AI Engineer"])` and
+   `r sprintf("%+.1f", 100 * ame_values["job_categoryManagement/Lead"])`
+   percentage points.
+3. **Geographic penalties:** Relative to US residence, the strongest supported
+   reductions are observed for Other countries (OR =
+   `r format_or("employee_residence_groupOther")`), Great Britain (OR =
+   `r format_or("employee_residence_groupGB")`), Canada (OR =
+   `r format_or("employee_residence_groupCA")`), and India (OR =
+   `r format_or("employee_residence_groupIN")`). Germany has a similarly low
+   point estimate, but its Wald interval includes 1.
+
+Overall, the locked logistic model broadly reinforces the continuous salary
+analysis: experience, specialized job roles, and geography remain important
+adjusted correlates. The two models answer different questions, so agreement in
+direction should not be interpreted as identical effect sizes or causal evidence.
 
 # Independent Test-Set Evaluation
 
@@ -933,7 +1104,7 @@ grid_kable(confusion_display, align = c("l", "r", "r"))
 ```
 
 \begin{center}
-\small\textit{Table 9. Confusion matrix on the independent test set at the locked cutoff.}
+\small\textit{Table 10. Confusion matrix on the independent test set at the locked cutoff.}
 \end{center}
 
 ```{r test-metrics}
@@ -988,7 +1159,7 @@ grid_kable(test_metrics_summary, align = c("l", "r", "l"))
 ```
 
 \begin{center}
-\small\textit{Table 10. Independent test-set performance of the selected model and relevant null benchmarks.}
+\small\textit{Table 11. Independent test-set performance of the selected model and relevant null benchmarks.}
 \end{center}
 
 ```{r test-roc-pr-plots, echo=FALSE, fig.width=9, fig.height=4, out.width='100%', fig.cap="Independent test-set ROC and precision--recall curves."}
@@ -1144,7 +1315,7 @@ grid_kable(
 ```
 
 \begin{center}
-\small\textit{Table 11. Post-hoc descriptive test comparison; only the unregularized GLM is the pre-selected final model.}
+\small\textit{Table 12. Post-hoc descriptive test comparison; only the unregularized GLM is the pre-selected final model.}
 \end{center}
 
 LASSO has a slightly higher descriptive test F1
@@ -1355,7 +1526,7 @@ grid_kable(dup_comparison_summary, align = c("l", "c", "c"), longtable = TRUE)
 ```
 
 \begin{center}
-\small\textit{Table 12. Descriptive sensitivity comparison of deduplicated data and data retaining exact duplicate rows.}
+\small\textit{Table 13. Descriptive sensitivity comparison of deduplicated data and data retaining exact duplicate rows.}
 \end{center}
 
 ### Duplicate-Sensitivity Interpretation
@@ -1468,7 +1639,7 @@ Evaluated on an independent, untouched test set ($N=`r nrow(test_data)`$):
 - **Probability Calibration**: **Brier Score =
   $`r sprintf("%.3f", test_metric_values["Brier"])`$** and **Log-Loss =
   $`r sprintf("%.3f", test_metric_values["Log_Loss"])`$**. Both improve on the
-  null benchmarks reported in Table 10, although the small test set limits the
+  null benchmarks reported in Table 11, although the small test set limits the
   precision of calibration conclusions.
 
 \begin{quote}

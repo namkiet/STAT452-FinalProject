@@ -594,75 +594,149 @@ the extensions were investigated after the original test set had been examined.
 
 \begin{table}[H]
   \centering
-  \small
-  \begin{tabular}{llrr}
-    \toprule
-    \textbf{Contrast} & \textbf{Estimator} & \textbf{OR} & \textbf{95\% CI} \\
-    \midrule
-    Mid vs Entry & GLM & 4.530 & $[1.084,\ 18.935]$ \\
-                 & Firth & 3.616 & $[1.071,\ 16.060]$ \\
-    Senior vs Entry & GLM & 13.619 & $[3.257,\ 56.950]$ \\
-                    & Firth & 10.237 & $[3.065,\ 45.537]$ \\
-    Executive vs Entry & GLM & 72.817 & $[11.180,\ 474.282]$ \\
-                       & Firth & 46.504 & $[9.008,\ 301.947]$ \\
-    ML/AI Engineer vs Analyst & GLM & 19.228 & $[5.798,\ 63.768]$ \\
-                              & Firth & 15.600 & $[5.137,\ 51.199]$ \\
-    Non-Full-Time vs Full-Time & GLM & 0.353 & $[0.023,\ 5.309]$ \\
-                               & Firth & 0.473 & $[0.032,\ 5.165]$ \\
-    \bottomrule
-  \end{tabular}
-  \caption{Ordinary and Firth logistic estimates for sparse or substantively important contrasts}
-  \label{tab:a1-app-firth-comparison}
-\end{table}
+  \begin{minipage}[t]{0.46\textwidth}
+    \vspace{0pt}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{1.2pt}
+    \begin{tabular}{llrr}
+      \toprule
+      \textbf{Contrast} & \textbf{Estimator} & \textbf{OR} & \textbf{95\% CI} \\
+      \midrule
+      Mid vs Entry & GLM & 4.530 & $[1.084,\ 18.935]$ \\
+                   & Firth & 3.616 & $[1.071,\ 16.060]$ \\
+      Senior vs Entry & GLM & 13.619 & $[3.257,\ 56.950]$ \\
+                      & Firth & 10.237 & $[3.065,\ 45.537]$ \\
+      Executive vs Entry & GLM & 72.817 & $[11.180,\ 474.282]$ \\
+                         & Firth & 46.504 & $[9.008,\ 301.947]$ \\
+      ML/AI vs Analyst & GLM & 19.228 & $[5.798,\ 63.768]$ \\
+                       & Firth & 15.600 & $[5.137,\ 51.199]$ \\
+      Non-FT vs FT & GLM & 0.353 & $[0.023,\ 5.309]$ \\
+                   & Firth & 0.473 & $[0.032,\ 5.165]$ \\
+      \bottomrule
+    \end{tabular}
+    \caption{Ordinary vs.\ Firth estimates for sparse contrasts}
+    \label{tab:a1-app-firth-comparison}
+  \end{minipage}%
+  \hfill
+  \begin{minipage}[t]{0.50\textwidth}
+    \vspace{0pt}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{2pt}
+    \begin{tabular}{lrrrr}
+      \toprule
+      \textbf{Specification} & \textbf{Par.} & \textbf{AIC} & \textbf{BIC} & \textbf{Dev.} \\
+      \midrule
+      Additive GLM (Baseline) & 20 & 376.86 & 459.13 & 336.86 \\
+      Exp $\times$ Remote GLM & 26 & 380.98 & 487.94 & 328.98 \\
+      \bottomrule
+    \end{tabular}
+    \caption{Seniority $\times$ remote work LRT ($p=0.247$)}
+    \label{tab:a1-app-interaction-summary}
+    \vspace{8pt}
 
-Firth penalization shrinks the most extreme estimates and narrows several intervals,
-particularly for Executive experience, without changing the main substantive ordering.
-It therefore addresses sparse-data bias more directly than interpreting an unstable
-maximum-likelihood point estimate at face value.
+    \begin{tabular}{lrrrrr}
+      \toprule
+      \textbf{Data Sample} & \textbf{F1} & \textbf{AUC} & \textbf{PR} & \textbf{Brier} & \textbf{Loss} \\
+      \midrule
+      Dedup. ($N=565$) & 0.615 & 0.875 & 0.698 & 0.125 & 0.372 \\
+      Raw ($N=607$) & 0.640 & 0.845 & 0.652 & 0.132 & 0.403 \\
+      \bottomrule
+    \end{tabular}
+    \caption{Test sensitivity to retaining duplicate rows}
+    \label{tab:a1-app-logistic-duplicates}
+  \end{minipage}
+\end{table}
 
 \begin{table}[H]
   \centering
-  \small
-  \resizebox{\textwidth}{!}{%
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \resizebox{0.96\textwidth}{!}{%
   \begin{tabular}{lrrrrrrrrrr}
     \toprule
-    \textbf{Model} & \textbf{Cutoff} & \textbf{Accuracy} & \textbf{Precision} &
+    \textbf{Model Extension} & \textbf{Cutoff} & \textbf{Accuracy} & \textbf{Precision} &
     \textbf{Recall} & \textbf{Specificity} & \textbf{F1} & \textbf{ROC--AUC} &
     \textbf{PR--AUC} & \textbf{Brier} & \textbf{Log-loss} \\
     \midrule
-    Additive GLM & 0.341 & 0.783 & 0.556 & 0.767 & 0.789 & 0.645 & 0.817 & 0.631 & 0.139 & 0.590 \\
-    Firth logistic & 0.278 & 0.772 & 0.537 & 0.810 & 0.759 & 0.646 & 0.828 & 0.634 & 0.138 & 0.435 \\
+    \multicolumn{11}{l}{\textit{Panel A: 5-Fold Cross-Validation on Training Sample ($N_{\mathrm{train}}=452$)}} \\
+    Additive GLM (Baseline) & 0.341 & 0.783 & 0.556 & 0.767 & 0.789 & 0.645 & 0.817 & 0.631 & 0.139 & 0.590 \\
+    Firth Logistic & 0.278 & 0.772 & 0.537 & 0.810 & 0.759 & 0.646 & 0.828 & 0.634 & 0.138 & 0.435 \\
     Experience $\times$ Remote Ratio & 0.247 & 0.772 & 0.538 & 0.802 & 0.762 & 0.644 & 0.795 & 0.566 & 0.146 & 0.771 \\
-    XGBoost & 0.230 & 0.673 & 0.431 & 0.862 & 0.607 & 0.575 & 0.770 & 0.496 & 0.159 & 0.477 \\
+    XGBoost Benchmark & 0.230 & 0.673 & 0.431 & 0.862 & 0.607 & 0.575 & 0.770 & 0.496 & 0.159 & 0.477 \\
+    \midrule
+    \multicolumn{11}{l}{\textit{Panel B: Descriptive Evaluation on Independent Test Set ($N_{\mathrm{test}}=113$)}} \\
+    Additive GLM (Locked) & 0.341 & 0.779 & 0.556 & 0.690 & 0.810 & 0.615 & 0.875 & 0.698 & 0.125 & 0.372 \\
+    Firth Logistic & 0.278 & 0.779 & 0.552 & 0.724 & 0.798 & 0.627 & 0.876 & 0.698 & 0.126 & 0.375 \\
+    Experience $\times$ Remote Ratio & 0.247 & 0.761 & 0.525 & 0.724 & 0.774 & 0.609 & 0.867 & 0.672 & 0.134 & 0.404 \\
+    XGBoost Benchmark & 0.230 & 0.761 & 0.524 & 0.759 & 0.762 & 0.620 & 0.852 & 0.640 & 0.144 & 0.449 \\
     \bottomrule
   \end{tabular}%
   }
-  \caption{Common out-of-fold training comparison of proposed logistic extensions}
-  \label{tab:a1-app-logistic-oof}
+  \caption{Out-of-fold training and post-hoc test performance of primary model extensions}
+  \label{tab:a1-app-logistic-extensions-combined}
 \end{table}
 
-The Experience $\times$ Remote Ratio block was not jointly significant
-($p=0.247$) and increased both AIC (376.86 to 380.98) and BIC (459.13 to 487.94).
-The XGBoost SHAP ranking placed experience, residence, and remote ratio first, but the
-tree benchmark was not predictively competitive. Firth achieved the strongest OOF
-metrics only marginally and is best viewed here as an inferential robustness method.
-
-\begin{table}[H]
+\bigskip
+\noindent
+\begin{minipage}{\linewidth}
   \centering
-  \small
-  \begin{tabular}{lrrrrr}
-    \toprule
-    \textbf{Data specification} & \textbf{F1} & \textbf{ROC--AUC} &
-    \textbf{PR--AUC} & \textbf{Brier} & \textbf{Log-loss} \\
-    \midrule
-    Deduplicated primary analysis & 0.615 & 0.875 & 0.698 & 0.125 & 0.372 \\
-    Duplicates retained & 0.640 & 0.845 & 0.652 & 0.132 & 0.403 \\
-    \bottomrule
-  \end{tabular}
-  \caption{Test-set sensitivity to retaining duplicate profiles}
-  \label{tab:a1-app-logistic-duplicates}
-\end{table}
+  \begin{minipage}[t]{0.45\linewidth}
+    \vspace{0pt}
+    \centering
+    \footnotesize
+    \setlength{\tabcolsep}{2pt}
+    \begin{tabular}{lrrrr}
+      \toprule
+      \textbf{Feature Group} & \textbf{Max $|z|$} & \textbf{GLM} & \textbf{SHAP} & \textbf{XGB} \\
+      \midrule
+      Experience level & 4.485 & 3 & 0.535 & 1 \\
+      Residence & 5.089 & 1 & 0.467 & 2 \\
+      Remote ratio & 1.893 & 4 & 0.349 & 3 \\
+      Job category & 4.833 & 2 & 0.277 & 4 \\
+      Company size & 1.566 & 5 & 0.185 & 5 \\
+      Work year & 0.913 & 6 & 0.058 & 6 \\
+      Employment type & 0.753 & 7 & 0.000 & 7 \\
+      \bottomrule
+    \end{tabular}
+    \captionof{table}{Grouped rankings: GLM vs XGB}
+    \label{tab:a1-app-shap-comparison}
+  \end{minipage}%
+  \hfill
+  \begin{minipage}[t]{0.52\linewidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{figures/activity1/logistic/logistic_xgb_shap_importance.pdf}
+    \captionof{figure}{XGBoost TreeSHAP group importance}
+    \label{fig:a1-app-xgb-shap}
+  \end{minipage}
+\end{minipage}
+\bigskip
 
-Retaining duplicates increased threshold-dependent F1 but worsened discrimination and
-probability-quality metrics. Because 13 test profiles then matched a training profile,
-the deduplicated analysis remains the defensible primary result.
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/activity1/logistic/logistic_test_roc.pdf}
+    \caption{ROC curve ($\mathrm{AUC}=0.875$)}
+    \label{fig:a1-app-test-roc}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/activity1/logistic/logistic_test_pr.pdf}
+    \caption{PR curve ($\mathrm{AUC}=0.698$)}
+    \label{fig:a1-app-test-pr}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/activity1/logistic/logistic_test_calibration.pdf}
+    \caption{Calibration curve}
+    \label{fig:a1-app-test-cal}
+  \end{subfigure}
+  \caption{Complete out-of-sample diagnostic evaluation on the independent holdout test set ($N=113$): (a) ROC discrimination, (b) Precision--Recall trade-off, and (c) binned probability calibration}
+  \label{fig:a1-app-test-diagnostics-3panel}
+\end{figure}
+

@@ -119,9 +119,6 @@ The distribution is dominated by Windows laptops and by major manufacturers Dell
   \label{fig:a2-app-extra-scatterplots}
 \end{figure}
 
-\subsection{Multiple Linear Regression Supporting Tables and Diagnostics}
-\label{sec:a2-app-regression}
-
 \subsection{RAM-TypeName ANCOVA Details}
 \label{sec:a2-app-ancova}
 
@@ -130,10 +127,13 @@ are documented in \texttt{activity2/src/activity2\_ancova.Rmd} and its rendered 
 report retains the selected scale comparison, omnibus interaction test, and conditional predictions;
 the source output provides the complete diagnostic and post-hoc details.
 
+\subsection{Multiple Linear Regression Supporting Tables and Diagnostics}
+\label{sec:a2-app-regression}
+
 \subsubsection{Baseline Model and Exact Alias Diagnosis}
 \label{sec:a2-app-alias}
 
-The   -predictor baseline OLS model on the training set is detailed in \cref{tab:a2-app-baseline-coef}.
+The 33-predictor baseline OLS model on the training set is detailed in \cref{tab:a2-app-baseline-coef}.
 The coefficient for \texttt{OpSysmacOS} is aliased ($\text{NA}$) because macOS is exclusively available
 on Apple hardware.
 
