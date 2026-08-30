@@ -1,46 +1,26 @@
-\section{Discussion and Conclusions}
-\label{sec:a2-discussion-conclusion}
+\section{Summary}
 
-\subsection{Conclusion for RQ2: RAM--TypeName Interaction}
-The exploratory analysis and diminishing-returns reasoning motivated the use of $\log(\text{RAM})$;
-the fitted comparison supported this choice, improving adjusted $R^2$ from 0.651 to 0.688, reducing
-the residual standard error from 0.366 to 0.346, and lowering AIC from 1070.25 to 926.55. The final
-model used $\log(\text{Price})$ and the interaction between $\texttt{TypeName}$ and centered
-$\log(\text{RAM})$. Because the variance tests rejected homoscedasticity, inference used HC3 robust
-standard errors.
+The main findings are summarized by research question:
+\begin{itemize}[leftmargin=1.5em,itemsep=4pt,topsep=3pt]
+  \item \textbf{RQ1 --- RAM--TypeName Interaction.} The ANCOVA-style interaction model provides robust evidence that the RAM--price slope differs across laptop types. TypeName comparisons should therefore be made at a specified RAM level rather than reported as one universal adjusted price difference. The log-RAM specification reflects diminishing returns, while sparse TypeName--RAM combinations limit extrapolation.
 
-The five interaction coefficients were jointly significant under the HC3 Wald test,
-$\chi^2(5)=49.264$, $p<.001$. We therefore reject $H_0$: the RAM--price slope is not common across
-laptop types. This does not imply one universal price premium for a laptop type. Instead, the price
-difference between types depends on the RAM level being compared. For example, at RAM = 8 GB the
-model predicts geometric-mean prices of €882 for Notebook and €2,009 for Workstation; at RAM = 16 GB,
-the corresponding predictions are €1,555 and €2,651. These are conditional model comparisons, not
-causal effects.
-
-The conclusion is limited by the joint support of the data. Workstation listings occur only at RAM = 8
-and 16 GB, and Netbook has only one observation at RAM = 16 GB. Consequently, predictions at rare
-high-RAM cells should be treated as exploratory rather than reliable cross-type market comparisons.
-
-\subsection{Discussion of Continuous Regression Findings (RQ3)}
-The empirical results directly address the primary continuous regression questions:
-\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
-  \item \textbf{Dominant Price Drivers:} Standardized effect sizes ($|\beta^*|$) confirm that \textbf{RAM capacity} ($|\beta^*| = 0.229$) and \textbf{SSD storage} ($|\beta^*| = 0.209$) exert the strongest independent upward pressure on price, exceeding the standardized contributions of display density (\textbf{PPI}, $|\beta^*| = 0.068$) and \textbf{screen size} ($|\beta^*| = 0.053$).
-  \item \textbf{Ceteris Paribus Marginal Dollar Shifts:} Holding all other specifications constant, upgrading by $+8$\,GB RAM (at a baseline 256\,GB SSD) generates an estimated $+18.11\%$ marginal price return (+€181.12 on a €1,000 base), expanding SSD by $+256$\,GB (at a baseline 8\,GB RAM) yields $+13.50\%$ (+€134.98), and increasing display density by $+50$\,PPI adds $+5.02\%$ (+€50.17). Upgrading processor tiers from Entry Intel to Core i3 adds $+4.95\%$ (+€49.48), from Core i3 to Core i5 adds $+7.31\%$ (+€73.07), and from Core i5 to Core i7 adds $+12.82\%$ (+€128.20).
-  \item \textbf{Automated Interaction Discovery \& Synergies:} 10-fold LassoCV across the complete degree-2 interaction space identified 121 active interaction terms, capturing form-factor weight premiums ($\text{TypeNameUltrabook}\times\text{Weight}$) and architectural processor synergies ($\text{Cpu\_brand}\times\text{Ram\_GB}$).
-  \item \textbf{Out-of-Sample Predictive Generalization:} Evaluated on an untouched holdout test set ($N = 255$), the Post-Lasso OLS model maintains an average absolute error of \textbf{€204.08} (RMSE \textbf{€303.26}, MAPE \textbf{18.94\%}) and explains \textbf{77.19\%} of actual price variance on the Euro scale (\textbf{83.21\%} on the log scale).
+  \item \textbf{RQ2 --- Hardware Drivers and Prediction.} The linear-regression analysis identifies RAM and SSD capacity as the strongest standardized hardware associations with price. The significant RAM--SSD interaction supports diminishing marginal returns when both components are expanded together. The post-Lasso model captures additional interactions and improves prediction, but its larger interaction structure makes individual effects less directly interpretable.
 \end{itemize}
 
-\subsection{Methodological Strengths and Robustness}
-The continuous regression workflow incorporates several methodological safeguards:
-\begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=*]
-  \item \textbf{Strict Pre-Split Leakage Prevention:} All scaling factors, Box--Cox profile maximum likelihood estimation ($\hat{\lambda} = 0.111$), and categorical pooling rules were learned solely from the training partition ($N = 1{,}020$).
-  \item \textbf{Comprehensive Assumption Diagnostics:} Residual independence ($d = 1.9670$) and linearity ($F = 0.726, p = 0.9982$) were verified, while heteroscedasticity was resolved using MacKinnon--White HC3 robust covariance inference.
-  \item \textbf{Sensitivity Stability:} Influence diagnostics demonstrated that no single observation dominates the design space ($D_{\max} = 0.0872 \ll 1.0$), and studentized residual outliers ($|r^*| > 3.0$) represent less than 0.5\% of the sample (5 / 1020 cases).
-\end{enumerate}
+\subsection{Recommendations}
 
-\subsection{Limitations and Scope of Inference}
-\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
-  \item \textbf{Static Cross-Sectional Listing Data:} The dataset reflects 2020 listed retail prices rather than executed transaction prices, omitting temporal depreciation dynamics and consumer discount promotions.
-  \item \textbf{Unobserved Premium Attributes:} Build quality materials (e.g., CNC aluminum vs.\ plastic chassis), thermal headroom, battery capacity (Wh), and warranty service tiers are unmeasured in the raw listings, contributing to the unexplained residual variation ($\sim 22.8\%$).
-  \item \textbf{Interpretability vs.\ Predictability Trade-off:} While the Post-Lasso specification achieves superior out-of-sample predictive accuracy ($R^2 = 77.19\%$, $\text{MAE} = \text{€}204.08$) by capturing 122 hardware synergies, it drastically reduces structural interpretability. Global main-effect estimates become highly collinear with interaction cross-products, making it difficult to isolate the pure marginal value of individual components outside of specific, predefined baseline configurations.
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+  \item \textbf{ANCOVA interpretation:} Report TypeName differences conditionally at clearly stated RAM values and use HC3-robust inference for the interaction model.
+  \item \textbf{Price modeling:} Retain the parsimonious log-price regression as the main interpretable specification. Use the post-Lasso model as a predictive extension rather than as the primary source of isolated hardware effects.
+  \item \textbf{Data support:} Avoid strong conclusions for TypeName--RAM combinations with very few observations, especially rare high-RAM cells.
 \end{itemize}
+
+\subsection{Limitations and Further Work}
+
+\paragraph{Limitations.}
+The dataset contains observational listed prices rather than completed transaction prices, so the reported relationships are adjusted associations rather than causal effects. Some TypeName--RAM cells are sparse, and important price determinants such as build quality, battery capacity, thermals, warranty, and promotional discounts are not observed. The post-Lasso specification also trades structural interpretability for predictive flexibility.
+
+\smallskip
+
+\paragraph{Further Work.}
+Future analysis should collect larger samples with broader support across laptop types and RAM levels, validate the selected models on a temporally or externally held-out dataset, and add omitted product attributes. A hierarchical or partially pooled interaction model could provide more stable conditional estimates for sparse TypeName--RAM combinations.
