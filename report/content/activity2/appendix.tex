@@ -409,6 +409,53 @@ assumptions on the final model specification.
   \label{fig:a2-app-diagnostics}
 \end{figure}
 
+\subsection{Comprehensive Marginal Price Return Matrix}
+\label{sec:a2-app-marginal}
+
+\Cref{tab:a2-app-full-marginal} reports the comprehensive 13-scenario marginal upgrade evaluations
+under the final Post-Lasso specification conditional on a standard €1,000 reference laptop.
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.06}
+  \resizebox{0.95\textwidth}{!}{%
+  \begin{tabular}{|p{0.56\textwidth}|c|c|}
+    \hline
+    \textbf{Component Upgrade Package} & \textbf{Percentage Shift (\%)} & \textbf{Marginal Shift on €1,000 Base} \\
+    \hline
+    +4 GB RAM Expansion (Baseline 256GB SSD) & +8.68\% & +€86.79 \\
+    \hline
+    \textbf{+8 GB RAM Expansion (Baseline 256GB SSD)} & \textbf{+18.11\%} & \textbf{+€181.12} \\
+    \hline
+    +16 GB RAM Expansion (Baseline 256GB SSD) & +39.50\% & +€395.04 \\
+    \hline
+    +128 GB SSD Expansion (Baseline 8GB RAM) & +6.54\% & +€65.35 \\
+    \hline
+    \textbf{+256 GB SSD Expansion (Baseline 8GB RAM)} & \textbf{+13.50\%} & \textbf{+€134.98} \\
+    \hline
+    +512 GB SSD Expansion (Baseline 8GB RAM) & +28.82\% & +€288.18 \\
+    \hline
+    +20 PPI Display Sharpening (HD $\rightarrow$ FHD) & +1.98\% & +€19.77 \\
+    \hline
+    \textbf{+50 PPI Display Sharpening (FHD $\rightarrow$ QHD)} & \textbf{+5.02\%} & \textbf{+€50.17} \\
+    \hline
+    CPU Upgrade: Entry Intel $\rightarrow$ Core i3 & +4.95\% & +€49.48 \\
+    \hline
+    \textbf{CPU Upgrade: Core i3 $\rightarrow$ Core i5} & \textbf{+7.31\%} & \textbf{+€73.07} \\
+    \hline
+    \textbf{CPU Upgrade: Core i5 $\rightarrow$ Core i7} & \textbf{+12.82\%} & \textbf{+€128.20} \\
+    \hline
+    Form Factor: -0.5 kg Weight Reduction & -0.15\% & -€1.48 \\
+    \hline
+    Form Factor: +0.5 kg Weight Increase & +0.15\% & +€1.48 \\
+    \hline
+  \end{tabular}
+  }
+  \caption{Comprehensive ceteris paribus marginal price returns for 13 standardized hardware upgrade packages}
+  \label{tab:a2-app-full-marginal}
+\end{table}
+
 \subsection{Reproducibility and Analysis Files}
 \label{sec:a2-app-reproducibility}
 
@@ -417,5 +464,5 @@ The complete computational pipelines and reproducible source scripts are maintai
   \item \textbf{Data Preprocessing:} \href{../../activity2/src/activity2_preprocess.Rmd}{\texttt{activity2/src/activity2\_preprocess.Rmd}}
   \item \textbf{Exploratory Analysis:} \href{../../activity2/src/activity2_eda.Rmd}{\texttt{activity2/src/activity2\_eda.Rmd}}
   \item \textbf{Factorial ANOVA:} \href{../../activity2/src/activity2_anova.Rmd}{\texttt{activity2/src/activity2\_anova.Rmd}}
-  \item \textbf{Multiple Linear Regression:} \href{../../src/task2_linear.Rmd}{\texttt{src/task2\_linear.Rmd}}
+  \item \textbf{Multiple Linear Regression:} \href{../../activity2/src/activity2_linear.Rmd}{\texttt{activity2/src/activity2\_linear.Rmd}}
 \end{itemize}

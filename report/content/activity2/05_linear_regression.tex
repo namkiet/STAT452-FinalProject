@@ -244,30 +244,20 @@ Because the response is logarithmic, proportionate price shifts for an increment
   \Delta\% = \left(\exp\left(\hat{\beta}_{\text{raw}} \cdot \Delta X\right) - 1\right) \times 100\%.
 \end{equation}
 
-\noindent\textbf{Methodological Caveat on Baseline Dependency:} In an additive specification, individual component elasticities are invariant across configurations. Under the dense 122-feature Post-Lasso interaction architecture, however, the marginal returns of any given specification (such as RAM or SSD) are mathematically coupled to other attributes (CPU architecture, form factor, and weight). Consequently, the percentage price shifts presented in \cref{tab:a2-marginal-shifts} are evaluated strictly conditional on a representative reference baseline (e.g., standard 15.6-inch display, 2.0\,kg weight, Dell manufacturer, Notebook form factor). Shifting this reference baseline will systematically alter the local marginal returns.
+\noindent\textbf{Baseline Dependency Caveat:} Under the dense 122-feature Post-Lasso architecture, component marginal returns depend on interacting attributes (CPU, form factor, weight). Percentage price shifts in \cref{tab:a2-marginal-shifts} are evaluated conditional on a representative reference baseline (15.6-inch display, 2.0\,kg weight, Dell, Notebook form factor). Shifting this reference configuration alters local returns.
 
 \begin{table}[H]
   \centering
   \small
   \renewcommand{\arraystretch}{1.08}
-  \resizebox{\textwidth}{!}{%
-  \begin{tabular}{|p{0.56\textwidth}|c|c|}
+  \resizebox{0.95\textwidth}{!}{%
+  \begin{tabular}{|p{0.55\textwidth}|c|c|}
     \hline
     \textbf{Component Upgrade Package} & \textbf{Percentage Shift (\%)} & \textbf{Marginal Shift on €1,000 Base} \\
     \hline
-    +4 GB RAM Expansion (Baseline 256GB SSD) & +8.68\% & +€86.79 \\
-    \hline
     \textbf{+8 GB RAM Expansion (Baseline 256GB SSD)} & \textbf{+18.11\%} & \textbf{+€181.12} \\
     \hline
-    +16 GB RAM Expansion (Baseline 256GB SSD) & +39.50\% & +€395.04 \\
-    \hline
-    +128 GB SSD Expansion (Baseline 8GB RAM) & +6.54\% & +€65.35 \\
-    \hline
     \textbf{+256 GB SSD Expansion (Baseline 8GB RAM)} & \textbf{+13.50\%} & \textbf{+€134.98} \\
-    \hline
-    +512 GB SSD Expansion (Baseline 8GB RAM) & +28.82\% & +€288.18 \\
-    \hline
-    +20 PPI Display Sharpening (HD $\rightarrow$ FHD) & +1.98\% & +€19.77 \\
     \hline
     \textbf{+50 PPI Display Sharpening (FHD $\rightarrow$ QHD)} & \textbf{+5.02\%} & \textbf{+€50.17} \\
     \hline
@@ -279,11 +269,9 @@ Because the response is logarithmic, proportionate price shifts for an increment
     \hline
     Form Factor: -0.5 kg Weight Reduction & -0.15\% & -€1.48 \\
     \hline
-    Form Factor: +0.5 kg Weight Increase & +0.15\% & +€1.48 \\
-    \hline
   \end{tabular}
   }
-  \caption{Ceteris paribus marginal price returns for standardized hardware upgrade packages}
+  \caption{Key ceteris paribus marginal price returns for representative upgrade packages (Full 13-package matrix in \cref{tab:a2-app-full-marginal})}
   \label{tab:a2-marginal-shifts}
 \end{table}
 
