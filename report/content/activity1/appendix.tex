@@ -676,6 +676,7 @@ The following materials document the six advanced methodological improvements ev
 \begin{table}[H]
   \centering
   \small
+  \resizebox{\textwidth}{!}{%
   \begin{tabular}{|c|r|r|c|c|}
     \hline
     \textbf{Confidence Level ($1-\alpha$)} & \textbf{Half-Width ($\pm$ USD)} & \textbf{Total Width (USD)} & \textbf{Empirical Test Coverage} & \textbf{Theoretical Guarantee} \\
@@ -684,7 +685,8 @@ The following materials document the six advanced methodological improvements ev
     \hline
     95.0\% & \$90,128.40 & \$180,256.80 & \textbf{93.8\%} & $\ge 95.0\%$ \\
     \hline
-  \end{tabular}
+  \end{tabular}%
+  }
   \caption{Split conformal distribution-free prediction interval widths and test coverage}
   \label{tab:a1-app-conformal}
 \end{table}
