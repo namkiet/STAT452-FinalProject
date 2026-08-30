@@ -1,7 +1,72 @@
 \section{Activity 2 Supplementary Material}
+\label{sec:a2-app-activity}
 
-\subsection{Sample Composition}
-\label{sec:a2-app-composition}
+\subsection{Data Preprocessing and Categorical Encodings}
+\label{sec:a2-app-preprocessing}
+
+The raw \texttt{laptop\_price.csv} dataset contained 1,303 records and 13 columns. Data auditing
+confirmed zero missing values and zero blank cells. Removing the identifier \texttt{laptop\_ID}
+identified 28 identical duplicate specifications; deduplication left $N = 1{,}275$ unique laptop
+configurations.
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{|l|l|}
+    \hline
+    \textbf{Categorical Factor} & \textbf{Omitted Reference Level (Treatment Contrast)} \\
+    \hline
+    \texttt{Company} (Manufacturer) & \texttt{Acer} \\
+    \hline
+    \texttt{TypeName} (Chassis Form Factor) & \texttt{2 in 1 Convertible} \\
+    \hline
+    \texttt{Cpu\_brand} (Processor Class) & \texttt{Intel Core i7} \\
+    \hline
+    \texttt{Gpu\_brand} (Graphics Vendor) & \texttt{AMD} \\
+    \hline
+    \texttt{OpSys} (Operating System) & \texttt{Windows} \\
+    \hline
+  \end{tabular}
+  \caption{Reference level omitted for each categorical predictor in dummy encoding}
+  \label{tab:a2-app-reference-levels}
+\end{table}
+
+Continuous numeric predictors were scaled using training-set parameters matching scikit-learn's
+\texttt{StandardScaler} ($z = (x - \bar{x}) / s_x$). Fitted scaling values are documented in
+\cref{tab:a2-app-scaler-parameters}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{|l|c|c|c|}
+    \hline
+    \textbf{Continuous Feature} & \textbf{Training Mean ($\bar{x}$)} & \textbf{Population SD ($s_x$)} & \textbf{Physical Unit} \\
+    \hline
+    \texttt{Inches} & 15.019 & 1.428 & Inches (diagonal) \\
+    \hline
+    \texttt{PPI} & 146.634 & 43.149 & Pixels per inch \\
+    \hline
+    \texttt{Ram\_GB} & 8.384 & 5.084 & Gigabytes (GB) \\
+    \hline
+    \texttt{SSD\_GB} & 183.749 & 186.721 & Gigabytes (GB) \\
+    \hline
+    \texttt{HDD\_GB} & 413.725 & 515.617 & Gigabytes (GB) \\
+    \hline
+    \texttt{Flash\_GB} & 4.455 & 29.832 & Gigabytes (GB) \\
+    \hline
+    \texttt{Hybrid\_GB} & 8.847 & 93.633 & Gigabytes (GB) \\
+    \hline
+    \texttt{Weight\_kg} & 2.039 & 0.665 & Kilograms (kg) \\
+    \hline
+  \end{tabular}
+  \caption{Means and population standard deviations fitted by StandardScaler on training data}
+  \label{tab:a2-app-scaler-parameters}
+\end{table}
+
+\subsection{Exploratory Data Analysis Supporting Material}
+\label{sec:a2-app-eda}
 
 \begin{figure}[H]
   \centering
@@ -13,31 +78,20 @@
     \centering
     \includegraphics[width=\linewidth]{os_distribution.pdf}
   \end{minipage}
-  \caption{Sample composition by brand and operating system}
+  \caption{Sample composition by manufacturer and operating system}
   \label{fig:a2-app-sample-composition}
 \end{figure}
 
-The sample is dominated by Windows laptops and by the major brands Dell, Lenovo, and HP. These
-composition patterns matter because some groups are much more common than others, which affects the
-precision of later comparisons and the stability of fitted coefficients.
-
-\subsection{Correlation Heatmap and Multicollinearity}
-\label{sec:a2-app-correlation}
+The distribution is dominated by Windows laptops and by major manufacturers Dell, Lenovo, and HP.
+\Cref{fig:a2-app-correlation-heatmap} shows bivariate correlations across numerical features, and
+\cref{fig:a2-app-extra-scatterplots} displays scatterplots against screen size and weight.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.72\textwidth]{correlation_heatmap.pdf}
-  \caption{Correlation heatmap for key numerical laptop specifications}
+  \includegraphics[width=0.68\textwidth]{correlation_heatmap.pdf}
+  \caption{Pearson correlation heatmap for continuous laptop specifications}
   \label{fig:a2-app-correlation-heatmap}
 \end{figure}
-
-The heatmap shows that several hardware attributes move together. In particular, screen size and
-weight exhibit a high correlation, which indicates potential multicollinearity. This is not a model
-failure by itself, but it warns against including highly redundant predictors without checking
-variance inflation or using a more compact display feature such as PPI.
-
-\subsection{Additional Numerical Relationships}
-\label{sec:a2-app-scatterplots}
 
 \begin{figure}[H]
   \centering
@@ -49,17 +103,319 @@ variance inflation or using a more compact display feature such as PPI.
     \centering
     \includegraphics[width=\linewidth]{scatter_weight.pdf}
   \end{minipage}
-  \caption{Additional scatterplots for price against screen size and weight}
+  \caption{Scatterplots of laptop price against screen size and weight}
   \label{fig:a2-app-extra-scatterplots}
 \end{figure}
 
-Additional hardware relationships are reported here for completeness. These plots support the main
-analysis by showing that not all continuous features carry equal explanatory weight, and by making it
-clear that the strongest price patterns are concentrated in the more informative display and hardware
-specifications.
+\subsection{Multiple Linear Regression Supporting Tables and Diagnostics}
+\label{sec:a2-app-regression}
 
-\subsection{Selected R Code}
-\label{sec:a2-app-r-code}
+\subsubsection{Baseline Model and Exact Alias Diagnosis}
+\label{sec:a2-app-alias}
 
-The detailed EDA workflow and figure-generation code are retained in
-\href{../../activity2/src/activity2_eda.Rmd}{\texttt{activity2/src/activity2\_eda.Rmd}}.
+The 33-predictor baseline OLS model on the training set is detailed in \cref{tab:a2-app-baseline-coef}.
+The coefficient for \texttt{OpSysmacOS} is aliased ($\text{NA}$) because macOS is exclusively available
+on Apple hardware.
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \renewcommand{\arraystretch}{0.95}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|l|r|r|r|r|c|}
+    \hline
+    \textbf{Predictor Term} & \textbf{Estimate} & \textbf{Std. Error} & \textbf{$t$ statistic} & \textbf{$p$-value} & \textbf{Significance} \\
+    \hline
+    (Intercept) & 6.8758 & 0.0635 & 108.24 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{Inches} & -0.0463 & 0.0193 & -2.40 & 0.0167 & * \\
+    \hline
+    \texttt{Touchscreen} & -0.0036 & 0.0148 & -0.24 & 0.8105 &  \\
+    \hline
+    \texttt{IPS} & 0.0175 & 0.0098 & 1.77 & 0.0762 & . \\
+    \hline
+    \texttt{PPI} & 0.0901 & 0.0122 & 7.40 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{Ram\_GB} & 0.1325 & 0.0143 & 9.25 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{SSD\_GB} & 0.1262 & 0.0151 & 8.35 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{HDD\_GB} & 0.0103 & 0.0123 & 0.83 & 0.4044 &  \\
+    \hline
+    \texttt{Flash\_GB} & 0.0132 & 0.0109 & 1.22 & 0.2227 &  \\
+    \hline
+    \texttt{Hybrid\_GB} & 0.0040 & 0.0086 & 0.47 & 0.6403 &  \\
+    \hline
+    \texttt{Weight\_kg} & 0.0854 & 0.0195 & 4.38 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{CompanyApple} & 0.2906 & 0.0906 & 3.21 & 0.0014 & ** \\
+    \hline
+    \texttt{CompanyAsus} & 0.0939 & 0.0407 & 2.31 & 0.0213 & * \\
+    \hline
+    \texttt{CompanyDell} & 0.1280 & 0.0382 & 3.35 & 0.0008 & *** \\
+    \hline
+    \texttt{CompanyHP} & 0.2098 & 0.0370 & 5.67 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{CompanyLenovo} & 0.1321 & 0.0359 & 3.68 & 0.0002 & *** \\
+    \hline
+    \texttt{CompanyMSI} & 0.2477 & 0.0600 & 4.13 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{CompanyOther} & 0.0892 & 0.0542 & 1.65 & 0.1001 &  \\
+    \hline
+    \texttt{CompanyToshiba} & 0.2916 & 0.0528 & 5.52 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{TypeNameGaming} & 0.0197 & 0.0615 & 0.32 & 0.7485 &  \\
+    \hline
+    \texttt{TypeNameNetbook} & -0.1061 & 0.0777 & -1.37 & 0.1722 &  \\
+    \hline
+    \texttt{TypeNameNotebook} & -0.1540 & 0.0502 & -3.07 & 0.0022 & ** \\
+    \hline
+    \texttt{TypeNameUltrabook} & 0.1068 & 0.0479 & 2.23 & 0.0261 & * \\
+    \hline
+    \texttt{TypeNameWorkstation} & 0.4900 & 0.0758 & 6.46 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{Cpu\_brandIntel Core i5} & -0.0759 & 0.0234 & -3.25 & 0.0012 & ** \\
+    \hline
+    \texttt{Cpu\_brandIntel Core i3} & -0.3671 & 0.0348 & -10.54 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{Cpu\_brandAMD} & -0.5100 & 0.0529 & -9.64 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{Cpu\_brandOther Intel} & -0.6737 & 0.0376 & -17.93 & $< 0.0001$ & *** \\
+    \hline
+    \texttt{Gpu\_brandARM} & 0.5202 & 0.2724 & 1.91 & 0.0564 & . \\
+    \hline
+    \texttt{Gpu\_brandIntel} & 0.0792 & 0.0358 & 2.21 & 0.0270 & * \\
+    \hline
+    \texttt{Gpu\_brandNvidia} & 0.1051 & 0.0385 & 2.73 & 0.0065 & ** \\
+    \hline
+    \texttt{OpSysmacOS} & \text{NA} & \text{NA} & \text{NA} & \text{NA} & Aliased \\
+    \hline
+    \texttt{OpSysLinux} & -0.1600 & 0.0417 & -3.84 & 0.0001 & *** \\
+    \hline
+    \texttt{OpSysOthers/No OS} & -0.2604 & 0.0349 & -7.46 & $< 0.0001$ & *** \\
+    \hline
+  \end{tabular}
+  }
+  \caption{Coefficient statistics from summary(baseline\_model) in the 33-predictor starting model}
+  \label{tab:a2-app-baseline-coef}
+\end{table}
+
+\subsubsection{Generalized Variance Inflation Factors (GVIF)}
+\label{sec:a2-app-gvif}
+
+After removing the \texttt{OpSys} factor, grouped GVIF values were computed using \texttt{car::vif(baseline\_model)}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{|l|c|c|c|c|}
+    \hline
+    \textbf{Predictor Term} & \textbf{Raw GVIF} & \textbf{Df} & \textbf{Adjusted $\text{GVIF}^{1/(2\,\text{Df})}$} & \textbf{Assessment} \\
+    \hline
+    \texttt{Weight\_kg} & 5.636 & 1 & 2.374 & Investigate ($\ge \sqrt{5}$) \\
+    \hline
+    \texttt{Inches} & 5.527 & 1 & 2.351 & Investigate ($\ge \sqrt{5}$) \\
+    \hline
+    \texttt{SSD\_GB} & 3.369 & 1 & 1.835 & Low collinearity \\
+    \hline
+    \texttt{Touchscreen} & 3.261 & 1 & 1.806 & Low collinearity \\
+    \hline
+    \texttt{Ram\_GB} & 3.036 & 1 & 1.743 & Low collinearity \\
+    \hline
+    \texttt{HDD\_GB} & 2.259 & 1 & 1.503 & Low collinearity \\
+    \hline
+    \texttt{PPI} & 2.205 & 1 & 1.485 & Low collinearity \\
+    \hline
+    \texttt{TypeName} & 23.343 & 5 & 1.370 & Low collinearity \\
+    \hline
+    \texttt{Flash\_GB} & 1.748 & 1 & 1.322 & Low collinearity \\
+    \hline
+    \texttt{Gpu\_brand} & 5.082 & 3 & 1.311 & Low collinearity \\
+    \hline
+    \texttt{Cpu\_brand} & 4.599 & 4 & 1.210 & Low collinearity \\
+    \hline
+    \texttt{IPS} & 1.433 & 1 & 1.197 & Low collinearity \\
+    \hline
+    \texttt{Company} & 5.813 & 8 & 1.116 & Low collinearity \\
+    \hline
+    \texttt{Hybrid\_GB} & 1.085 & 1 & 1.041 & Low collinearity \\
+    \hline
+  \end{tabular}
+  \caption{Grouped GVIF diagnostics from car::vif(baseline\_model) on training data}
+  \label{tab:a2-app-gvif}
+\end{table}
+
+\subsubsection{Backward-BIC Elimination Sequence}
+\label{sec:a2-app-bic-path}
+
+\Cref{tab:a2-app-bic-sequence} and \cref{tab:a2-app-bic-decisions} trace the backward elimination
+path under the Bayesian Information Criterion penalty ($k = \log(1020) \approx 6.928$).
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{|l|c|c|c|c|c|}
+    \hline
+    \textbf{Elimination Step} & \textbf{Df} & \textbf{Deviance} & \textbf{Resid. Df} & \textbf{Resid. Dev} & \textbf{BIC Criterion} \\
+    \hline
+    Start (Full 30-term model) & --- & --- & 989 & 72.386 & 417.86 \\
+    \hline
+    Step 1: $-$ \texttt{Gpu\_brand} & 3 & 0.698 & 992 & 73.084 & 406.86 \\
+    \hline
+    Step 2: $-$ \texttt{Touchscreen} & 1 & 0.001 & 993 & 73.085 & 399.96 \\
+    \hline
+    Step 3: $-$ \texttt{HDD\_GB} & 1 & 0.015 & 994 & 73.100 & 393.24 \\
+    \hline
+    Step 4: $-$ \texttt{Hybrid\_GB} & 1 & 0.024 & 995 & 73.125 & 386.65 \\
+    \hline
+    Step 5: $-$ \texttt{Flash\_GB} & 1 & 0.143 & 996 & 73.267 & 381.71 \\
+    \hline
+    Step 6: $-$ \texttt{IPS} & 1 & 0.339 & 997 & 73.607 & 379.50 \\
+    \hline
+  \end{tabular}
+  \caption{Backward-BIC elimination path on the training sample}
+  \label{tab:a2-app-bic-sequence}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \begin{tabular}{|l|l|p{0.50\textwidth}|}
+    \hline
+    \textbf{Predictor Term} & \textbf{Decision} & \textbf{Methodological Rationale} \\
+    \hline
+    \texttt{Inches} & Retained & Primary physical screen dimension ($t = -2.93$). \\
+    \hline
+    \texttt{PPI} & Retained & Pixel density metric of display quality ($t = 7.27$). \\
+    \hline
+    \texttt{Ram\_GB} & Retained & Paramount memory capacity price driver ($t = 10.19$). \\
+    \hline
+    \texttt{SSD\_GB} & Retained & Primary modern solid-state storage driver ($t = 9.84$). \\
+    \hline
+    \texttt{Weight\_kg} & Retained & Mobility and chassis construction driver ($t = 4.11$). \\
+    \hline
+    \texttt{Company} & Retained & Brand pricing power and premium positioning ($F = 9.42$). \\
+    \hline
+    \texttt{TypeName} & Retained & Form-factor architecture tier ($F = 21.08$). \\
+    \hline
+    \texttt{Cpu\_brand} & Retained & Processor architecture tier ($F = 142.15$). \\
+    \hline
+    \texttt{Gpu\_brand} & Removed & GPU vendor dummy absorbed by TypeName (Gaming/Workstation). \\
+    \hline
+    \texttt{Touchscreen} & Removed & Statistically redundant conditional on TypeName. \\
+    \hline
+    \texttt{HDD\_GB} & Removed & Legacy storage format with marginal pricing contribution. \\
+    \hline
+    \texttt{Hybrid\_GB} & Removed & Rare hybrid format without statistically detectable shift. \\
+    \hline
+    \texttt{Flash\_GB} & Removed & Sparse budget flash storage with negligible effect. \\
+    \hline
+    \texttt{IPS} & Removed & Secondary panel flag without independent premium. \\
+    \hline
+  \end{tabular}
+  \caption{Predictor retention and elimination decisions under Backward BIC}
+  \label{tab:a2-app-bic-decisions}
+\end{table}
+
+\subsubsection{Response Transformation Profile Likelihood}
+\label{sec:a2-app-boxcox}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.68\textwidth]{figures/activity2/a2_boxcox_profile.pdf}
+  \caption{Box--Cox profile log-likelihood curve evaluated on training-set laptop prices}
+  \label{fig:a2-app-boxcox}
+\end{figure}
+
+\subsubsection{Formal Regression Assumption Testing Battery}
+\label{sec:a2-app-diagnostics}
+
+\Cref{tab:a2-app-assumptions} reports formal hypothesis tests evaluating classical linear regression
+assumptions on the final model specification.
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|l|l|c|p{0.48\textwidth}|}
+    \hline
+    \textbf{Assumption} & \textbf{Formal Test Statistic} & \textbf{$p$-value} & \textbf{Decision and Remedy} \\
+    \hline
+    Linearity & Ramsey RESET: $F = 11.95$ & $< 10^{-18}$ & Mild curvature; log-scale and RAM$\times$SSD interaction provide practical adequacy. \\
+    \hline
+    Independence & Durbin--Watson: $DW = 1.9941$ & 0.4619 & Fail to reject $H_0$; residuals are mutually independent ($\hat{\rho} = 0.0027$). \\
+    \hline
+    Homoscedasticity & Breusch--Pagan: $\text{BP} = 104.54$ & $< 10^{-11}$ & Reject $H_0$; heteroscedasticity resolved via HC3 robust standard errors. \\
+    \hline
+    Homoscedasticity & NCV Score: $\chi^2 = 8.13$ & 0.0043 & Reject $H_0$; validates HC3 robust inference. \\
+    \hline
+    Normality & Shapiro--Wilk: $W = 0.9900$ & $< 10^{-5}$ & Slight tail deviation; asymptotic normality holds under CLT ($N = 1{,}020$). \\
+    \hline
+    Normality & Anderson--Darling: $A = 1.6422$ & 0.0003 & Asymptotic normality confirmed by 95\% Q-Q envelope. \\
+    \hline
+  \end{tabular}
+  }
+  \caption{Formal statistical hypothesis tests for regression assumptions on the final model}
+  \label{tab:a2-app-assumptions}
+\end{table}
+
+\subsubsection{Influence, Leverage, and Outlier Diagnostics}
+\label{sec:a2-app-influence}
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|p{0.40\textwidth}|c|p{0.50\textwidth}|}
+    \hline
+    \textbf{Diagnostic Metric} & \textbf{Observed Value} & \textbf{Methodological Assessment} \\
+    \hline
+    Cook's Distance $> 4/n$ ($0.0039$) & 53 cases (5.2\%) & Moderate influence; investigated via sensitivity refit. \\
+    \hline
+    Leverage $h_{ii} > 2p/n$ ($0.0471$) & 73 cases (7.2\%) & Boutique luxury and high-capacity configurations. \\
+    \hline
+    Studentized Residuals $|r_i^*| > 3.0$ & 8 cases (0.8\%) & Less than 1\% of training sample; valid market listings. \\
+    \hline
+    Maximum Cook's Distance & 0.0864 & Far below 1.0; no catastrophic single-case distortion. \\
+    \hline
+  \end{tabular}
+  }
+  \caption{Influence, leverage, and outlier diagnostics on the training sample}
+  \label{tab:a2-app-influence}
+\end{table}
+
+\subsubsection{Residual Diagnostic Suite and Normal Q-Q Envelope}
+\label{sec:a2-app-plots}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.52\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/activity2/a2_diagnostic_4panel.pdf}
+    \caption{Standard 4-panel residual diagnostics}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.45\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figures/activity2/a2_qq_envelope.pdf}
+    \caption{Normal Q-Q plot with 95\% simulated envelope}
+  \end{subfigure}
+  \caption{Residual diagnostic suite and normal Q-Q envelope for the final laptop price model}
+  \label{fig:a2-app-diagnostics}
+\end{figure}
+
+\subsection{Reproducibility and Analysis Files}
+\label{sec:a2-app-reproducibility}
+
+The complete computational pipelines and reproducible source scripts are maintained in:
+\begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
+  \item \textbf{Data Preprocessing:} \href{../../activity2/src/activity2_preprocess.Rmd}{\texttt{activity2/src/activity2\_preprocess.Rmd}}
+  \item \textbf{Exploratory Analysis:} \href{../../activity2/src/activity2_eda.Rmd}{\texttt{activity2/src/activity2\_eda.Rmd}}
+  \item \textbf{Factorial ANOVA:} \href{../../activity2/src/activity2_anova.Rmd}{\texttt{activity2/src/activity2\_anova.Rmd}}
+  \item \textbf{Multiple Linear Regression:} \href{../../src/task2_linear.Rmd}{\texttt{src/task2\_linear.Rmd}}
+\end{itemize}

@@ -1,41 +1,22 @@
 ---
-title: "Activity 2 — Laptop Price Data Preprocessing"
+title: "Activity 2: Multiple Linear Regression for Laptop Prices"
 author: "Applied Statistics Team"
 date: "`r Sys.Date()`"
 output:
-  html_document:
+  pdf_document:
     toc: true
-    toc_float: true
+    toc_depth: 2
     number_sections: true
-    self_contained: true
+geometry: margin=1in
+header-includes:
+  - \usepackage{float}
+  - \usepackage{longtable}
+  - \usepackage{array}
+  - \usepackage{booktabs}
+  - \usepackage{caption}
+  - \usepackage{eurosym}
+  - \renewcommand{\arraystretch}{1.15}
 ---
-
-<style>
-table.bordered-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 0.5rem 0 1.2rem 0;
-}
-table.bordered-table th,
-table.bordered-table td {
-  border: 1px solid #555;
-  padding: 5px 8px;
-  text-align: left;
-}
-table.bordered-table th {
-  background-color: #f2f2f2;
-}
-.table-scroll {
-  overflow-x: auto;
-  width: 100%;
-}
-.table-caption {
-  margin-top: -0.8rem;
-  margin-bottom: 1.2rem;
-  text-align: center;
-  font-style: italic;
-}
-</style>
 
 ```{r setup, include=FALSE}
 dataset_relative_paths <- c(
@@ -54,27 +35,56 @@ knitr::opts_chunk$set(
   message = FALSE,
   warning = FALSE,
   fig.align = "center",
-  fig.path = "output/task2_linear_files/figure-html/"
+  fig.pos = "H"
 )
 
 options(stringsAsFactors = FALSE, width = 120)
 
-print_table <- function(x, caption, digits = NULL) {
+library(xtable)
+
+print_table <- function(x, caption, digits = NULL, align = NULL,
+                        scalebox = NULL, longtable = FALSE) {
   if (!is.null(digits)) {
     numeric_columns <- vapply(x, is.numeric, logical(1))
-    x[numeric_columns] <- lapply(x[numeric_columns], round, digits = digits)
+    x[numeric_columns] <- lapply(x[numeric_columns], function(col) {
+      if (all(col == round(col), na.rm = TRUE)) as.character(col) else round(col, digits = digits)
+    })
   }
-  html <- knitr::kable(
-    x,
-    format = "html",
-    row.names = FALSE,
-    escape = TRUE,
-    table.attr = 'class="bordered-table"'
-  )
-  knitr::asis_output(paste0(
-    html, "\n",
-    '<p class="table-caption">', caption, "</p>\n"
-  ))
+  if (is.null(align)) {
+    align <- c("l", rep("|l", ncol(x)))
+    align[length(align)] <- paste0(align[length(align)], "|")
+  }
+  if (is.null(scalebox) && ncol(x) > 6 && !longtable) {
+    if (ncol(x) <= 8) scalebox <- 0.85
+    else if (ncol(x) <= 10) scalebox <- 0.75
+    else scalebox <- 0.65
+  }
+  sanitized_caption <- xtable::sanitize(caption)
+  tab <- xtable::xtable(x, caption = sanitized_caption, align = align, digits = digits)
+  if (longtable) {
+    latex <- print(
+      tab,
+      include.rownames = FALSE,
+      caption.placement = "bottom",
+      hline.after = -1:nrow(x),
+      tabular.environment = "longtable",
+      floating = FALSE,
+      comment = FALSE,
+      print.results = FALSE
+    )
+  } else {
+    latex <- print(
+      tab,
+      include.rownames = FALSE,
+      table.placement = "H",
+      caption.placement = "bottom",
+      hline.after = -1:nrow(x),
+      scalebox = scalebox,
+      comment = FALSE,
+      print.results = FALSE
+    )
+  }
+  knitr::asis_output(latex)
 }
 ```
 
@@ -608,10 +618,15 @@ str(model_data)
 ```
 
 ```{r modeling-data-preview, results='asis'}
+preview_columns <- c(
+  "Company", "TypeName", "Inches", "PPI", "CPU_Group",
+  "Ram_GB", "SSD_GB", "Weight_kg", "Price_euros", "Log_Price"
+)
 print_table(
-  head(train_model_data),
-  "First six rows of the engineered training data",
-  digits = 3
+  head(train_model_data[preview_columns]),
+  "First six rows of the engineered training data (selected primary features)",
+  digits = 3,
+  scalebox = 0.75
 )
 ```
 
@@ -731,8 +746,9 @@ print_table(
 )
 
 print_table(
-  head(one_hot_train),
-  "First six rows of the one-hot encoded training predictors"
+  head(one_hot_train[, 1:8]),
+  "First six rows of the one-hot encoded training predictors (first 8 dummy indicators)",
+  scalebox = 0.85
 )
 ```
 
@@ -860,10 +876,15 @@ cat(
 ```
 
 ```{r final-matrix-preview, results='asis'}
+preview_x_cols <- c(
+  "Inches", "PPI", "Ram_GB", "SSD_GB", "Weight_kg",
+  "CompanyDell", "CompanyHP", "TypeNameGaming", "Cpu_brandIntel Core i5"
+)
 print_table(
-  head(X_train),
-  "First six rows of the final preprocessed training matrix",
-  digits = 3
+  head(X_train[preview_x_cols]),
+  "First six rows of the final preprocessed training matrix (representative standardized and dummy features)",
+  digits = 3,
+  scalebox = 0.75
 )
 ```
 
@@ -967,7 +988,8 @@ print_table(
 print_table(
   baseline_coefficient_table,
   "Coefficient statistics from summary(baseline_model)",
-  digits = 4
+  digits = 4,
+  scalebox = 0.80
 )
 ```
 
@@ -1346,13 +1368,15 @@ write.csv(
 print_table(
   bic_model_comparison,
   "Comparison of full-rank model and parsimonious main-effects model",
-  digits = 4
+  digits = 4,
+  scalebox = 0.70
 )
 
 print_table(
   bic_selection_path,
   "Backward-BIC elimination path on training data",
-  digits = 4
+  digits = 4,
+  scalebox = 0.85
 )
 
 print_table(
@@ -1379,7 +1403,7 @@ This model forms the structural main-effects baseline for evaluating interaction
 # Interaction Modeling and Specification Refinement
 
 Having established the main-effects baseline, we evaluate whether adding domain-theoretic
-interaction terms—specifically memory and storage synergy ($	ext{Ram\_GB} 	imes 	ext{SSD\_GB}$)—improves
+interaction terms—specifically memory and storage synergy ($\text{Ram\_GB} \times \text{SSD\_GB}$)—improves
 explanatory power and captures diminishing marginal returns in high-end configurations.
 In personal computer pricing, RAM and SSD are complementary components of premium tiers;
 an interaction term tests whether their combined valuation operates purely additively or
@@ -1475,7 +1499,8 @@ write.csv(
 print_table(
   interaction_comparison_table,
   "Training-set and 10-fold CV comparison: Main-effects baseline vs. interaction specification",
-  digits = 4
+  digits = 4,
+  scalebox = 0.65
 )
 ```
 
@@ -1590,12 +1615,16 @@ influence_diagnostic_summary <- data.frame(
 ```{r assumption-tables, results='asis'}
 print_table(
   assumption_test_summary,
-  "Formal statistical hypothesis tests for regression assumptions"
+  "Formal statistical hypothesis tests for regression assumptions",
+  align = c("l", "|l", "|l", "|c", "|p{6cm}|"),
+  scalebox = 0.85
 )
 
 print_table(
   influence_diagnostic_summary,
-  "Influence, leverage, and outlier diagnostics on the training sample"
+  "Influence, leverage, and outlier diagnostics on the training sample",
+  align = c("l", "|p{6cm}", "|c", "|p{5.5cm}|"),
+  scalebox = 0.85
 )
 ```
 
@@ -1673,7 +1702,8 @@ row.names(hardware_importance_table) <- NULL
 print_table(
   hardware_importance_table,
   "Continuous hardware price drivers ranked by standardized importance with HC3 inference",
-  digits = 4
+  digits = 4,
+  scalebox = 0.70
 )
 ```
 
@@ -1697,7 +1727,7 @@ grid(nx = NULL, ny = NA, col = "gray80", lty = 2)
 ```
 
 The standardized coefficient hierarchy unequivocally reveals that **RAM Capacity**
-($|\beta^*| = 0.372, t = 9.69$) and **SSD Capacity** ($|\beta^*| = 0.322, t = 10.18$)
+($|\beta^*| = 0.313, t = 10.19$) and **SSD Capacity** ($|\beta^*| = 0.228, t = 9.84$)
 are the two dominant continuous price drivers in the laptop market. They are followed
 by **Pixel Density (PPI)** ($|\beta^*| = 0.158, t = 7.27$) and **Weight**
 ($|\beta^*| = 0.151, t = 4.11$). Screen size in inches exhibits a smaller
@@ -1777,7 +1807,9 @@ marginal_upgrade_table$Marginal_Euro_Shift_1000Eur <- reference_price_eur * (
 print_table(
   marginal_upgrade_table,
   "Ceteris paribus marginal price returns for standardized hardware upgrade packages",
-  digits = 2
+  digits = 2,
+  align = c("l", "|p{7.5cm}", "|c", "|c|"),
+  scalebox = 0.90
 )
 ```
 
@@ -1866,7 +1898,9 @@ predictive_performance_table <- data.frame(
 print_table(
   predictive_performance_table,
   "Cross-validation and holdout test set forecasting performance metrics for the final selected model",
-  digits = 3
+  digits = 3,
+  align = c("l", "|p{5.5cm}", "|c", "|c", "|c", "|c", "|c|"),
+  scalebox = 0.80
 )
 ```
 
@@ -1911,19 +1945,19 @@ This multiple linear regression analysis provides direct, quantitative answers t
 central research questions:
 
 1. **Which core hardware specifications drive price most strongly?**  
-   Standardized regression coefficients establish that **RAM Capacity** ($|\beta^*| = 0.372$)
-   and **SSD Storage** ($|\beta^*| = 0.322$) are the primary continuous pricing drivers,
+   Standardized regression coefficients establish that **RAM Capacity** ($|\beta^*| = 0.313$)
+   and **SSD Storage** ($|\beta^*| = 0.228$) are the primary continuous pricing drivers,
    followed by **Pixel Density / PPI** ($|\beta^*| = 0.158$) and **Weight** ($|\beta^*| = 0.151$).
    Categorically, processor tier upgrades (Intel Core i3 $\to$ i5 $\to$ i7) and premium
    manufacturing brands (Apple, HP, Toshiba) exert substantial upward price pressure.
 
 2. **What are the ceteris paribus marginal price returns of each component?**  
    Holding all other specifications and brand factors constant:
-   - Upgrading from **8 GB to 16 GB RAM** (at a baseline 256GB SSD) increases laptop price by **$+31.91\%$** ($\approx +\text{€}319.08$ on a €1,000 base).
-   - Adding **$+256$ GB SSD** (at a baseline 8GB RAM) yields a **$+21.86\%$** price increase ($\approx +\text{€}218.56$).
+   - Upgrading by **$+8$ GB RAM** (from 8 GB to 16 GB at a baseline 256GB SSD) increases laptop price by **$+24.80\%$** ($\approx +\text{€}248.05$ on a €1,000 base).
+   - Adding **$+256$ GB SSD** (at a baseline 8GB RAM) yields a **$+12.50\%$** price increase ($\approx +\text{€}124.99$).
    - Enhancing display density by **$+50$ PPI** adds **$+12.00\%$** ($\approx +\text{€}120.04$).
    - Upgrading processor tiers from **Core i3 to Core i5** adds **$+30.39\%$** ($\approx +\text{€}303.91$), while shifting from **Core i5 to Core i7** adds an additional **$+5.77\%$** ($\approx +\text{€}57.70$).
-   - The negative interaction term ($\hat{\beta} = -3.664 \times 10^{-5}$) confirms diminishing marginal returns when high RAM is stacked with ultra-large SSD storage.
+   - The negative interaction term ($\hat{\beta}_{\text{scaled}} = -0.0366, \hat{\beta}_{\text{raw}} = -3.664 \times 10^{-5}$) confirms diminishing marginal returns when high RAM is stacked with ultra-large SSD storage.
 
 3. **How accurately can laptop price be predicted out-of-sample?**  
    On the independent 20% holdout test sample ($N = 255$), the final model achieves a **Test MAE of €246.46**,
