@@ -41,35 +41,52 @@ laptops that sit far above the typical market value. The log transformation redu
 which is useful for later regression diagnostics and coefficient interpretation.
 
 \clearpage
-\subsection{Price across Individual Factors}
+\subsection{Composition of the Sample}
 
-Figure~\ref{fig:a2-price-key-factors} compares price distributions across the key categorical
-features: laptop type, touchscreen, and IPS display status.
+The sample is dominated by a small number of manufacturers, with Dell, Lenovo, and HP
+forming the most prominent groups. This uneven representation means that company-level
+comparisons are more precise for common brands than for rare brands.
 
 \begin{figure}[H]
-  \vspace{0.6\baselineskip}
   \centering
-
-  \begin{minipage}[t]{0.48\textwidth}
-    \centering
-    \includegraphics[width=\linewidth]{price_typename.pdf}
-  \end{minipage}\hfill
-  \caption{Price distributions across laptop type}
-  \label{fig:a2-price-key-factors}
-  \vspace{0.3\baselineskip}
+  \includegraphics[width=0.72\textwidth]{brand_distribution.pdf}
+  \caption{Laptop distribution by company}
+  \label{fig:a2-company-composition}
 \end{figure}
 
-Laptop type shows the clearest price separation, with Gaming and Workstation models occupying the
-highest price range. The sample composition is dominated by Windows-based laptops and brands such as Dell, Lenovo, and HP
-(Figure~\ref{fig:a2-app-sample-composition}). This concentration, together with
-smaller TypeName, manufacturer, operating-system, and touchscreen--IPS groups, affects the
-precision of later group comparisons and interaction estimates.
+Laptop types are also unevenly represented, with Notebook listings forming the largest
+group and Gaming and Ultrabook forming substantial secondary groups. Workstation and
+Netbook listings are comparatively sparse, limiting the precision of their comparisons.
+This imbalance is important when interpreting later TypeName effects and interactions.
 
-\subsection{Numerical Relationships}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{typename_distribution.pdf}
+  \caption{Laptop distribution by TypeName}
+  \label{fig:a2-typename-composition}
+\end{figure}
 
-Figure~\ref{fig:a2-scatter-main} focuses on the two most informative numerical relationships for
-price: RAM and CPU speed. These are more directly tied to price variation than screen size alone,
-which has a much weaker association in the raw correlation matrix.
+Other composition patterns, including operating-system, touchscreen, and IPS groups,
+are reported in Appendix~\ref{sec:a2-app-eda}.
+
+\clearpage
+\subsection{Price across Individual Factors}
+
+This subsection examines selected categorical and numerical factors associated with
+laptop price. TypeName is presented first, followed by RAM and CPU speed as the two
+most informative numerical relationships.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{price_typename.pdf}
+  \caption{Price distributions across laptop type}
+  \label{fig:a2-price-key-factors}
+\end{figure}
+
+Laptop type shows the clearest price separation, with Gaming and Workstation models
+occupying the highest price ranges. Notebook listings are concentrated at lower prices,
+whereas premium types show wider and higher distributions. These differences motivate
+including TypeName in the formal analyses.
 
 \begin{figure}[H]
   \centering
@@ -85,12 +102,10 @@ which has a much weaker association in the raw correlation matrix.
   \label{fig:a2-scatter-main}
 \end{figure}
 
-The positive price trend is strongest for RAM and CPU performance, while the raw display-size variable
-is comparatively weak as a standalone predictor. The correlation heatmap
-(Figure~\ref{fig:a2-app-correlation-heatmap}) also shows substantial
-dependence among hardware variables, including an approximately $r=0.83$ association between screen
-size and weight. This supports prioritizing interpretable specification variables and checking
-multicollinearity before regression inference.
+The positive price trends are clearest for RAM and CPU performance, supporting their use
+as continuous predictors. The associations are descriptive and do not imply that either
+specification has a causal effect on price. Other factor comparisons and the correlation
+structure among numerical variables are reported in Appendix~\ref{sec:a2-app-eda}.
 
 \clearpage
 \subsection{Joint Patterns}

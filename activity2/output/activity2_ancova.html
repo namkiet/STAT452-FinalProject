@@ -811,13 +811,13 @@ p_value
 (Intercept)
 </td>
 <td style="text-align:right;">
-7.059
+6.711
 </td>
 <td style="text-align:right;">
-0.033
+0.015
 </td>
 <td style="text-align:right;">
-214.990
+441.402
 </td>
 <td style="text-align:left;">
 &lt;.001
@@ -825,16 +825,16 @@ p_value
 </tr>
 <tr>
 <td style="text-align:left;">
-TypeName1
+TypeName2 in 1 Convertible
 </td>
 <td style="text-align:right;">
--0.348
+0.277
 </td>
 <td style="text-align:right;">
-0.035
+0.040
 </td>
 <td style="text-align:right;">
--9.901
+6.851
 </td>
 <td style="text-align:left;">
 &lt;.001
@@ -842,67 +842,67 @@ TypeName1
 </tr>
 <tr>
 <td style="text-align:left;">
-TypeName2
+TypeNameGaming
 </td>
 <td style="text-align:right;">
--0.070
+0.263
 </td>
 <td style="text-align:right;">
-0.045
+0.031
 </td>
 <td style="text-align:right;">
--1.570
+8.627
 </td>
 <td style="text-align:left;">
-0.117
+&lt;.001
 </td>
 </tr>
 <tr>
 <td style="text-align:left;">
-TypeName3
+TypeNameNetbook
 </td>
 <td style="text-align:right;">
--0.084
+0.185
 </td>
 <td style="text-align:right;">
-0.039
+0.179
 </td>
 <td style="text-align:right;">
--2.143
+1.034
 </td>
 <td style="text-align:left;">
-0.032
+0.301
 </td>
 </tr>
 <tr>
 <td style="text-align:left;">
-TypeName4
+TypeNameUltrabook
 </td>
 <td style="text-align:right;">
--0.163
+0.501
 </td>
 <td style="text-align:right;">
-0.149
+0.028
 </td>
 <td style="text-align:right;">
--1.094
+17.857
 </td>
 <td style="text-align:left;">
-0.274
+&lt;.001
 </td>
 </tr>
 <tr>
 <td style="text-align:left;">
-TypeName5
+TypeNameWorkstation
 </td>
 <td style="text-align:right;">
-0.153
+0.859
 </td>
 <td style="text-align:right;">
-0.038
+0.067
 </td>
 <td style="text-align:right;">
-4.026
+12.805
 </td>
 <td style="text-align:left;">
 &lt;.001
@@ -913,13 +913,13 @@ TypeName5
 log_ram_c
 </td>
 <td style="text-align:right;">
-0.754
+0.818
 </td>
 <td style="text-align:right;">
-0.048
+0.032
 </td>
 <td style="text-align:right;">
-15.793
+25.615
 </td>
 <td style="text-align:left;">
 &lt;.001
@@ -927,87 +927,87 @@ log_ram_c
 </tr>
 <tr>
 <td style="text-align:left;">
-TypeName1:log_ram_c
+TypeName2 in 1 Convertible:log_ram_c
 </td>
 <td style="text-align:right;">
-0.065
+-0.019
 </td>
 <td style="text-align:right;">
-0.054
+0.079
 </td>
 <td style="text-align:right;">
-1.191
+-0.237
 </td>
 <td style="text-align:left;">
-0.234
+0.813
 </td>
 </tr>
 <tr>
 <td style="text-align:left;">
-TypeName2:log_ram_c
+TypeNameGaming:log_ram_c
 </td>
 <td style="text-align:right;">
-0.046
+-0.104
 </td>
 <td style="text-align:right;">
-0.076
+0.057
 </td>
 <td style="text-align:right;">
-0.606
+-1.842
 </td>
 <td style="text-align:left;">
-0.545
+0.066
 </td>
 </tr>
 <tr>
 <td style="text-align:left;">
-TypeName3:log_ram_c
+TypeNameNetbook:log_ram_c
 </td>
 <td style="text-align:right;">
--0.040
+0.487
 </td>
 <td style="text-align:right;">
-0.061
+0.217
 </td>
 <td style="text-align:right;">
--0.648
+2.248
 </td>
 <td style="text-align:left;">
-0.517
+0.025
 </td>
 </tr>
 <tr>
 <td style="text-align:left;">
-TypeName4:log_ram_c
+TypeNameUltrabook:log_ram_c
 </td>
 <td style="text-align:right;">
-0.552
+-0.335
 </td>
 <td style="text-align:right;">
-0.182
+0.056
 </td>
 <td style="text-align:right;">
-3.042
-</td>
-<td style="text-align:left;">
-0.002
-</td>
-</tr>
-<tr>
-<td style="text-align:left;">
-TypeName5:log_ram_c
-</td>
-<td style="text-align:right;">
--0.270
-</td>
-<td style="text-align:right;">
-0.060
-</td>
-<td style="text-align:right;">
--4.468
+-6.029
 </td>
 <td style="text-align:left;">
 &lt;.001
+</td>
+</tr>
+<tr>
+<td style="text-align:left;">
+TypeNameWorkstation:log_ram_c
+</td>
+<td style="text-align:right;">
+-0.418
+</td>
+<td style="text-align:right;">
+0.163
+</td>
+<td style="text-align:right;">
+-2.569
+</td>
+<td style="text-align:left;">
+0.010
 </td>
 </tr>
 </tbody>
@@ -2066,25 +2066,22 @@ cells do not provide reliable cross-type comparisons.</p>
 ## [1] stats     graphics  grDevices utils     datasets  methods   base     
 ## 
 ## other attached packages:
-##  [1] lmtest_0.9-40  zoo_1.8-15     xtable_1.8-8   tidyr_1.3.2    scales_1.4.0  
-##  [6] glmnet_5.0     Matrix_1.7-5   sandwich_3.1-3 car_3.1-5      carData_3.0-6 
-## [11] ggplot2_4.0.3  dplyr_1.2.1   
+## [1] sandwich_3.1-3 lmtest_0.9-40  zoo_1.8-15     ggplot2_4.0.3  car_3.1-5     
+## [6] carData_3.0-6 
 ## 
 ## loaded via a namespace (and not attached):
-##  [1] sass_0.4.10        generics_0.1.4     shape_1.4.6.1      lattice_0.22-9    
-##  [5] digest_0.6.39      magrittr_2.0.5     countrycode_1.8.0  evaluate_1.0.5    
-##  [9] grid_4.6.1         RColorBrewer_1.1-3 iterators_1.0.14   fastmap_1.2.0     
-## [13] maps_3.4.3         jsonlite_2.0.0     foreach_1.5.2      Formula_1.2-5     
-## [17] survival_3.8-6     tinytex_0.60       gridExtra_2.3.1    mgcv_1.9-4        
-## [21] purrr_1.2.2        jquerylib_0.1.4    codetools_0.2-20   abind_1.4-8       
-## [25] cli_3.6.6          rlang_1.3.0        splines_4.6.1      cachem_1.1.0      
-## [29] withr_3.0.3        yaml_2.3.12        otel_0.2.0         tools_4.6.1       
-## [33] vctrs_0.7.3        R6_2.6.1           stats4_4.6.1       lifecycle_1.0.5   
-## [37] pkgconfig_2.0.3    bslib_0.11.0       pillar_1.11.1      gtable_0.3.6      
-## [41] glue_1.8.1         Rcpp_1.1.2         xfun_0.60          tibble_3.3.1      
-## [45] tidyselect_1.2.1   knitr_1.51         farver_2.1.2       nlme_3.1-169      
-## [49] htmltools_0.5.9    rmarkdown_2.31     labeling_0.4.3     compiler_4.6.1    
-## [53] S7_0.2.2</code></pre>
+##  [1] Matrix_1.7-5       gtable_0.3.6       jsonlite_2.0.0     dplyr_1.2.1       
+##  [5] compiler_4.6.1     tidyselect_1.2.1   jquerylib_0.1.4    splines_4.6.1     
+##  [9] scales_1.4.0       yaml_2.3.12        fastmap_1.2.0      lattice_0.22-9    
+## [13] R6_2.6.1           labeling_0.4.3     generics_0.1.4     Formula_1.2-5     
+## [17] knitr_1.51         tibble_3.3.1       bslib_0.11.0       pillar_1.11.1     
+## [21] RColorBrewer_1.1-3 rlang_1.3.0        cachem_1.1.0       xfun_0.60         
+## [25] sass_0.4.10        S7_0.2.2           otel_0.2.0         cli_3.6.6         
+## [29] mgcv_1.9-4         withr_3.0.3        magrittr_2.0.5     digest_0.6.39     
+## [33] grid_4.6.1         nlme_3.1-169       lifecycle_1.0.5    vctrs_0.7.3       
+## [37] evaluate_1.0.5     glue_1.8.1         farver_2.1.2       stats4_4.6.1      
+## [41] abind_1.4-8        rmarkdown_2.31     tools_4.6.1        pkgconfig_2.0.3   
+## [45] htmltools_0.5.9</code></pre>
 </div>
 
 

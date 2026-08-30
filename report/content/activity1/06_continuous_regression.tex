@@ -4,17 +4,7 @@
 This section answers RQ1 by predicting annual salary in US dollars and RQ2 by
 examining whether the experience premium varies with company size. The analysis
 follows one fixed sequence: full model, VIF reduction, Box--Cox transformation,
-backward BIC, one prespecified interaction, and one final test evaluation. The
-backward-BIC additive model provides the primary interpretable specification, while
-the interaction model addresses RQ2. Their predictive performance is evaluated once
-on the independent test set.
-
-Unlike the ANOVA analyses, which use log salary for geometric-mean and ratio
-interpretation, the regression response transformation was selected independently from
-the training data. The Box--Cox profile estimated $\hat{\lambda}=0.32$, close to the
-interpretable cube-root value $1/3$; the cube-root scale improved residual behavior and
-was therefore retained for prediction. Results from the two sections should not be
-compared directly as if they were measured on the same response scale.
+backward BIC, one prespecified interaction, and one final test evaluation.
 
 \subsection{Modeling and Validation Strategy}
 
@@ -144,6 +134,7 @@ tail departures. Prespecified Cook's-distance and leverage thresholds flagged so
 observations, but none was removed from the primary analysis
 (Figure~\ref{fig:a1-app-regression-diagnostics}).
 
+\clearpage
 \subsection{Key Salary Drivers}
 
 Conditional Type~II tests show that employee residence has the strongest adjusted
@@ -282,14 +273,7 @@ The interaction model had higher point errors.
   \label{tab:a1-regression-comparison}
 \end{table}
 
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.44\textwidth]
-    {figures/activity1/regression/regression_observed_predicted.pdf}
-  \caption{Observed and predicted test salaries for the backward-BIC model}
-  \label{fig:a1-observed-predicted}
-\end{figure}
-
+\clearpage
 \subsection{Sensitivity Analysis}
 
 Two sensitivity analyses were conducted to assess the robustness of the primary
@@ -340,4 +324,9 @@ The analysis remains subject to several limitations:
 \end{itemize}
 
 \noindent The findings should therefore be interpreted as adjusted associations rather than
-causal effects.
+causal effects. Finally, the ANOVA analyses use log salary for geometric-mean and ratio
+interpretation, whereas the regression response transformation was selected independently
+from the training data. The Box--Cox profile estimated $\hat{\lambda}=0.32$, close to the
+interpretable cube-root value $1/3$; the cube-root scale improved residual behavior and was
+therefore retained for prediction. Results from the two sections should not be compared
+directly as if they were measured on the same response scale.

@@ -26,25 +26,27 @@ Rare residence levels (fewer than 15 training observations) were grouped as
 \texttt{Non-Full-Time}. Employer location was omitted because it was structurally
 redundant with employee residence. Adding \texttt{same\_country} to the training GLM
 gave insufficient incremental evidence (likelihood-ratio $p=0.0645$; Wald
+test (\cite{wald1943tests})
 $p=0.0650$), so it was also excluded. These decisions left seven candidate factors:
 work year, experience level, grouped employment type, job category, remote-work ratio,
 company size, and grouped employee residence.
 
 Two candidate classifiers were evaluated. The first was an additive logistic GLM,
 \begin{equation}
-  \begin{aligned}
+  \boxed{\begin{aligned}
   \operatorname{logit}\{P(Y_i=1)\}=\beta_0
   &+\mathrm{WorkYear}_i+\mathrm{Experience}_i+\mathrm{EmploymentType}_i\\
   &+\mathrm{JobCategory}_i+\mathrm{RemoteRatio}_i\\
   &+\mathrm{CompanySize}_i+\mathrm{Residence}_i.
-  \end{aligned}
+  \end{aligned}}
 \end{equation}
 and the second applied the LASSO penalty to the same design matrix:
 \begin{equation}
-  \widehat{\boldsymbol\beta}_{\lambda}
+  \boxed{\widehat{\boldsymbol\beta}_{\lambda}
   =\arg\min_{\boldsymbol\beta}
   \left\{-\ell(\boldsymbol\beta)+
   \lambda\sum_{j=1}^{p}|\beta_j|\right\}.
+  }
 \end{equation}
 The unpenalized design comprised 19 encoded predictors, or 20 estimated coefficients
 including the intercept. With 116 training events, the ratio was therefore 5.8 events

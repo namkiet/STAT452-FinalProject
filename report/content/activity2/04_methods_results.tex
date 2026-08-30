@@ -1,4 +1,4 @@
-\section{RAM-TypeName ANCOVA}
+\section{RAM--Price Relationship Across Laptop Types}
 \label{sec:a2-ram-ancova}
 
 \subsection{Research Question and Hypotheses}
@@ -35,7 +35,7 @@ not a claim that raw RAM formally violates linearity. We compare both fitted int
     \hline
     RAM & 0.651 & 0.366 & 1070.25 & 0.661 & $<.001$ \\
     \hline
-    \textbf{$\log(\text{RAM})$} & \textbf{0.688} & \textbf{0.346} & \textbf{926.55} & 0.048 & $<.001$ \\
+    $\log(\text{RAM})$ & 0.688 & 0.346 & 926.55 & 0.048 & $<.001$ \\
     \hline
   \end{tabular}
   \caption{Comparison of raw-RAM and log-RAM interaction models}
@@ -53,8 +53,7 @@ The final model is
 \boxed{\log(\text{Price}) = \text{TypeName} + \log(\text{RAM}) +
 \text{TypeName}\times\log(\text{RAM}) + \varepsilon}
 \]
-with Notebook as the reference type and centered $\log(\text{RAM})$. The Breusch--Pagan and Levene
-tests reject constant variance, so all coefficient and contrast tests use HC3 standard errors.
+with Notebook as the reference type and centered $\log(\text{RAM})$.
 
 More explicitly, letting $Y_i=\log(\text{Price}_i)$ and
 $x_i=\log(\text{RAM}_i)-\overline{\log(\text{RAM})}$, the fitted model is
@@ -96,9 +95,11 @@ research-question test: that is the joint test of all five interaction terms.
     Workstation $\times$ log RAM & $-0.418$ & 0.163 & $-2.57$ & .010 \\
     \hline
   \end{tabular}
-  \caption{HC3 coefficient estimates for the final log-RAM interaction model}
+\caption{HC3 coefficient estimates for the final log-RAM interaction model}
   \label{tab:a2-full-coefficients}
 \end{table}
+
+The complete coefficient table is reproduced in Appendix~\ref{tab:a2-app-ancova-coefficients}.
 
 At average log RAM, 2 in 1 Convertible, Gaming, Ultrabook, and Workstation listings have higher
 expected prices than Notebook listings. The Netbook main effect is not distinguishable from Notebook
@@ -108,17 +109,10 @@ not test equality of all six slopes.
 \subsection{Assumption Checks}
 
 Assumption diagnostics are reported separately from model estimation because they concern the
-reliability of uncertainty estimates rather than the substantive mean structure. Figure~\ref{fig:a2-residual-diagnostics}
-shows residuals against fitted values and a normal Q--Q plot. The residuals remain broadly centered at
+reliability of uncertainty estimates rather than the substantive mean structure. The
+residuals shown in Appendix~\ref{fig:a2-app-residual-diagnostics} remain broadly centered at
 zero, while their spread varies across the fitted range; the Q--Q plot is close to linear in the middle
 with mild tail departures.
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.82\textwidth]{ancova_residual_diagnostics.pdf}
-  \caption{Residual diagnostics for the final log-RAM interaction model}
-  \label{fig:a2-residual-diagnostics}
-\end{figure}
 
 \begin{table}[H]
   \centering
@@ -141,9 +135,11 @@ checks are more consequential for coefficient inference: ordinary standard error
 when residual variability differs by fitted value and TypeName. Therefore, the final results use HC3
 standard errors. This is a correction to inference, not a claim that the mean model should be discarded.
 
+\clearpage
 \subsection{Robust Omnibus Test and Conditional Interpretation}
 
-The five interaction coefficients are jointly tested with a heteroskedasticity-consistent Wald test:
+The five interaction coefficients are jointly tested with a heteroskedasticity-consistent Wald test
+(full coefficient output: Appendix~\ref{tab:a2-app-ancova-coefficients}):
 
 \begin{table}[H]
   \centering
@@ -165,7 +161,7 @@ the formal test for the full interaction.
 Because the interaction is significant, TypeName differences must be stated at a specified RAM level.
 Table~\ref{tab:a2-conditional-ram} reports model-based geometric-mean prices at RAM values with broad
 cross-type support. The corresponding pairwise comparisons use HC3 standard errors and Holm-adjusted
-$p$-values; the full table is in the appendix.
+$p$-values; the expanded RAM--TypeName price table is reported in Appendix~\ref{tab:a2-app-conditional-prices}.
 
 \begin{table}[H]
   \centering
@@ -195,7 +191,8 @@ The estimated slopes on the log-price versus log-RAM scale are approximately 0.8
 0.800 for 2 in 1 Convertible, 0.714 for Gaming, 1.306 for Netbook, 0.484 for Ultrabook, and 0.400
 for Workstation. The pattern indicates a steeper fitted relationship for Netbook and flatter fitted
 relationships for Ultrabook and Workstation than for Notebook. These slopes should be interpreted over
-observed, shared RAM support rather than extrapolated to arbitrary RAM values.
+observed, shared RAM support rather than extrapolated to arbitrary RAM values; the full HC3 slope table
+is reported in Appendix~\ref{tab:a2-app-typename-slopes}.
 
 The central conclusion is conditional: TypeName price differences change with RAM. A single
 parallel-slopes ANCOVA-adjusted TypeName mean would conceal this interaction. Detailed coefficients,

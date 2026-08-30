@@ -5,7 +5,7 @@ This repository contains the final project for **Applied Statistics for Engineer
 ## Team Members
 
 - Trinh Vo Nam Kiet — 24125013
-- Tran Dang Le Huy — 241250xx
+- Tran Dang Le Huy — 24125057
 - Cao Quang Hung — 241250xx
 
 ## Objectives
