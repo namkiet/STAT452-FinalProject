@@ -49,20 +49,21 @@ company size and salary depends on experience level. The model was
 \end{equation}
 Company region was included as an additive adjustment factor, while Experience
 Level $\times$ Company Size was the interaction of primary interest. Because the
-factorial design was unbalanced, Type~III tests with sum-to-zero contrasts were used;
-each factor was assessed after accounting for all other model terms, including the
-interaction. For each omnibus factor test:
-\begin{equation}
-  \boxed{\begin{aligned}
-    H_0 &: \text{all adjusted group means are equal (no factor effect)},\\
-    H_1 &: \text{at least one adjusted group mean differs}.
-  \end{aligned}}
-\end{equation}
-For the interaction of company size and experience level:
+factorial design was unbalanced, Type~III tests with sum-to-zero contrasts were used. 
+
+Following the hierarchical principle of model evaluation, we first test the interaction of primary interest. For the interaction of company size and experience level:
 \begin{equation}
   \boxed{\begin{aligned}
     H_0 &: \text{the company-size effect is the same at every experience level},\\
     H_1 &: \text{the company-size effect changes with experience level}.
+  \end{aligned}}
+\end{equation}
+
+Only if the interaction is deemed non-significant is it statistically appropriate to independently interpret the main effects. For each omnibus factor test, the hypotheses are:
+\begin{equation}
+  \boxed{\begin{aligned}
+    H_0 &: \text{all adjusted group means are equal (no factor effect)},\\
+    H_1 &: \text{at least one adjusted group mean differs}.
   \end{aligned}}
 \end{equation}
 Cell frequencies are reported in Appendix~\ref{sec:a1-app-anova-cells}.
