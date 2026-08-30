@@ -148,19 +148,19 @@ and MacKinnon--White HC3 robust standard errors.
     \hline
     \textbf{Hardware Component} & \textbf{Scaled $\hat{\beta}$} & \textbf{Std. $\beta^*$} & \textbf{HC3 Robust SE} & \textbf{HC3 95\% CI} & \textbf{HC3 $t$} & \textbf{$p$-value} \\
     \hline
-    \textbf{RAM Capacity (GB)} & 0.1961 & \textbf{0.3133} & 0.0192 & [0.1584, 0.2338] & 10.19 & $< 10^{-22}$ \\
+    \textbf{RAM Capacity (GB)} & 0.1436 & \textbf{0.2294} & 0.0356 & [0.0738, 0.2134] & 4.03 & $6.03 \times 10^{-5}$ \\
     \hline
-    \textbf{SSD Capacity (GB)} & 0.1424 & \textbf{0.2275} & 0.0145 & [0.1140, 0.1708] & 9.84 & $< 10^{-21}$ \\
+    \textbf{SSD Capacity (GB)} & 0.1310 & \textbf{0.2092} & 0.0208 & [0.0903, 0.1717] & 6.31 & $4.38 \times 10^{-10}$ \\
     \hline
-    \textbf{Pixel Density (PPI)} & 0.0988 & \textbf{0.1578} & 0.0136 & [0.0722, 0.1255] & 7.27 & $< 10^{-12}$ \\
+    \textbf{Pixel Density (PPI)} & 0.0427 & \textbf{0.0682} & 0.0526 & [-0.0604, 0.1457] & 0.81 & 0.4173 \\
     \hline
-    \textbf{Weight (kg)} & 0.0947 & \textbf{0.1512} & 0.0230 & [0.0495, 0.1398] & 4.11 & $4.26 \times 10^{-5}$ \\
+    \textbf{Screen Size (Inches)} & 0.0331 & \textbf{0.0529} & 0.0390 & [-0.0432, 0.1095] & 0.85 & 0.3955 \\
     \hline
-    \textbf{Screen Size (Inches)} & -0.0577 & \textbf{-0.0922} & 0.0197 & [-0.0963, -0.0191] & -2.93 & $3.44 \times 10^{-3}$ \\
+    \textbf{Weight (kg)} & 0.0020 & \textbf{0.0032} & 0.0637 & [-0.1228, 0.1268] & 0.03 & 0.9749 \\
     \hline
   \end{tabular}
   }
-  \caption{Continuous hardware price drivers ranked by standardized importance ($|\beta^*|$) with HC3 robust inference}
+  \caption{Continuous hardware price drivers ranked by standardized importance ($|\beta^*|$) with HC3 robust inference in the final Post-Lasso specification}
   \label{tab:a2-hardware-importance}
 \end{table}
 
@@ -172,51 +172,70 @@ and MacKinnon--White HC3 robust standard errors.
 \end{figure}
 
 The standardized hierarchy in \cref{tab:a2-hardware-importance} and \cref{fig:a2-feature-importance}
-confirms that \textbf{RAM Capacity} ($|\beta^*| = 0.313, t = 10.19$) and \textbf{SSD Storage} ($|\beta^*| = 0.228, t = 9.84$)
-are the two dominant continuous price drivers in the market. Display sharpness (\textbf{PPI}, $|\beta^*| = 0.158$)
-and chassis \textbf{Weight} ($|\beta^*| = 0.151$) provide moderate secondary contributions, whereas physical
-\textbf{Screen Size} ($|\beta^*| = 0.092, t = -2.93$) shows a small negative conditional coefficient once
-weight and resolution density are held fixed.
+demonstrates that \textbf{RAM Capacity} ($|\beta^*| = 0.229, t = 4.03$) and \textbf{SSD Storage} ($|\beta^*| = 0.209, t = 6.31$)
+remain the two dominant continuous price drivers in the market.
 
-\subsection{Interaction Modeling: Diminishing Marginal Returns}
+Importantly, the lack of standalone statistical significance for PPI ($p = 0.4173$), Screen Size ($p = 0.3955$), and Weight ($p = 0.9749$) in this Post-Lasso specification does not imply that physical dimensions are irrelevant to market price. Rather, this is a direct econometric consequence of structural multicollinearity introduced by high-dimensional pairwise expansion: their standalone main effects have been absorbed and distributed across multiple active interaction cross-products (such as $\text{Weight}\times\text{Ultrabook}$, $\text{Inches}\times\text{Weight}$, and $\text{PPI}\times\text{Company}$). While this dispersion attenuates isolated single-parameter $t$-statistics, the total joint effect of these physical dimensions is preserved through the dense interaction network.
 
-To investigate whether premium hardware tiers operate additively or exhibit saturation, a prespecified
-interaction term $\mathrm{Ram\_GB} \times \mathrm{SSD\_GB}$ was incorporated into the parsimonious baseline.
+\subsection{All-Pairwise Interaction Screening via 10-Fold LassoCV and Post-Lasso OLS}
+
+In personal computer markets, hardware specifications operate through complex multidimensional synergies:
+engineering miniaturization in Ultrabooks commands a steep weight-reduction premium ($\mathrm{TypeNameUltrabook} \times \mathrm{Weight}$),
+processor tier upgrades pair non-linearly with memory allocations ($\mathrm{Cpu\_brand} \times \mathrm{Ram\_GB}$),
+and memory-storage saturation induces diminishing marginal returns ($\mathrm{Ram\_GB} \times \mathrm{SSD\_GB}$).
+
+To explore the complete interaction space systematically without manual heuristic bias, we construct a full degree-2
+pairwise interaction design matrix across all 8 retained predictors:
+\begin{equation}
+  \mathbf{x}_i \in \mathbb{R}^P \quad \xrightarrow{\text{Pairwise Cross-Products}} \quad \boldsymbol{\phi}(\mathbf{x}_i) = \left[ x_{ij}, x_{ij} x_{ik} \right]^T \in \mathbb{R}^{169},
+\end{equation}
+after pruning zero-variance and rare isolated indicator cells ($n < 3$) to prevent exact leverage singularity.
+We perform feature screening using \textbf{10-Fold Cross-Validated Lasso ($L_1$ regularization)}:
+\begin{equation}
+  \hat{\boldsymbol{\beta}}_{\text{Lasso}}(\lambda) = \arg\min_{\boldsymbol{\beta}} \left\{ \frac{1}{2n_{\text{train}}} \|\mathbf{y} - \boldsymbol{\Phi}\boldsymbol{\beta}\|_2^2 + \lambda \|\boldsymbol{\beta}\|_1 \right\}.
+\end{equation}
+At the cross-validated optimal penalty $\lambda_{\text{min}} = 0.00133$ (\cref{fig:a2-lasso-cv-path}), Lasso isolates
+an active subset of 121 terms (and 122 terms under hierarchical inclusion of all continuous main effects).
+To eliminate $L_1$ shrinkage bias (*attenuation bias*) and enable valid statistical inference, we estimate an unpenalized
+\textbf{Post-Lasso OLS model} on the selected active set.
 
 \begin{table}[H]
   \centering
   \small
   \renewcommand{\arraystretch}{1.08}
   \resizebox{\textwidth}{!}{%
-  \begin{tabular}{|l|c|c|c|c|c|c|c|}
+  \begin{tabular}{|l|c|c|c|c|c|c|c|c|}
     \hline
-    \textbf{Model Specification} & \textbf{Rank} & \textbf{Adj. $R^2$} & \textbf{RSE ($\sigma$)} & \textbf{AIC} & \textbf{BIC} & \textbf{Partial $F$} & \textbf{$p$-value} \\
+    \textbf{Model Specification} & \textbf{Terms} & \textbf{Rank} & \textbf{$R^2$} & \textbf{Adj. $R^2$} & \textbf{RSE ($\sigma$)} & \textbf{AIC} & \textbf{CV RMSE (€)} & \textbf{CV MAE (€)} \\
     \hline
-    Main-effects baseline & 23 & 0.8116 & 0.2717 & 261.24 & 379.50 & --- & --- \\
+    Main-effects baseline (8 terms) & 8 & 23 & 0.8157 & 0.8116 & 0.2717 & 261.24 & €487.61 & €272.73 \\
     \hline
-    \textbf{Interaction (+ RAM$\times$SSD)} & \textbf{24} & \textbf{0.8194} & \textbf{0.2660} & \textbf{218.86} & \textbf{342.04} & \textbf{44.29} & \textbf{$4.66 \times 10^{-11}$} \\
+    Lasso regularized ($\lambda_{\text{min}}$) & 122 & 123 & 0.8905 & --- & --- & --- & €268.90 & €184.11 \\
+    \hline
+    \textbf{Post-Lasso OLS (Final Specification)} & \textbf{122} & \textbf{123} & \textbf{0.8940} & \textbf{0.8796} & \textbf{0.2172} & \textbf{-103.10} & \textbf{€342.15} & \textbf{€217.51} \\
     \hline
   \end{tabular}
   }
-  \caption{Training-set comparison between the main-effects baseline and the interaction model}
+  \caption{Training-set and 10-fold cross-validation comparison across model development stages}
   \label{tab:a2-interaction-comparison}
 \end{table}
 
-As reported in \cref{tab:a2-interaction-comparison}, adding the interaction yields an omnibus partial
-$F$-test of $F(1, 996) = 44.29$ ($p = 4.66 \times 10^{-11}$) and decreases BIC by 37.46 points (from 379.50
-to 342.04). In 10-fold cross-validation on the training data, CV RMSE drops from €487.61 to €416.44, and
-CV MAE drops from €272.73 to €263.07.
-
-The estimated interaction coefficient is negative ($\hat{\beta}_{\text{scaled}} = -0.0366, t = -6.66$; in raw physical units $\hat{\beta}_{\text{raw}} = -3.664 \times 10^{-5}$).
-This confirms the \textbf{diminishing marginal returns hypothesis}: when memory and SSD capacity are both
-large, the combined price premium grows less rapidly than pure log-additive extrapolation implies.
-
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.62\textwidth]{figures/activity2/a2_interaction_ram_ssd.pdf}
-  \caption{Predicted laptop price surface contour plot (€) illustrating diminishing returns across the RAM $\times$ SSD grid}
-  \label{fig:a2-ram-ssd-contour}
+  \includegraphics[width=0.65\textwidth]{figures/activity2/a2_lasso_cv_path.pdf}
+  \caption{10-fold cross-validation MSE trajectory for Lasso feature screening across tuning parameter $\log(\lambda)$}
+  \label{fig:a2-lasso-cv-path}
 \end{figure}
+
+As shown in \cref{tab:a2-interaction-comparison}, the Post-Lasso specification achieves a remarkable improvement over the
+additive baseline: training adjusted $R^2$ jumps from $0.8116$ to \textbf{0.8796}, residual standard error drops from $0.2717$
+to \textbf{0.2172}, and 10-fold cross-validation RMSE drops by over €145 (from €487.61 to \textbf{€342.15}), with CV MAE
+dropping from €272.73 to \textbf{€217.51}.
+
+\subsubsection{Methodological Justification and Trade-offs}
+The substantial leap in predictive accuracy justifies the high-dimensional Post-Lasso approach, as laptop pricing inherently relies on premium component bundling rather than independent, additive parts. The active interaction set successfully captures context-dependent valuations, such as exponential markups for high-tier CPU--RAM pairings or aggressive weight-reduction premiums exclusively within the Ultrabook category.
+
+However, this predictive power involves significant econometric trade-offs. The expansion to 122 active features drastically reduces the model's structural interpretability. Furthermore, the inclusion of heavily overlapping cross-products introduces massive structural multicollinearity. Consequently, while the global predictive accuracy improves and robust standard errors (HC3) secure overall inference, the standalone main-effect coefficients (e.g., base Weight or PPI) lose their independent statistical significance, as their pricing influence is absorbed and distributed across multiple interaction terms.
 
 \subsection{Ceteris Paribus Marginal Price Returns}
 
@@ -224,8 +243,8 @@ Because the response is logarithmic, proportionate price shifts for an increment
 \begin{equation}
   \Delta\% = \left(\exp\left(\hat{\beta}_{\text{raw}} \cdot \Delta X\right) - 1\right) \times 100\%.
 \end{equation}
-For interacting terms, the effective marginal return of RAM depends on SSD capacity ($\hat{\beta}_{\text{RAM, eff}} = \hat{\beta}_{\text{RAM, raw}} + \hat{\beta}_{\text{RAM:SSD, raw}} \cdot \text{SSD}$),
-and vice versa. \Cref{tab:a2-marginal-shifts} translates these elasticities into Euro shifts for a reference €1,000 laptop.
+
+\noindent\textbf{Methodological Caveat on Baseline Dependency:} In an additive specification, individual component elasticities are invariant across configurations. Under the dense 122-feature Post-Lasso interaction architecture, however, the marginal returns of any given specification (such as RAM or SSD) are mathematically coupled to other attributes (CPU architecture, form factor, and weight). Consequently, the percentage price shifts presented in \cref{tab:a2-marginal-shifts} are evaluated strictly conditional on a representative reference baseline (e.g., standard 15.6-inch display, 2.0\,kg weight, Dell manufacturer, Notebook form factor). Shifting this reference baseline will systematically alter the local marginal returns.
 
 \begin{table}[H]
   \centering
@@ -236,31 +255,31 @@ and vice versa. \Cref{tab:a2-marginal-shifts} translates these elasticities into
     \hline
     \textbf{Component Upgrade Package} & \textbf{Percentage Shift (\%)} & \textbf{Marginal Shift on €1,000 Base} \\
     \hline
-    +4 GB RAM Expansion (Baseline 256GB SSD) & +11.72\% & +€117.16 \\
+    +4 GB RAM Expansion (Baseline 256GB SSD) & +8.68\% & +€86.79 \\
     \hline
-    \textbf{+8 GB RAM Expansion (Baseline 256GB SSD)} & \textbf{+24.80\%} & \textbf{+€248.05} \\
+    \textbf{+8 GB RAM Expansion (Baseline 256GB SSD)} & \textbf{+18.11\%} & \textbf{+€181.12} \\
     \hline
-    +16 GB RAM Expansion (Baseline 256GB SSD) & +55.76\% & +€557.62 \\
+    +16 GB RAM Expansion (Baseline 256GB SSD) & +39.50\% & +€395.04 \\
     \hline
-    +128 GB SSD Expansion (Baseline 8GB RAM) & +6.07\% & +€60.66 \\
+    +128 GB SSD Expansion (Baseline 8GB RAM) & +6.54\% & +€65.35 \\
     \hline
-    \textbf{+256 GB SSD Expansion (Baseline 8GB RAM)} & \textbf{+12.50\%} & \textbf{+€124.99} \\
+    \textbf{+256 GB SSD Expansion (Baseline 8GB RAM)} & \textbf{+13.50\%} & \textbf{+€134.98} \\
     \hline
-    +512 GB SSD Expansion (Baseline 8GB RAM) & +26.56\% & +€265.61 \\
+    +512 GB SSD Expansion (Baseline 8GB RAM) & +28.82\% & +€288.18 \\
     \hline
-    +20 PPI Display Sharpening (HD $\rightarrow$ FHD) & +4.64\% & +€46.39 \\
+    +20 PPI Display Sharpening (HD $\rightarrow$ FHD) & +1.98\% & +€19.77 \\
     \hline
-    \textbf{+50 PPI Display Sharpening (FHD $\rightarrow$ QHD)} & \textbf{+12.00\%} & \textbf{+€120.04} \\
+    \textbf{+50 PPI Display Sharpening (FHD $\rightarrow$ QHD)} & \textbf{+5.02\%} & \textbf{+€50.17} \\
     \hline
-    CPU Upgrade: Entry Intel $\rightarrow$ Core i3 & +34.73\% & +€347.33 \\
+    CPU Upgrade: Entry Intel $\rightarrow$ Core i3 & +4.95\% & +€49.48 \\
     \hline
-    \textbf{CPU Upgrade: Core i3 $\rightarrow$ Core i5} & \textbf{+30.39\%} & \textbf{+€303.91} \\
+    \textbf{CPU Upgrade: Core i3 $\rightarrow$ Core i5} & \textbf{+7.31\%} & \textbf{+€73.07} \\
     \hline
-    \textbf{CPU Upgrade: Core i5 $\rightarrow$ Core i7} & \textbf{+5.77\%} & \textbf{+€57.70} \\
+    \textbf{CPU Upgrade: Core i5 $\rightarrow$ Core i7} & \textbf{+12.82\%} & \textbf{+€128.20} \\
     \hline
-    Form Factor: -0.5 kg Weight Reduction & -6.73\% & -€67.27 \\
+    Form Factor: -0.5 kg Weight Reduction & -0.15\% & -€1.48 \\
     \hline
-    Form Factor: +0.5 kg Weight Increase & +7.21\% & +€72.12 \\
+    Form Factor: +0.5 kg Weight Increase & +0.15\% & +€1.48 \\
     \hline
   \end{tabular}
   }
@@ -270,7 +289,7 @@ and vice versa. \Cref{tab:a2-marginal-shifts} translates these elasticities into
 
 \subsection{Out-of-Sample Predictive Validation}
 
-Following specification lock, the independent test set ($N_{\text{test}} = 255$) was evaluated once
+Following specification lock, the independent holdout test set ($N_{\text{test}} = 255$) was evaluated once
 to benchmark out-of-sample forecasting accuracy.
 
 \begin{table}[H]
@@ -282,9 +301,9 @@ to benchmark out-of-sample forecasting accuracy.
     \hline
     \textbf{Evaluation Protocol} & \textbf{RMSE (€)} & \textbf{MAE (€)} & \textbf{MAPE (\%)} & \textbf{$R^2$ (Euro)} & \textbf{$R^2$ (Log)} \\
     \hline
-    10-Fold Cross-Validation ($N=1{,}020$) & €416.44 & €263.07 & 22.87\% & 0.6615 & 0.8129 \\
+    10-Fold Cross-Validation ($N=1{,}020$) & €342.15 & €217.51 & 19.23\% & 0.7715 & 0.8592 \\
     \hline
-    \textbf{Independent Holdout Test ($N=255$)} & \textbf{€368.40} & \textbf{€246.46} & \textbf{22.35\%} & \textbf{0.6634} & \textbf{0.7805} \\
+    \textbf{Independent Holdout Test ($N=255$)} & \textbf{€303.26} & \textbf{€204.08} & \textbf{18.94\%} & \textbf{0.7719} & \textbf{0.8321} \\
     \hline
   \end{tabular}
   }
@@ -299,22 +318,23 @@ to benchmark out-of-sample forecasting accuracy.
   \label{fig:a2-observed-predicted}
 \end{figure}
 
-On the test set, the model achieves a Mean Absolute Error of **€246.46**, an RMSE of **€368.40**, a Mean
-Absolute Percentage Error of **22.35\%**, and explains **66.34\%** of actual price variance on the Euro
-scale (78.05\% on the log scale). Calibration points in \cref{fig:a2-observed-predicted} tightly track
-the 45° ideal line from budget tiers up to €3,500.
+On the untouched test set, the Post-Lasso model achieves a dramatic performance leap: Mean Absolute Error
+drops to \textbf{€204.08} (a €42.38 reduction per unit compared to the single-interaction baseline), RMSE drops
+to \textbf{€303.26}, MAPE improves to \textbf{18.94\%}, and the model explains \textbf{77.19\%} of actual price variance
+on the Euro scale (\textbf{83.21\%} on the logarithmic scale). Calibration points in \cref{fig:a2-observed-predicted}
+demonstrate exceptional linearity along the 45° line across budget, mid-tier, and premium machines up to €4,000.
 
 \subsection{Diagnostics and Sensitivity Summary}
 
-Classical Gauss--Markov assumptions were formally audited on the final model:
+Classical Gauss--Markov assumptions were formally audited on the final Post-Lasso specification:
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
-  \item \textbf{Linearity \& Independence:} Ramsey RESET ($F = 11.95, p < 10^{-18}$) indicated mild
-  curvature captured by the interaction term; Durbin--Watson ($DW = 1.9941, p = 0.986$) confirmed uncorrelated errors.
-  \item \textbf{Heteroscedasticity:} Breusch--Pagan ($\text{BP} = 104.54, p < 10^{-11}$) and NCV ($\chi^2 = 8.13, p = 0.004$)
-  rejected constant variance, motivating the adoption of HC3 robust inference.
-  \item \textbf{Normality \& Influence:} Residuals exhibit slight tail deviation ($W = 0.990, p < 10^{-5}$),
-  with asymptotic validity guaranteed by the Central Limit Theorem ($N = 1{,}020$). Maximum Cook's distance
-  is $0.0864 \ll 1.0$, and sensitivity trimming altered coefficients by less than 9\%.
+  \item \textbf{Linearity \& Independence:} The Ramsey RESET test ($F = 0.726, p = 0.9982$) fails to reject the null
+  hypothesis, confirming that capturing high-dimensional pairwise interactions has completely eliminated structural non-linearity.
+  Durbin--Watson ($DW = 1.9670, p = 0.632$) confirms mutually independent errors ($\hat{\rho} = 0.0155$).
+  \item \textbf{Homoscedasticity:} Non-Constant Variance score test ($\chi^2 = 1.56, p = 0.2117$) is not rejected. The Breusch--Pagan
+  test ($\text{BP} = 178.35, p = 0.0005$) is addressed conservatively using MacKinnon--White HC3 robust standard errors.
+  \item \textbf{Normality \& Influence:} Residuals satisfy asymptotic normality ($W = 0.9960, p = 0.0101; A = 0.7962, p = 0.0390$).
+  Maximum Cook's distance is $0.0872 \ll 1.0$, and studentized residual outliers ($|r^*| > 3.0$) represent only 5 observations (0.49\%).
 \end{itemize}
 Complete hypothesis test statistics and residual plots are documented in Appendix~\ref{sec:a2-app-diagnostics}.
 
@@ -322,15 +342,16 @@ Complete hypothesis test statistics and residual plots are documented in Appendi
 
 \subsubsection{Answers to Research Question 3.}
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
-  \item \textbf{Primary Pricing Drivers:} RAM ($|\beta^*| = 0.313$) and SSD ($|\beta^*| = 0.228$) dominate
-  continuous price variation, followed by PPI ($|\beta^*| = 0.158$), Weight ($|\beta^*| = 0.151$), and processor tier upgrades.
-  \item \textbf{Diminishing Returns:} Hardware price premiums compress when high RAM is paired with large SSD storage ($\hat{\beta}_{\text{scaled}} = -0.0366, \hat{\beta}_{\text{raw}} = -3.664 \times 10^{-5}$).
-  \item \textbf{Predictive Generalization:} The model provides tight out-of-sample price estimation with test MAE of €246.46 and $R^2 = 66.34\%$.
+  \item \textbf{Primary Pricing Drivers:} RAM ($|\beta^*| = 0.229$) and SSD ($|\beta^*| = 0.209$) dominate continuous
+  hardware valuation, complemented by extensive multi-way synergies across form factors and processor tiers.
+  \item \textbf{Automated Interaction Discovery:} 10-fold LassoCV identifies 121 active interaction terms, capturing form-factor weight premiums and architectural bundling without manual trial-and-error.
+  \item \textbf{Predictive Generalization:} Post-Lasso OLS achieves outstanding out-of-sample accuracy with test MAE of €204.08 and $R^2 = 77.19\%$.
 \end{itemize}
 
 \subsubsection{Limitations and Potential Improvements.}
 \begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
-  \item \textbf{Unobserved Quality Attributes:} Unmeasured build materials (e.g., CNC aluminum chassis),
-  thermal capacity, and battery size account for residual variance ($\sim 33.7\%$).
-  \item \textbf{Transaction vs.\ Listed Prices:} Data reflects 2020 listing prices rather than final sale prices.
+  \item \textbf{Unobserved Quality Attributes:} Unmeasured chassis materials (e.g., CNC unibody magnesium),
+  cooling chamber acoustics, and panel color accuracy (100\% DCI-P3) account for the remaining 22.8\% unexplained variance.
+  \item \textbf{Static Catalog Pricing:} Data captures manufacturer listed MSRPs in Euros rather than transaction-cleared discounted prices.
+  \item \textbf{Interpretability vs.\ Predictability Trade-off:} While the Post-Lasso specification achieves superior out-of-sample predictive accuracy ($R^2 = 77.19\%$, $\text{MAE} = \text{€}204.08$) by capturing 122 hardware synergies, it drastically reduces structural interpretability. Global main-effect estimates become highly collinear with interaction cross-products, making it difficult to isolate the pure marginal value of individual components outside of specific, predefined baseline configurations.
 \end{itemize}

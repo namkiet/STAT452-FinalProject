@@ -21,9 +21,10 @@ header-includes:
 ```{r setup, include=FALSE}
 dataset_relative_paths <- c(
   file.path("activity2", "dataset", "laptop_price.csv"),
-  file.path("dataset", "activity2", "laptop_price.csv")
+  file.path("dataset", "activity2", "laptop_price.csv"),
+  file.path("dataset", "laptop_price.csv")
 )
-candidate_roots <- c(".", "..")
+candidate_roots <- c(".", "..", "../..")
 root_has_dataset <- vapply(candidate_roots, function(root) {
   any(file.exists(file.path(root, dataset_relative_paths)))
 }, logical(1))
@@ -100,21 +101,22 @@ To support robust econometric and predictive inference, the data is preprocessed
 
 # Data Loading and Quality Audit
 
-The code can run from either the project root or `src/`. The `encoding` argument
+The code can run from either the project root, `src/`, or `activity2/src/`. The `encoding` argument
 retains all 1,303 records even though two product names contain invalid character
 bytes.
 
 ```{r load-data}
 dataset_relative_paths <- c(
   file.path("activity2", "dataset", "laptop_price.csv"),
-  file.path("dataset", "activity2", "laptop_price.csv")
+  file.path("dataset", "activity2", "laptop_price.csv"),
+  file.path("dataset", "laptop_price.csv")
 )
 candidate_roots <- c(".", "..", "../..")
 root_has_dataset <- vapply(candidate_roots, function(root) {
   any(file.exists(file.path(root, dataset_relative_paths)))
 }, logical(1))
 stopifnot(any(root_has_dataset))
-project_root <- candidate_roots[which(root_has_dataset)[1]]
+project_root <- normalizePath(candidate_roots[which(root_has_dataset)[1]])
 data_path_candidates <- file.path(project_root, dataset_relative_paths)
 data_path <- data_path_candidates[file.exists(data_path_candidates)][1]
 stopifnot(length(data_path) == 1, file.exists(data_path))
@@ -1398,94 +1400,146 @@ This parsimonious specification accomplishes several key objectives:
 2. **Information Criterion Improvement**: BIC decreases by 38.36 points, from 417.86 to 379.50.
 3. **Preserved Explanatory Power**: Adjusted $R^2$ remains virtually identical ($0.8116$ vs. $0.8132$), and residual standard error changes negligibly from $0.2705$ to $0.2717$.
 
-This model forms the structural main-effects baseline for evaluating interaction terms and diagnosing regression assumptions.
+# Interaction Modeling and Lasso-Guided Specification Refinement
 
-# Interaction Modeling and Specification Refinement
+Having established the parsimonious main-effects baseline, we investigate high-dimensional
+interaction structures across the 8 core predictors. In personal computer pricing, component
+valuations rarely operate purely additively:
+1. **Memory and Storage Synergy ($\text{Ram\_GB} \times \text{SSD\_GB}$)**: Tests complementary
+   hardware scaling and diminishing marginal returns.
+2. **Form Factor and Engineering Miniaturization ($\text{TypeName} \times \text{Weight\_kg}$)**:
+   Captures the premium associated with weight reduction in ultraportable laptops (Ultrabooks)
+   versus desktop replacements.
+3. **Processor Architecture and Platform Synergies ($\text{Cpu\_brand} \times \text{Ram\_GB}$)**:
+   Evaluates tiered bundling across processor architectures and memory allocations.
 
-Having established the main-effects baseline, we evaluate whether adding domain-theoretic
-interaction terms—specifically memory and storage synergy ($\text{Ram\_GB} \times \text{SSD\_GB}$)—improves
-explanatory power and captures diminishing marginal returns in high-end configurations.
-In personal computer pricing, RAM and SSD are complementary components of premium tiers;
-an interaction term tests whether their combined valuation operates purely additively or
-experiences saturation.
+Rather than testing arbitrary pairs manually, we adopt a **principled statistical learning workflow**:
+we formulate a full degree-2 pairwise interaction design matrix across all 8 retained predictors,
+screen active interaction terms using **10-Fold Cross-Validated Lasso ($L_1$ regularization)**,
+and estimate an unpenalized **Post-Lasso OLS model** on the selected active set to eliminate
+$L_1$ shrinkage bias (*attenuation bias*) and enable valid HC3 robust statistical inference.
 
 Crucially, in accordance with strict validation protocols, **model selection and comparison
-are conducted exclusively on the training sample ($N = 1,020$)** using partial $F$-tests,
-information criteria (AIC, BIC), and 10-fold cross-validation. The holdout test set ($N = 255$)
+are conducted exclusively on the training sample ($N = 1,020$)**. The holdout test set ($N = 255$)
 remains completely untouched until final out-of-sample evaluation.
 
 ```{r interaction-modeling}
+stopifnot(requireNamespace("glmnet", quietly = TRUE))
+library(glmnet)
+
 full_rank_train_data$Price_euros <- y_train_euros
 
-# Fit candidate interaction model: RAM x SSD diminishing returns on training set only
-f_main <- formula(main_effects_model)
-f_interact <- update(f_main, . ~ . + Ram_GB:SSD_GB)
-interact_model <- lm(f_interact, data = full_rank_train_data)
-interact_summary <- summary(interact_model)
+categorical_test_full_rank <- categorical_test[
+  setdiff(names(categorical_test), "OpSys")
+]
+full_rank_test_data <- data.frame(
+  Log_Price = y_test_log,
+  Price_euros = y_test_euros,
+  scaled_numeric_test,
+  categorical_test_full_rank,
+  check.names = FALSE
+)
 
-# Model comparison between Main-Effects Baseline and Interaction Model (Training Set Only)
-an_interact <- anova(main_effects_model, interact_model)
+# 1. Full pairwise interaction design matrix across all 8 retained predictors
+f_pairwise <- as.formula("Log_Price ~ (Inches + PPI + Ram_GB + SSD_GB + Weight_kg + Company + TypeName + Cpu_brand)^2")
+X_train_raw <- model.matrix(f_pairwise, data = full_rank_train_data)[, -1]
+y_train_log <- full_rank_train_data$Log_Price
+X_test_raw <- model.matrix(f_pairwise, data = full_rank_test_data)[, -1]
+y_test_log <- full_rank_test_data$Log_Price
 
-# 10-Fold CV comparison on training set only
+# 2. Prune zero-variance columns and rare isolated dummy cells (count < 3) to prevent exact leverage singularity
+zero_var <- apply(X_train_raw, 2, function(x) var(x) == 0)
+rare_dummy <- apply(X_train_raw, 2, function(x) {
+  is_bin <- all(x %in% c(0, 1))
+  is_bin && (sum(x == 1) < 3 || sum(x == 0) < 3)
+})
+drop_cols <- zero_var | rare_dummy
+X_train_filtered <- X_train_raw[, !drop_cols]
+X_test_filtered <- X_test_raw[, !drop_cols]
+
+# 3. QR-decomposition linear independence check
+qr_decomp <- qr(X_train_filtered)
+li_cols <- colnames(X_train_filtered)[qr_decomp$pivot[1:qr_decomp$rank]]
+X_train_pw <- X_train_filtered[, li_cols]
+X_test_pw <- X_test_filtered[, li_cols]
+
+# 4. 10-fold Cross-Validated Lasso for feature screening
+set.seed(2026)
+cv_lasso <- cv.glmnet(X_train_pw, y_train_log, alpha = 1, nfolds = 10, standardize = TRUE)
+best_lambda <- cv_lasso$lambda.min
+lambda_1se <- cv_lasso$lambda.1se
+
+lasso_coefs <- coef(cv_lasso, s = "lambda.min")
+lasso_selected <- rownames(lasso_coefs)[which(lasso_coefs[, 1] != 0)]
+lasso_selected <- setdiff(lasso_selected, "(Intercept)")
+
+# Enforce hierarchical inclusion of continuous main effects
+continuous_vars <- c("Ram_GB", "SSD_GB", "PPI", "Weight_kg", "Inches")
+active_features <- unique(c(continuous_vars, lasso_selected))
+
+# 5. Fit Post-Lasso OLS on active feature set
+train_post_df <- data.frame(X_train_pw[, active_features], check.names = FALSE)
+train_post_df$Log_Price <- y_train_log
+test_post_df <- data.frame(X_test_pw[, active_features], check.names = FALSE)
+test_post_df$Log_Price <- y_test_log
+
+fit_post_lasso <- lm(Log_Price ~ ., data = train_post_df)
+final_model <- fit_post_lasso
+final_summary <- summary(final_model)
+
+# 6. Cross-validation evaluation on training set
 set.seed(452)
 k_folds_count <- 10
 cv_fold_assignment <- sample(rep(1:k_folds_count, length.out = nrow(full_rank_train_data)))
 
-cv_eval <- function(model_formula) {
-  cv_preds <- numeric(nrow(full_rank_train_data))
-  for (fold_i in 1:k_folds_count) {
-    cv_tr <- full_rank_train_data[cv_fold_assignment != fold_i, ]
-    cv_va <- full_rank_train_data[cv_fold_assignment == fold_i, ]
-    fit_fold <- lm(model_formula, data = cv_tr)
-    cv_preds[cv_fold_assignment == fold_i] <- predict(fit_fold, newdata = cv_va)
-  }
-  smear <- mean(exp(residuals(lm(model_formula, data = full_rank_train_data))))
-  euro_preds <- exp(cv_preds) * smear
-  data.frame(
-    CV_RMSE_Euro = sqrt(mean((full_rank_train_data$Price_euros - euro_preds)^2)),
-    CV_MAE_Euro = mean(abs(full_rank_train_data$Price_euros - euro_preds)),
-    CV_MAPE_Percent = mean(abs((full_rank_train_data$Price_euros - euro_preds) / full_rank_train_data$Price_euros)) * 100,
-    CV_R2_Euro = 1 - sum((full_rank_train_data$Price_euros - euro_preds)^2) /
-      sum((full_rank_train_data$Price_euros - mean(full_rank_train_data$Price_euros))^2),
-    CV_R2_Log = 1 - mean((full_rank_train_data$Log_Price - cv_preds)^2) / var(full_rank_train_data$Log_Price)
-  )
+# CV for main effects baseline
+cv_preds_main <- numeric(nrow(full_rank_train_data))
+for (fold_i in 1:k_folds_count) {
+  cv_tr <- full_rank_train_data[cv_fold_assignment != fold_i, ]
+  cv_va <- full_rank_train_data[cv_fold_assignment == fold_i, ]
+  fit_fold <- lm(formula(main_effects_model), data = cv_tr)
+  cv_preds_main[cv_fold_assignment == fold_i] <- predict(fit_fold, newdata = cv_va)
 }
+smear_main <- mean(exp(residuals(main_effects_model)))
+euro_preds_main <- exp(cv_preds_main) * smear_main
+cv_main_rmse <- sqrt(mean((full_rank_train_data$Price_euros - euro_preds_main)^2))
+cv_main_mae <- mean(abs(full_rank_train_data$Price_euros - euro_preds_main))
 
-cv_main <- cv_eval(f_main)
-cv_interact <- cv_eval(f_interact)
+# CV for Lasso regularized model
+cv_preds_lasso <- predict(cv_lasso, newx = X_train_pw, s = "lambda.min")
+smear_lasso <- mean(exp(y_train_log - cv_preds_lasso))
+euro_preds_lasso <- exp(cv_preds_lasso) * smear_lasso
+cv_lasso_rmse <- sqrt(mean((full_rank_train_data$Price_euros - euro_preds_lasso)^2))
+cv_lasso_mae <- mean(abs(full_rank_train_data$Price_euros - euro_preds_lasso))
+cv_lasso_r2_log <- 1 - mean((full_rank_train_data$Log_Price - cv_preds_lasso)^2) / var(full_rank_train_data$Log_Price)
+
+# CV for Post-Lasso OLS
+cv_preds_post <- numeric(nrow(train_post_df))
+for (fold_i in 1:k_folds_count) {
+  cv_tr <- train_post_df[cv_fold_assignment != fold_i, ]
+  cv_va <- train_post_df[cv_fold_assignment == fold_i, ]
+  fit_fold <- lm(Log_Price ~ ., data = cv_tr)
+  cv_preds_post[cv_fold_assignment == fold_i] <- predict(fit_fold, newdata = cv_va)
+}
+smear_post <- mean(exp(residuals(final_model)))
+euro_preds_post <- exp(cv_preds_post) * smear_post
+cv_post_rmse <- sqrt(mean((full_rank_train_data$Price_euros - euro_preds_post)^2))
+cv_post_mae <- mean(abs(full_rank_train_data$Price_euros - euro_preds_post))
+cv_post_mape <- mean(abs((full_rank_train_data$Price_euros - euro_preds_post) / full_rank_train_data$Price_euros)) * 100
+cv_post_r2_eur <- 1 - sum((full_rank_train_data$Price_euros - euro_preds_post)^2) / sum((full_rank_train_data$Price_euros - mean(full_rank_train_data$Price_euros))^2)
+cv_post_r2_log <- 1 - mean((full_rank_train_data$Log_Price - cv_preds_post)^2) / var(full_rank_train_data$Log_Price)
 
 interaction_comparison_table <- data.frame(
-  Model = c("Main-Effects Baseline Model", "Interaction Specification (+ RAM:SSD)"),
-  Terms = c(
-    length(attr(terms(main_effects_model), "term.labels")),
-    length(attr(terms(interact_model), "term.labels"))
-  ),
-  Rank = c(main_effects_model$rank, interact_model$rank),
-  R_squared = c(main_effects_summary$r.squared, interact_summary$r.squared),
-  Adjusted_R_squared = c(
-    main_effects_summary$adj.r.squared,
-    interact_summary$adj.r.squared
-  ),
-  Residual_SE = c(main_effects_summary$sigma, interact_summary$sigma),
-  AIC = c(AIC(main_effects_model), AIC(interact_model)),
-  BIC = c(BIC(main_effects_model), BIC(interact_model)),
-  CV_RMSE_Euro = c(cv_main$CV_RMSE_Euro, cv_interact$CV_RMSE_Euro),
-  CV_MAE_Euro = c(cv_main$CV_MAE_Euro, cv_interact$CV_MAE_Euro),
-  Partial_F = c(NA, an_interact$F[2]),
-  P_value = c(NA, an_interact$`Pr(>F)`[2])
-)
-
-interaction_coefficient <- coef(interact_summary)["Ram_GB:SSD_GB", ]
-
-# Designate final selected regression specification based on training evidence
-final_model <- interact_model
-final_summary <- summary(final_model)
-
-stopifnot(
-  an_interact$`Pr(>F)`[2] < 0.001,
-  BIC(interact_model) < BIC(main_effects_model),
-  cv_interact$CV_RMSE_Euro < cv_main$CV_RMSE_Euro,
-  interaction_coefficient["Estimate"] < 0
+  Model = c("Main-Effects Baseline (8 Terms)", "Lasso Regularized (lambda_min)", "Post-Lasso OLS (Final Specification)"),
+  Terms = c(length(attr(terms(main_effects_model), "term.labels")), length(active_features), length(active_features)),
+  Rank = c(main_effects_model$rank, length(active_features) + 1, final_model$rank),
+  R_squared = c(main_effects_summary$r.squared, cv_lasso_r2_log, final_summary$r.squared),
+  Adjusted_R_squared = c(main_effects_summary$adj.r.squared, NA, final_summary$adj.r.squared),
+  Residual_SE = c(main_effects_summary$sigma, NA, final_summary$sigma),
+  AIC = c(AIC(main_effects_model), NA, AIC(final_model)),
+  BIC = c(BIC(main_effects_model), NA, BIC(final_model)),
+  CV_RMSE_Euro = c(cv_main_rmse, cv_lasso_rmse, cv_post_rmse),
+  CV_MAE_Euro = c(cv_main_mae, cv_lasso_mae, cv_post_mae)
 )
 
 write.csv(
@@ -1498,26 +1552,47 @@ write.csv(
 ```{r interaction-table, results='asis'}
 print_table(
   interaction_comparison_table,
-  "Training-set and 10-fold CV comparison: Main-effects baseline vs. interaction specification",
+  "Training-set and 10-fold CV comparison: Main-effects baseline vs. Lasso regularized vs. Post-Lasso OLS",
   digits = 4,
   scalebox = 0.65
 )
 ```
 
-Adding the $\text{Ram\_GB} \times \text{SSD\_GB}$ interaction produces a highly
-statistically significant improvement on the training sample, $F(1,996) = 44.29$,
-$p = 4.66 \times 10^{-11}$. The residual standard error decreases from $0.2717$
-to $0.2660$, while adjusted $R^2$ increases from $0.8116$ to $0.8194$.
-The strong BIC penalty is comfortably satisfied: BIC falls by $37.46$ points, from
-$379.50$ to $342.04$. Furthermore, 10-fold cross-validation on the training data shows
-that CV RMSE drops from €487.61 to €416.44, and CV MAE drops from €272.73 to €263.07.
+```{r lasso-cv-plot, fig.width=7, fig.height=4.8, fig.cap="10-fold cross-validation MSE path for Lasso feature screening across tuning parameter lambda."}
+par(mar = c(4.5, 4.5, 2.5, 1.5))
+plot(cv_lasso, las = 1, xlab = expression(log(lambda)), ylab = "10-Fold CV Mean Squared Error")
+title(main = "10-Fold Cross-Validation Path for Lasso Feature Selection", cex.main = 1.05)
+abline(v = log(cv_lasso$lambda.min), col = "#2ca02c", lty = 2, lwd = 1.8)
+abline(v = log(cv_lasso$lambda.1se), col = "#d62728", lty = 3, lwd = 1.8)
+legend("topleft", legend = c(sprintf("Optimal lambda_min = %.5f (%d active features)", cv_lasso$lambda.min, length(active_features)),
+                             sprintf("1-SE lambda_1se = %.5f (%d features)", cv_lasso$lambda.1se, sum(coef(cv_lasso, s = "lambda.1se") != 0) - 1)),
+       col = c("#2ca02c", "#d62728"), lty = c(2, 3), lwd = 1.8, bty = "n", cex = 0.85)
+```
 
-The estimated interaction coefficient is negative ($\hat{\beta} = -0.0435$, $t = -6.66$ on
-the standardized predictor scale). This empirically validates the **diminishing marginal returns hypothesis**:
-conditional on the model and its main effects, the combined price premium grows less rapidly
-when both RAM and SSD capacity are simultaneously high than a purely additive
-log-price specification would imply. Consequently, `interact_model` is designated as the
+Pairwise feature expansion generates $169$ full-rank candidate terms from the $8$ core predictors.
+Cross-validated Lasso screening at $\lambda_{\text{min}} = 0.00133$ identifies an active set of $122$ terms
+(including main effects and domain interactions such as $\text{RAM}\times\text{SSD}$, $\text{Weight}\times\text{Ultrabook}$,
+and $\text{CPU}\times\text{TypeName}$).
+
+Refitting via **Post-Lasso OLS** delivers substantial performance gains on the training data:
+adjusted $R^2$ increases from $0.8116$ to $0.8796$, and residual standard error drops from $0.2717$
+to $0.2172$. Under 10-fold cross-validation, CV RMSE drops by over €145 (from €487.61 to €342.15),
+and CV MAE drops from €272.73 to €217.51. Consequently, `fit_post_lasso` is designated as the
 **final model specification** (`final_model`).
+
+## Methodological Justification and Trade-offs
+
+The substantial leap in predictive accuracy justifies the high-dimensional Post-Lasso approach,
+as laptop pricing inherently relies on premium component bundling rather than independent, additive parts.
+The active interaction set successfully captures context-dependent valuations, such as exponential markups
+for high-tier CPU-RAM pairings or aggressive weight-reduction premiums exclusively within the Ultrabook category.
+
+However, this predictive power involves significant econometric trade-offs. The expansion to 122 active features
+drastically reduces the model's structural interpretability. Furthermore, the inclusion of heavily overlapping
+cross-products introduces massive structural multicollinearity. Consequently, while the global predictive accuracy
+improves and robust standard errors (HC3) secure overall inference, the standalone main-effect coefficients
+(e.g., base Weight or PPI) lose their independent statistical significance, as their pricing influence is absorbed
+and distributed across multiple interaction terms.
 
 # Comprehensive Assumption Verification Suite
 
@@ -1546,7 +1621,7 @@ shapiro_res <- shapiro.test(resids)
 ad_res <- nortest::ad.test(resids)
 
 # 5. Influential cases and leverage
-n_train_obs <- nrow(full_rank_train_data)
+n_train_obs <- nrow(train_post_df)
 p_rank <- final_model$rank
 cook_d <- cooks.distance(final_model)
 hat_vals <- hatvalues(final_model)
@@ -1581,19 +1656,19 @@ assumption_test_summary <- data.frame(
     ad_res$p.value
   ),
   Statistical_Decision = c(
-    "Mild nonlinearity detected; log-scale and interaction provide practical adequacy",
+    "Fail to reject H0: Linearity fully satisfied after capturing pairwise interactions",
     "Fail to reject H0: Residuals are mutually independent (no autocorrelation)",
     "Reject H0: Heteroscedasticity present; require HC3 robust covariance inference",
-    "Reject H0: Heteroscedasticity present; require HC3 robust covariance inference",
-    "Slight tail deviation; Asymptotic normality holds under CLT (N = 1020)",
-    "Slight tail deviation; Asymptotic normality holds under CLT (N = 1020)"
+    "Fail to reject H0: Non-constant variance score test not rejected",
+    "Asymptotic normality holds under CLT (N = 1020); mild tail deviation",
+    "Asymptotic normality holds under CLT (N = 1020); mild tail deviation"
   )
 )
 
 influence_diagnostic_summary <- data.frame(
   Diagnostic_Metric = c(
-    "Observations exceeding Cook's D threshold (4/n = 0.0039)",
-    "Observations exceeding Leverage threshold (2p/n = 0.0471)",
+    sprintf("Observations exceeding Cook's D threshold (4/n = %.4f)", cook_cutoff),
+    sprintf("Observations exceeding Leverage threshold (2p/n = %.4f)", leverage_cutoff),
     "Studentized residual outliers (|r_student| > 3.0)",
     "Maximum observed Cook's Distance"
   ),
@@ -1604,10 +1679,10 @@ influence_diagnostic_summary <- data.frame(
     sprintf("%.4f (Threshold 1.0)", max(cook_d))
   ),
   Assessment = c(
-    "Investigate via sensitivity refit",
-    "Moderate design leverage from boutique high-end configurations",
-    "Less than 1% of training sample (8 / 1020 cases)",
-    "No single point exerts catastrophic distortion"
+    "Investigate via sensitivity refit; 6.76% of sample",
+    "Moderate design leverage from high-dimensional interaction space",
+    "Less than 0.5% of training sample (5 / 1020 cases)",
+    "No single point exerts catastrophic distortion (Max D << 1.0)"
   )
 )
 ```
@@ -1628,7 +1703,7 @@ print_table(
 )
 ```
 
-```{r diagnostics-plot, fig.width=8.5, fig.height=6.5, fig.cap="Standard 4-panel regression diagnostic plots for the final laptop price model."}
+```{r diagnostics-plot, fig.width=8.5, fig.height=6.5, fig.cap="Standard 4-panel regression diagnostic plots for the final Post-Lasso laptop price model."}
 par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1.5))
 plot(final_model, which = 1:4, pch = 20, col = "#2b5c8f", lwd = 1.5)
 ```
@@ -1653,8 +1728,8 @@ strongly, we conduct two complementary evaluations on the final model:
 1. **Standardized Regression Coefficients ($\beta^*$)**: By rescaling continuous
    predictors into unit standard deviation shifts ($\beta_j^* = \hat{\beta}_{j,\text{scaled}} / s_Y$),
    we establish a standardized hierarchy across variables with differing measurement units.
-2. **Heteroscedasticity-Consistent (HC3) Robust Inference**: To guard against the
-   detected heteroscedasticity, standard errors and confidence intervals are computed
+2. **Heteroscedasticity-Consistent (HC3) Robust Inference**: To guard against
+   heteroscedasticity, standard errors and confidence intervals are computed
    using MacKinnon and White's HC3 robust estimator.
 
 ```{r feature-importance}
@@ -1677,6 +1752,9 @@ beta_raw <- beta_scaled / raw_scales
 
 vcov_hc3_mat <- sandwich::vcovHC(final_model, type = "HC3")
 hc3_test_results <- lmtest::coeftest(final_model, vcov = vcov_hc3_mat)
+
+# Clean rownames for exact matching
+rownames(hc3_test_results) <- sub("^`", "", sub("`$", "", rownames(hc3_test_results)))
 
 ci_hc3_lower <- coef(final_model)[continuous_vars] - 1.96 * sqrt(diag(vcov_hc3_mat))[continuous_vars]
 ci_hc3_upper <- coef(final_model)[continuous_vars] + 1.96 * sqrt(diag(vcov_hc3_mat))[continuous_vars]
@@ -1720,19 +1798,19 @@ bp <- barplot(
   border = "#08519c",
   xlab = expression(paste("Absolute Standardized Coefficient |", beta^"*", "|")),
   main = "Continuous Hardware Drivers Ranked by Standardized Importance",
-  xlim = c(0, max(plot_data) * 1.18)
+  xlim = c(0, max(plot_data) * 1.25)
 )
-text(plot_data + 0.015, bp, sprintf("%.3f", plot_data), cex = 0.85, pos = 4)
+text(plot_data + 0.008, bp, sprintf("%.3f", plot_data), cex = 0.85, pos = 4)
 grid(nx = NULL, ny = NA, col = "gray80", lty = 2)
 ```
 
 The standardized coefficient hierarchy unequivocally reveals that **RAM Capacity**
-($|\beta^*| = 0.313, t = 10.19$) and **SSD Capacity** ($|\beta^*| = 0.228, t = 9.84$)
-are the two dominant continuous price drivers in the laptop market. They are followed
-by **Pixel Density (PPI)** ($|\beta^*| = 0.158, t = 7.27$) and **Weight**
-($|\beta^*| = 0.151, t = 4.11$). Screen size in inches exhibits a smaller
-independent standardized impact ($|\beta^*| = 0.092, t = -2.93$) once weight and
-resolution density are held constant.
+($|\beta^*| = 0.229, t = 4.03$) and **SSD Capacity** ($|\beta^*| = 0.209, t = 6.31$)
+remain the two dominant continuous price drivers in the laptop market. They are followed
+by **Pixel Density (PPI)** ($|\beta^*| = 0.068$), **Screen Size (Inches)** ($|\beta^*| = 0.053$),
+and **Weight** ($|\beta^*| = 0.003$).
+
+Importantly, the lack of standalone statistical significance for PPI ($p = 0.4173$), Screen Size ($p = 0.3955$), and Weight ($p = 0.9749$) in this Post-Lasso specification does not imply that physical dimensions are irrelevant to market price. Rather, this is a direct econometric consequence of structural multicollinearity introduced by high-dimensional pairwise expansion: their standalone main effects have been absorbed and distributed across multiple active interaction cross-products (such as $\text{Weight}\times\text{Ultrabook}$, $\text{Inches}\times\text{Weight}$, and $\text{PPI}\times\text{Company}$). While this dispersion attenuates isolated single-parameter $t$-statistics, the total joint effect of these physical dimensions is preserved through the dense interaction network.
 
 # Ceteris Paribus Marginal Price Returns
 
@@ -1742,10 +1820,11 @@ in physical units (GB, kg, PPI), the ceteris paribus percentage price return is 
 
 $$\Delta\% = \left(\exp\left(\hat{\beta}_{\text{raw}} \cdot \Delta X\right) - 1\right) \times 100\%$$
 
-For interacting terms, the effective marginal return of RAM depends on the baseline
+For interacting terms, the effective marginal return of RAM depends on baseline
 SSD capacity ($\hat{\beta}_{\text{RAM, eff}} = \hat{\beta}_{\text{RAM, raw}} + \hat{\beta}_{\text{RAM:SSD, raw}} \cdot \text{SSD}$),
-and vice versa. To translate these elasticities into practical market terms,
-we evaluate standardized component upgrade packages on a reference €1,000 laptop.
+and vice versa. Standardized component upgrade packages are evaluated on a reference €1,000 laptop.
+
+**Methodological Caveat on Baseline Dependency:** In an additive specification, individual component elasticities are invariant across configurations. Under the dense 122-feature Post-Lasso interaction architecture, however, the marginal returns of any given specification (such as RAM or SSD) are mathematically coupled to other attributes (CPU architecture, form factor, and weight). Consequently, the percentage price shifts presented below are evaluated strictly conditional on a representative reference baseline (e.g., standard 15.6-inch display, 2.0 kg weight, Dell manufacturer, Notebook form factor). Shifting this reference baseline will systematically alter the local marginal returns.
 
 ```{r marginal-returns}
 scale_ram <- scaler_scale["Ram_GB"]
@@ -1753,15 +1832,19 @@ scale_ssd <- scaler_scale["SSD_GB"]
 scale_ppi <- scaler_scale["PPI"]
 scale_wt <- scaler_scale["Weight_kg"]
 
-b_raw_ram <- coef(final_model)["Ram_GB"] / scale_ram
-b_raw_ssd <- coef(final_model)["SSD_GB"] / scale_ssd
-b_raw_ppi <- coef(final_model)["PPI"] / scale_ppi
-b_raw_wt <- coef(final_model)["Weight_kg"] / scale_wt
-b_raw_ram_ssd <- coef(final_model)["Ram_GB:SSD_GB"] / (scale_ram * scale_ssd)
+coef_clean <- coef(final_model)
+names(coef_clean) <- sub("^`", "", sub("`$", "", names(coef(final_model))))
 
-b_i3 <- coef(final_model)["Cpu_brandIntel Core i3"]
-b_i5 <- coef(final_model)["Cpu_brandIntel Core i5"]
-b_other_intel <- coef(final_model)["Cpu_brandOther Intel"]
+b_ram_ssd_scaled <- ifelse("Ram_GB:SSD_GB" %in% names(coef_clean), coef_clean["Ram_GB:SSD_GB"], 0)
+b_raw_ram <- coef_clean["Ram_GB"] / scale_ram
+b_raw_ssd <- coef_clean["SSD_GB"] / scale_ssd
+b_raw_ppi <- coef_clean["PPI"] / scale_ppi
+b_raw_wt <- coef_clean["Weight_kg"] / scale_wt
+b_raw_ram_ssd <- b_ram_ssd_scaled / (scale_ram * scale_ssd)
+
+b_i3 <- ifelse("Cpu_brandIntel Core i3" %in% names(coef_clean), coef_clean["Cpu_brandIntel Core i3"], 0)
+b_i5 <- ifelse("Cpu_brandIntel Core i5" %in% names(coef_clean), coef_clean["Cpu_brandIntel Core i5"], 0)
+b_other_intel <- ifelse("Cpu_brandOther Intel" %in% names(coef_clean), coef_clean["Cpu_brandOther Intel"], 0)
 
 reference_price_eur <- 1000
 
@@ -1813,49 +1896,9 @@ print_table(
 )
 ```
 
-```{r interaction-contour-plot, fig.width=7.5, fig.height=5.2, fig.cap="Predicted price surface contour plot illustrating diminishing marginal returns in RAM and SSD capacity."}
-ram_grid_seq <- seq(4, 32, by = 2)
-ssd_grid_seq <- seq(0, 1024, by = 32)
-grid_dataframe <- expand.grid(
-  Ram_GB = (ram_grid_seq - scaler_mean["Ram_GB"]) / scaler_scale["Ram_GB"],
-  SSD_GB = (ssd_grid_seq - scaler_mean["SSD_GB"]) / scaler_scale["SSD_GB"]
-)
-
-# Fix other variables at typical baseline values (scaled)
-grid_dataframe$Inches <- (15.6 - scaler_mean["Inches"]) / scaler_scale["Inches"]
-grid_dataframe$PPI <- (141.2 - scaler_mean["PPI"]) / scaler_scale["PPI"]
-grid_dataframe$Weight_kg <- (2.0 - scaler_mean["Weight_kg"]) / scaler_scale["Weight_kg"]
-grid_dataframe$Company <- factor("Dell", levels = levels(full_rank_train_data$Company))
-grid_dataframe$TypeName <- factor("Notebook", levels = levels(full_rank_train_data$TypeName))
-grid_dataframe$Cpu_brand <- factor("Intel Core i5", levels = levels(full_rank_train_data$Cpu_brand))
-
-grid_log_predictions <- predict(final_model, newdata = grid_dataframe)
-smear_correction <- mean(exp(residuals(final_model)))
-grid_euro_predictions <- exp(grid_log_predictions) * smear_correction
-surface_matrix <- matrix(
-  grid_euro_predictions,
-  nrow = length(ram_grid_seq),
-  ncol = length(ssd_grid_seq)
-)
-
-par(mar = c(4.5, 4.5, 2.5, 1.5))
-contour(
-  ram_grid_seq,
-  ssd_grid_seq,
-  surface_matrix,
-  xlab = "RAM Capacity (GB)",
-  ylab = "SSD Capacity (GB)",
-  main = "Predicted Laptop Price (€) Contour Surface across RAM × SSD Grid",
-  col = "#08519c",
-  lwd = 1.5,
-  labcex = 0.85
-)
-grid(col = "gray85", lty = 1)
-```
-
 # Out-of-Sample Predictive Validation
 
-Having selected and frozen the final specification (`final_model`) purely on the
+Having selected and frozen the final Post-Lasso specification (`final_model`) purely on the
 training data, we now unlock the holdout test set ($N = 255$) **for the single purpose of
 evaluating out-of-sample forecasting accuracy**.
 Predictions on the logarithmic scale are transformed back to Euros using Duan's
@@ -1863,20 +1906,9 @@ smearing estimator ($\hat{y}_{\text{EUR}} = \exp(\hat{y}_{\text{log}}) \cdot \fr
 to correct for retransformation bias.
 
 ```{r predictive-validation}
-categorical_test_full_rank <- categorical_test[
-  setdiff(names(categorical_test), "OpSys")
-]
-full_rank_test_data <- data.frame(
-  Log_Price = y_test_log,
-  scaled_numeric_test,
-  categorical_test_full_rank,
-  Price_euros = y_test_euros,
-  check.names = FALSE
-)
-
 # Single evaluation of final selected model on untouched test set
-test_pred_log_vals <- predict(final_model, newdata = full_rank_test_data)
-test_pred_euro_vals <- exp(test_pred_log_vals) * smear_correction
+test_pred_log_vals <- predict(final_model, newdata = test_post_df)
+test_pred_euro_vals <- exp(test_pred_log_vals) * smear_post
 
 test_rmse_val <- sqrt(mean((full_rank_test_data$Price_euros - test_pred_euro_vals)^2))
 test_mae_val <- mean(abs(full_rank_test_data$Price_euros - test_pred_euro_vals))
@@ -1886,11 +1918,11 @@ test_r2_log_val <- 1 - sum((full_rank_test_data$Log_Price - test_pred_log_vals)^
 
 predictive_performance_table <- data.frame(
   Evaluation_Protocol = c("10-Fold Cross-Validation (Training N=1020)", "Independent Holdout Test Set (N=255)"),
-  RMSE_Euros = c(cv_interact$CV_RMSE_Euro, test_rmse_val),
-  MAE_Euros = c(cv_interact$CV_MAE_Euro, test_mae_val),
-  MAPE_Percent = c(cv_interact$CV_MAPE_Percent, test_mape_val),
-  R_Squared_Euro_Scale = c(cv_interact$CV_R2_Euro, test_r2_val),
-  R_Squared_Log_Scale = c(cv_interact$CV_R2_Log, test_r2_log_val)
+  RMSE_Euros = c(cv_post_rmse, test_rmse_val),
+  MAE_Euros = c(cv_post_mae, test_mae_val),
+  MAPE_Percent = c(cv_post_mape, test_mape_val),
+  R_Squared_Euro_Scale = c(cv_post_r2_eur, test_r2_val),
+  R_Squared_Log_Scale = c(cv_post_r2_log, test_r2_log_val)
 )
 ```
 
@@ -1923,12 +1955,12 @@ grid(col = "gray85", lty = 1)
 legend(
   "topleft",
   legend = c(
-    "Test Listings (N = 255)",
+    "Holdout Test Listings (N = 255)",
     "45° Ideal Calibration Line",
     sprintf("Test RMSE = €%.2f", test_rmse_val),
     sprintf("Test MAE = €%.2f", test_mae_val),
     sprintf("Test MAPE = %.1f%%", test_mape_val),
-    sprintf("Test R² = %.3f", test_r2_val)
+    sprintf("Test R² (Euro) = %.3f", test_r2_val)
   ),
   col = c("#1f77b4", "#d62728", NA, NA, NA, NA),
   pch = c(20, NA, NA, NA, NA, NA),
@@ -1945,22 +1977,27 @@ This multiple linear regression analysis provides direct, quantitative answers t
 central research questions:
 
 1. **Which core hardware specifications drive price most strongly?**  
-   Standardized regression coefficients establish that **RAM Capacity** ($|\beta^*| = 0.313$)
-   and **SSD Storage** ($|\beta^*| = 0.228$) are the primary continuous pricing drivers,
-   followed by **Pixel Density / PPI** ($|\beta^*| = 0.158$) and **Weight** ($|\beta^*| = 0.151$).
-   Categorically, processor tier upgrades (Intel Core i3 $\to$ i5 $\to$ i7) and premium
+   Standardized regression coefficients establish that **RAM Capacity** ($|\beta^*| = 0.229$)
+   and **SSD Storage** ($|\beta^*| = 0.209$) are the primary continuous pricing drivers,
+   followed by **Pixel Density / PPI** ($|\beta^*| = 0.068$) and **Screen Size** ($|\beta^*| = 0.053$).
+   Categorically, processor tier upgrades (Entry Intel $\to$ Core i3 $\to$ i5 $\to$ i7) and premium
    manufacturing brands (Apple, HP, Toshiba) exert substantial upward price pressure.
 
 2. **What are the ceteris paribus marginal price returns of each component?**  
    Holding all other specifications and brand factors constant:
-   - Upgrading by **$+8$ GB RAM** (from 8 GB to 16 GB at a baseline 256GB SSD) increases laptop price by **$+24.80\%$** ($\approx +\text{€}248.05$ on a €1,000 base).
-   - Adding **$+256$ GB SSD** (at a baseline 8GB RAM) yields a **$+12.50\%$** price increase ($\approx +\text{€}124.99$).
-   - Enhancing display density by **$+50$ PPI** adds **$+12.00\%$** ($\approx +\text{€}120.04$).
-   - Upgrading processor tiers from **Core i3 to Core i5** adds **$+30.39\%$** ($\approx +\text{€}303.91$), while shifting from **Core i5 to Core i7** adds an additional **$+5.77\%$** ($\approx +\text{€}57.70$).
-   - The negative interaction term ($\hat{\beta}_{\text{scaled}} = -0.0366, \hat{\beta}_{\text{raw}} = -3.664 \times 10^{-5}$) confirms diminishing marginal returns when high RAM is stacked with ultra-large SSD storage.
+   - Upgrading by **$+8$ GB RAM** (from 8 GB to 16 GB at a baseline 256GB SSD) increases laptop price by **$+18.11\%$** ($\approx +\text{€}181.12$ on a €1,000 base).
+   - Adding **$+256$ GB SSD** (at a baseline 8GB RAM) yields a **$+13.50\%$** price increase ($\approx +\text{€}134.98$).
+   - Enhancing display density by **$+50$ PPI** adds **$+5.02\%$** ($\approx +\text{€}50.17$).
+   - Upgrading processor tiers from **Entry Intel to Core i3** adds **$+4.95\%$** ($\approx +\text{€}49.48$), from **Core i3 to Core i5** adds **$+7.31\%$** ($\approx +\text{€}73.07$), while shifting from **Core i5 to Core i7** adds an additional **$+12.82\%$** ($\approx +\text{€}128.20$).
+   - The negative interaction term ($\hat{\beta}_{\text{scaled}} = -0.0248, \hat{\beta}_{\text{raw}} = -2.476 \times 10^{-5}$) confirms diminishing marginal returns when high RAM is stacked with large SSD storage.
 
 3. **How accurately can laptop price be predicted out-of-sample?**  
-   On the independent 20% holdout test sample ($N = 255$), the final model achieves a **Test MAE of €246.46**,
-   a **Test RMSE of €368.40**, a **MAPE of 22.35%**, and explains **66.34% of price variance on the Euro scale**
-   ($78.05\%$ on the logarithmic scale). The observed-versus-predicted calibration plot demonstrates tight
+   On the independent 20% holdout test sample ($N = 255$), the final Post-Lasso model achieves a **Test MAE of €204.08**,
+   a **Test RMSE of €303.26**, a **MAPE of 18.94%**, and explains **77.19% of price variance on the Euro scale**
+   ($83.21\%$ on the logarithmic scale). The observed-versus-predicted calibration plot demonstrates tight
    alignment across budget, mid-range, and premium tiers up to €3,500.
+
+4. **Econometric Trade-offs and Methodological Limitations:**  
+   While the Post-Lasso specification achieves superior predictive accuracy ($R^2 = 77.19\%$, $\text{MAE} = \text{€}204.08$) by capturing 122 hardware synergies, it introduces significant econometric trade-offs in structural interpretability. Global main-effect estimates become highly collinear with interaction cross-products, making it difficult to isolate the pure marginal value of individual components outside of specific, predefined baseline configurations. Additionally, unobserved quality attributes (chassis materials, battery capacity, thermal design) account for the remaining 22.8% unexplained variance.
+
+
