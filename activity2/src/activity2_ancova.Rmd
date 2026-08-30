@@ -1,0 +1,287 @@
+---
+title: "Activity 2: RAM and Laptop Type Interaction"
+author: "Applied Statistics Team"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    number_sections: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_knit$set(root.dir = normalizePath(".."))
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.align = "center", fig.pos = "H")
+library(car)
+library(ggplot2)
+library(lmtest)
+library(sandwich)
+print_table <- function(x, caption, digits = 3) {
+  knitr::kable(x, format = "html", caption = caption, digits = digits,
+               table.attr = 'class="table table-bordered"')
+}
+fmt_p <- function(p) ifelse(p < .001, "<.001", sprintf("%.3f", p))
+```
+
+<style>
+table.table-bordered { border-collapse: collapse; border: 1px solid #333; }
+table.table-bordered th, table.table-bordered td { border: 1px solid #333; padding: 5px; }
+</style>
+
+# Research question
+
+Does the relationship between laptop RAM and listed price depend on laptop
+type? Equivalently, does the price difference between `TypeName` categories
+change as RAM increases?
+
+The response is `log(Price_euros)`, so predicted values are reported as
+geometric-mean prices or price ratios. The factor reference group is
+`Notebook`, the largest category.
+
+```{r load-data}
+df <- read.csv("dataset/laptop_price_clean.csv", stringsAsFactors = FALSE)
+df$TypeName <- relevel(factor(df$TypeName), ref = "Notebook")
+df$log_price <- log(df$Price_euros)
+df$log_ram <- log(df$Ram)
+df$log_ram_c <- df$log_ram - mean(df$log_ram)
+stopifnot(nrow(df) == 1275, all(is.finite(df$log_price)))
+```
+
+**Hypotheses**
+
+$$
+H_0: \text{The RAM-price slope is the same across all laptop types.}
+$$
+
+$$
+H_1: \text{At least one laptop type has a different RAM-price slope.}
+$$
+
+# Joint distribution
+
+Before fitting an interaction, check whether types actually overlap in RAM.
+
+```{r joint-distribution}
+ram_joint <- as.data.frame.matrix(table(df$TypeName, df$Ram))
+ram_joint <- data.frame(TypeName = rownames(ram_joint), ram_joint,
+                        row.names = NULL, check.names = FALSE)
+print_table(ram_joint, "Joint counts: TypeName by RAM (GB)", digits = 0)
+```
+
+RAM = 64 occurs only for Gaming, Workstation occurs only at RAM = 8 and 16,
+and the high-RAM cells outside Gaming are sparse. The interaction is therefore
+interpreted mainly over the shared support around RAM 8 and 16 GB; conclusions
+at rare RAM levels are exploratory.
+
+# Exploratory plot
+
+```{r scatter, echo=FALSE, fig.width=9, fig.height=5, fig.cap="Log price versus RAM by laptop type"}
+ggplot(df, aes(x = Ram, y = log_price, colour = TypeName)) +
+  geom_point(alpha = 0.5) +
+  geom_smooth(method = "lm", formula = y ~ x, se = FALSE) +
+  labs(x = "RAM (GB)", y = "Log price (euros)", colour = "Laptop type") +
+  theme_minimal(base_size = 11)
+```
+
+The fitted lines are visibly non-parallel: RAM is associated with price for all
+types, but the strength and direction of that association differ by type. This
+supports testing an interaction rather than assuming standard parallel slopes.
+
+# Raw RAM versus log RAM
+
+The EDA shows that prices generally increase with RAM, but the increase is
+not expected to be proportional at every RAM level: moving from low RAM to a
+moderate amount is likely more valuable than adding the same number of GB at
+the high end. This diminishing-returns logic motivates considering `log(RAM)`.
+We then compare the two fitted interaction models to check whether the
+logarithmic choice gives a better representation of these data. This is a
+scale-selection argument, not a claim that raw RAM has already been shown to
+violate linearity.
+
+```{r scale-comparison}
+raw_fit <- lm(log_price ~ TypeName * Ram, data = df)
+log_fit <- lm(log_price ~ TypeName * log_ram_c, data = df)
+scale_comparison <- data.frame(
+  Covariate = c("Ram", "log(Ram)"),
+  Adjusted_R2 = c(summary(raw_fit)$adj.r.squared, summary(log_fit)$adj.r.squared),
+  Residual_SE = c(sigma(raw_fit), sigma(log_fit)),
+  AIC = c(AIC(raw_fit), AIC(log_fit)),
+  Shapiro_p = c(shapiro.test(residuals(raw_fit))$p.value,
+                shapiro.test(residuals(log_fit))$p.value),
+  Breusch_Pagan_p = c(lmtest::bptest(raw_fit)$p.value,
+                       lmtest::bptest(log_fit)$p.value)
+)
+scale_comparison[, c("Adjusted_R2", "Residual_SE", "AIC")] <-
+  round(scale_comparison[, c("Adjusted_R2", "Residual_SE", "AIC")], 3)
+scale_comparison[, c("Shapiro_p", "Breusch_Pagan_p")] <-
+  lapply(scale_comparison[, c("Shapiro_p", "Breusch_Pagan_p")], fmt_p)
+print_table(scale_comparison, "Comparison of RAM scales")
+```
+
+The results support the choice suggested by the EDA and substantive logic:
+`log(RAM)` has higher adjusted R-squared, lower residual error, and lower AIC.
+It also gives the intended diminishing-return interpretation of RAM. The
+Breusch-Pagan test remains significant, so ordinary standard errors are not
+trusted for the final model.
+
+# ANCOVA with interaction
+
+The final model is
+
+\[
+\log(Price) = TypeName + \log(RAM) + TypeName\times\log(RAM) + \varepsilon.
+\]
+
+```{r final-model}
+fit <- log_fit
+vc <- sandwich::vcovHC(fit, type = "HC3")
+hc3 <- lmtest::coeftest(fit, vcov. = vc)
+coef_table <- data.frame(
+  Term = rownames(hc3), Estimate = hc3[, 1], HC3_SE = hc3[, 2],
+  t = hc3[, 3], p_value = fmt_p(hc3[, 4]), row.names = NULL
+)
+coef_table[, c("Estimate", "HC3_SE", "t")] <-
+  round(coef_table[, c("Estimate", "HC3_SE", "t")], 3)
+print_table(coef_table, "Final interaction model with HC3 standard errors")
+```
+
+The coefficient table gives TypeName-specific comparisons against the
+`Notebook` reference group. It does not by itself test whether all interaction
+coefficients are jointly zero. The following HC3 Wald test provides that
+omnibus interaction test.
+
+```{r joint-interaction-test}
+interaction_terms <- grep(":log_ram_c$", names(coef(fit)), value = TRUE)
+joint_test <- car::linearHypothesis(fit, interaction_terms, vcov. = vc,
+                                    test = "Chisq")
+joint_result <- data.frame(
+  Test = "All five TypeName:log(RAM) interactions = 0",
+  Chi_squared = joint_test[2, "Chisq"],
+  df = joint_test[2, "Df"],
+  p_value = fmt_p(joint_test[2, "Pr(>Chisq)"])
+)
+joint_result$Chi_squared <- round(joint_result$Chi_squared, 3)
+print_table(joint_result, "HC3 omnibus test for the interaction")
+```
+
+This joint test is the formal evidence for concluding that the RAM-price
+slope is not common across laptop types.
+
+# Assumption checks and robust inference
+
+```{r assumptions}
+levene <- car::leveneTest(residuals(fit) ~ df$TypeName)
+assumptions <- data.frame(
+  Test = c("Shapiro-Wilk residual normality", "Breusch-Pagan constant variance",
+           "Levene residual spread by TypeName"),
+  Statistic = c(unname(shapiro.test(residuals(fit))$statistic),
+                unname(lmtest::bptest(fit)$statistic), unname(levene[1, "F value"])),
+  p_value = c(shapiro.test(residuals(fit))$p.value,
+              lmtest::bptest(fit)$p.value, levene[1, "Pr(>F)"])
+)
+assumptions$Statistic <- round(assumptions$Statistic, 3)
+assumptions$p_value <- fmt_p(assumptions$p_value)
+print_table(assumptions, "Assumption diagnostics")
+```
+
+```{r residual-plot, echo=FALSE, fig.width=8, fig.height=4, fig.cap="Residual diagnostics for the log-RAM interaction model"}
+par(mfrow = c(1, 2)); plot(fit, which = 1); plot(fit, which = 2); par(mfrow = c(1, 1))
+```
+
+Normality is borderline after the log transformation, while both variance
+tests reject homoscedasticity. Therefore, the fitted coefficients are retained
+but all reported significance tests use HC3 heteroskedasticity-consistent
+standard errors.
+
+# Type-specific RAM slopes
+
+With centered `log(Ram)`, each slope is the change in log price for a one-unit
+increase in log RAM within that type. The slopes use HC3 standard errors.
+
+```{r simple-slopes}
+vc <- sandwich::vcovHC(fit, type = "HC3")
+simple_slopes <- do.call(rbind, lapply(levels(df$TypeName), function(g) {
+  new0 <- data.frame(TypeName = factor(g, levels = levels(df$TypeName)), log_ram_c = 0)
+  new1 <- data.frame(TypeName = factor(g, levels = levels(df$TypeName)), log_ram_c = 1)
+  contrast <- model.matrix(delete.response(terms(fit)), new1) -
+    model.matrix(delete.response(terms(fit)), new0)
+  estimate <- drop(contrast %*% coef(fit))
+  se <- sqrt(drop(contrast %*% vc %*% t(contrast)))
+  t_value <- estimate / se
+  data.frame(TypeName = g, Slope = estimate, HC3_SE = se, t = t_value,
+             p_value = 2 * pt(abs(t_value), df.residual(fit), lower.tail = FALSE))
+}))
+simple_slopes[, c("Slope", "HC3_SE", "t")] <-
+  round(simple_slopes[, c("Slope", "HC3_SE", "t")], 3)
+simple_slopes$p_value <- fmt_p(simple_slopes$p_value)
+rownames(simple_slopes) <- NULL
+print_table(simple_slopes, "Type-specific slopes for log(RAM)")
+```
+
+The significant interaction terms mean that the RAM-price slope is not common
+across laptop types. Thus, there is no single adjusted TypeName mean that
+answers the question independently of RAM.
+
+# Conditional comparisons and optional posthoc
+
+The following table reports model-based geometric-mean prices at RAM 8 and 16
+GB, where all six types have observations. These are conditional comparisons;
+they should not be generalized to RAM levels with little or no overlap.
+
+```{r conditional-means}
+conditional <- do.call(rbind, lapply(c(8, 16), function(ram) {
+  # Netbook at 16 GB has very limited support; interpret cautiously.
+  nd <- data.frame(TypeName = factor(levels(df$TypeName), levels = levels(df$TypeName)),
+                   log_ram_c = log(ram) - mean(df$log_ram))
+  data.frame(RAM_GB = ram, TypeName = nd$TypeName,
+             Geometric_mean_price = exp(predict(fit, nd)))
+}))
+rownames(conditional) <- NULL
+conditional$Geometric_mean_price <- round(conditional$Geometric_mean_price, 0)
+print_table(conditional, "Conditional predicted prices", digits = 0)
+```
+
+For optional posthoc comparisons, the next table compares every TypeName pair
+at RAM 8 and 16. It uses HC3 standard errors and Holm-adjusted p-values.
+
+```{r posthoc}
+posthoc_at_ram <- function(ram) {
+  nd <- data.frame(TypeName = factor(levels(df$TypeName), levels = levels(df$TypeName)),
+                   log_ram_c = log(ram) - mean(df$log_ram))
+  X <- model.matrix(delete.response(terms(fit)), nd)
+  pairs <- combn(seq_len(nrow(nd)), 2)
+  out <- do.call(rbind, lapply(seq_len(ncol(pairs)), function(k) {
+    cvec <- X[pairs[2, k], ] - X[pairs[1, k], ]
+    estimate <- drop(cvec %*% coef(fit))
+    se <- sqrt(drop(cvec %*% vc %*% cvec))
+    t_value <- estimate / se
+    data.frame(RAM_GB = ram,
+               Comparison = paste(nd$TypeName[pairs[2, k]], "-", nd$TypeName[pairs[1, k]]),
+               Price_ratio = exp(estimate), t = t_value,
+               p_raw = 2 * pt(abs(t_value), df.residual(fit), lower.tail = FALSE))
+  }))
+  out$p_holm <- p.adjust(out$p_raw, method = "holm")
+  out
+}
+posthoc_results <- rbind(posthoc_at_ram(8), posthoc_at_ram(16))
+rownames(posthoc_results) <- NULL
+posthoc_results$Price_ratio <- round(posthoc_results$Price_ratio, 2)
+posthoc_results$t <- round(posthoc_results$t, 2)
+posthoc_results$p_holm <- fmt_p(posthoc_results$p_holm)
+posthoc_results <- posthoc_results[, c("RAM_GB", "Comparison", "Price_ratio", "t", "p_holm")]
+print_table(posthoc_results, "HC3-Holm conditional pairwise comparisons")
+```
+
+# Conclusion
+
+The EDA and diminishing-returns logic motivated the `log(RAM)` scale, and the
+model comparison confirms that it fits better than raw RAM. The data support
+an interaction between laptop type and RAM, but the effect is conditional
+rather than a single ANCOVA-adjusted TypeName difference. Heteroskedasticity
+remains, so HC3 inference is used. The interaction and conditional tables
+should be read only over the shared RAM range, especially 8 and 16 GB; rare
+high-RAM cells do not provide reliable cross-type comparisons.
+
+```{r session-info}
+sessionInfo()
+```

@@ -63,3 +63,45 @@ specifications.
 
 The detailed EDA workflow and figure-generation code are retained in
 \href{../../activity2/src/activity2_eda.Rmd}{\texttt{activity2/src/activity2\_eda.Rmd}}.
+
+\subsection{RAM-TypeName ANCOVA Details}
+\label{sec:a2-app-ancova}
+
+The main report retains the scale comparison, HC3 omnibus interaction test, and conditional predicted
+prices. The following material documents the supporting diagnostics; the complete calculations and
+post-hoc comparisons are retained in the supporting
+\href{../../activity2/src/activity2_ancova.Rmd}{ANCOVA R Markdown analysis}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|c|c|c|}
+    \hline
+    \textbf{Test} & \textbf{Statistic} & \textbf{df} & \textbf{$p$-value} \\
+    \hline
+    Shapiro-Wilk residual normality & 0.998 & --- & 0.048 \\
+    \hline
+    Breusch-Pagan constant variance & 60.721 & 11 & $<.001$ \\
+    \hline
+    Levene residual spread by TypeName & 10.534 & 5 & $<.001$ \\
+    \hline
+  \end{tabular}
+  \caption{Supporting assumption diagnostics for the log-RAM interaction model}
+  \label{tab:a2-app-ancova-assumptions}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\textwidth]{ancova_residual_diagnostics.pdf}
+  \caption{Residual diagnostics for the log-RAM interaction model}
+  \label{fig:a2-app-ancova-diagnostics}
+\end{figure}
+
+The touchscreen--IPS comparison is retained as secondary exploratory material:
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{touchscreen_ips_interaction.pdf}
+  \caption{Secondary exploratory price comparison by touchscreen and IPS status}
+  \label{fig:a2-app-touchscreen-ips}
+\end{figure}

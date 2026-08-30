@@ -1,21 +1,41 @@
 \section{Discussion and Conclusions}
 \label{sec:a2-discussion-conclusion}
 
+\subsection{Conclusion for RQ2: RAM--TypeName Interaction}
+The exploratory analysis and diminishing-returns reasoning motivated the use of $\log(\text{RAM})$;
+the fitted comparison supported this choice, improving adjusted $R^2$ from 0.651 to 0.688, reducing
+the residual standard error from 0.366 to 0.346, and lowering AIC from 1070.25 to 926.55. The final
+model used $\log(\text{Price})$ and the interaction between $\texttt{TypeName}$ and centered
+$\log(\text{RAM})$. Because the variance tests rejected homoscedasticity, inference used HC3 robust
+standard errors.
+
+The five interaction coefficients were jointly significant under the HC3 Wald test,
+$\chi^2(5)=49.264$, $p<.001$. We therefore reject $H_0$: the RAM--price slope is not common across
+laptop types. This does not imply one universal price premium for a laptop type. Instead, the price
+difference between types depends on the RAM level being compared. For example, at RAM = 8 GB the
+model predicts geometric-mean prices of €882 for Notebook and €2,009 for Workstation; at RAM = 16 GB,
+the corresponding predictions are €1,555 and €2,651. These are conditional model comparisons, not
+causal effects.
+
+The conclusion is limited by the joint support of the data. Workstation listings occur only at RAM = 8
+and 16 GB, and Netbook has only one observation at RAM = 16 GB. Consequently, predictions at rare
+high-RAM cells should be treated as exploratory rather than reliable cross-type market comparisons.
+
 \subsection{Discussion of Continuous Regression Findings (RQ3)}
 The empirical results directly address the primary continuous regression questions:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
-  \item \textbf{Dominant Price Drivers:} Standardized effect sizes ($|\beta^*|$) confirm that \textbf{RAM capacity} ($|\beta^*| = 0.372$) and \textbf{SSD storage} ($|\beta^*| = 0.322$) exert the strongest independent upward pressure on price, exceeding the standardized contributions of display density (\textbf{PPI}, $|\beta^*| = 0.158$) and \textbf{weight} ($|\beta^*| = 0.151$).
-  \item \textbf{Ceteris Paribus Marginal Dollar Shifts:} Holding all other specifications constant, upgrading from 8\,GB to 16\,GB RAM generates an estimated $+31.91\%$ marginal price return (+€319.08 on a €1,000 base), doubling SSD from 256\,GB to 512\,GB yields $+21.86\%$ (+€218.56), and increasing display density by $+50$\,PPI adds $+12.00\%$ (+€120.04).
-  \item \textbf{Diminishing Marginal Returns in High-End Configurations:} The statistically significant negative interaction term ($\hat{\beta} = -3.664 \times 10^{-5}, p < 10^{-10}$) proves that when both memory and solid-state storage are expanded simultaneously, price elasticity experiences compressive saturation.
-  \item \textbf{Out-of-Sample Predictive Generalization:} Evaluated on an untouched holdout test set ($N = 255$), the model maintains an average absolute error of **€246.46** (RMSE €368.40, MAPE 22.35\%) and explains **66.34\%** of actual price variance on the Euro scale (78.05\% on the log scale).
+  \item \textbf{Dominant Price Drivers:} Standardized coefficient magnitudes ($|\beta^*|$) show that \textbf{RAM capacity} ($|\beta^*| = 0.313$) and \textbf{SSD storage} ($|\beta^*| = 0.228$) have the strongest conditional associations, followed by display density (\textbf{PPI}, $|\beta^*| = 0.158$) and \textbf{weight} ($|\beta^*| = 0.151$).
+  \item \textbf{Ceteris Paribus Marginal Price Shifts:} Holding all other specifications constant, upgrading from 8\,GB to 16\,GB RAM generates an estimated $+24.80\%$ marginal price return (+€248.05 on a €1,000 base), adding 256\,GB of SSD at 8\,GB RAM yields $+12.50\%$ (+€124.99), and increasing display density by $+50$\,PPI adds $+12.00\%$ (+€120.04).
+  \item \textbf{Diminishing Marginal Returns in High-End Configurations:} The statistically significant negative interaction term ($\hat{\beta} = -3.664 \times 10^{-5}, p < 10^{-10}$) indicates that marginal price premiums compress when memory and solid-state storage are expanded simultaneously.
+  \item \textbf{Out-of-Sample Predictive Generalization:} Evaluated on an untouched holdout test set ($N = 255$), the model maintains a mean absolute error of €246.46 (RMSE €368.40, MAPE 22.35\%) and explains 66.34\% of actual price variance on the Euro scale (78.05\% on the log scale).
 \end{itemize}
 
 \subsection{Methodological Strengths and Robustness}
 The continuous regression workflow incorporates several methodological safeguards:
 \begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=*]
   \item \textbf{Strict Pre-Split Leakage Prevention:} All scaling factors, Box--Cox profile maximum likelihood estimation ($\hat{\lambda} = 0.111$), and categorical pooling rules were learned solely from the training partition ($N = 1{,}020$).
-  \item \textbf{Comprehensive Assumption Diagnostics:} Residual independence ($d = 1.994$) and linearity were verified, while heteroscedasticity was resolved using MacKinnon--White HC3 robust covariance inference.
-  \item \textbf{Sensitivity Stability:} Influence diagnostics demonstrated that no single observation dominates the design space ($D_{\max} = 0.0864 < 1.0$), and parameter estimates remained stable within 9\% under sample trimming.
+  \item \textbf{Comprehensive Assumption Diagnostics:} Residual independence ($d = 1.994$) was supported, mild nonlinearity was detected, and heteroscedasticity was addressed using MacKinnon--White HC3 robust covariance inference.
+  \item \textbf{Influence Diagnostics:} Maximum Cook's distance was $D_{\max} = 0.0864 < 1.0$; eight studentized residuals exceeded $|r| > 3$ and warrant inspection, but no single point showed catastrophic influence.
 \end{enumerate}
 
 \subsection{Limitations and Scope of Inference}

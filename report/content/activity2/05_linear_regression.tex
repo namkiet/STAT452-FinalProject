@@ -4,14 +4,14 @@
 \subsection{Modeling Strategy and Objective}
 This section evaluates multiple linear regression models on the 80/20 train--test split ($N_{\text{train}} = 1{,}020$, $N_{\text{test}} = 255$) to address the central research question:
 \begin{quote}
-\textit{Which core hardware specifications drive laptop market prices most strongly in terms of relative standardized importance, what are their ceteris paribus percentage price returns (including RAM--SSD synergy and diminishing marginal returns), and how accurately can laptop prices be predicted?}
+\textit{Which core hardware specifications have the largest conditional standardized associations with laptop market prices, what are their ceteris paribus percentage price returns (including RAM--SSD synergy and diminishing marginal returns), and how accurately can laptop prices be predicted?}
 \end{quote}
-Following training-set Box--Cox profile-likelihood estimation ($\hat{\lambda}_{\text{MLE}} = 0.111$, 95\% CI $[0.063, 0.160]$), the log transformation $\lambda = 0$ ($y = \log(\text{Price\_euros})$) is adopted as the parsimonious, interpretable response specification. Continuous predictors are centered and standardized on the training sample for collinearity screening and feature importance ranking, and Duan's smearing estimator is applied to ensure unbiased retransformation to Euro values.
+Following training-set Box--Cox profile-likelihood estimation ($\hat{\lambda}_{\text{MLE}} = 0.111$, 95\% CI $[0.023, 0.199]$), the log transformation $\lambda = 0$ ($y = \log(\text{Price\_euros})$) is adopted as the parsimonious, interpretable response specification. Continuous predictors are centered and standardized on the training sample for collinearity screening and feature importance ranking, and Duan's smearing estimator is applied to ensure unbiased retransformation to Euro values.
 
 \subsection{Multicollinearity Screening and Backward-BIC Model Selection}
-The initial 33-predictor model revealed an exact collinearity alias between \texttt{OpSysmacOS} and \texttt{CompanyApple}. Removing the operating-system group restored full column rank ($p = 30$, rank 31 including intercept). Multicollinearity diagnostics via Generalized Variance Inflation Factors (GVIF) confirmed that no term exceeded the severe threshold $\sqrt{10} \approx 3.16$ (maximum adjusted $\text{GVIF}^{1/(2\,\text{Df})} = 2.37$ for \texttt{Weight\_kg} and $2.35$ for \texttt{Inches}).
+The initial 30-predictor model revealed an exact collinearity alias between \texttt{OpSysmacOS} and \texttt{CompanyApple}. Removing the operating-system group restored full column rank ($p = 27$, rank 28 including intercept). Multicollinearity diagnostics via Generalized Variance Inflation Factors (GVIF) confirmed that no term exceeded the severe threshold $\sqrt{10} \approx 3.16$ (maximum adjusted $\text{GVIF}^{1/(2\,\text{Df})} = 2.37$ for \texttt{Weight\_kg} and $2.35$ for \texttt{Inches}).
 
-Backward model selection using the Bayesian Information Criterion ($\text{BIC} = -2\log L + k\log N$) eliminated non-significant and redundant storage formats (\texttt{HDD\_GB}, \texttt{Flash\_GB}, \texttt{Hybrid\_GB}), secondary display flags (\texttt{Touchscreen}, \texttt{IPS}), and discrete GPU branding. The resulting parsimonious \textbf{main-effects baseline model} retains 8 core predictors: \texttt{Ram\_GB}, \texttt{SSD\_GB}, \texttt{PPI}, \texttt{Weight\_kg}, \texttt{Inches}, \texttt{Company}, \texttt{TypeName}, and \texttt{Cpu\_brand}, reducing BIC from 417.86 to 379.50 with minimal loss in fit ($R^2 = 0.8157$, adjusted $R^2 = 0.8116$).
+Backward model selection using the Bayesian Information Criterion ($\text{BIC} = -2\log L + k\log N$) eliminated secondary display flags (\texttt{Touchscreen}, \texttt{IPS}) and discrete GPU branding. The resulting parsimonious \textbf{main-effects baseline model} retains 8 core predictors: \texttt{Ram\_GB}, \texttt{SSD\_GB}, \texttt{PPI}, \texttt{Weight\_kg}, \texttt{Inches}, \texttt{Company}, \texttt{TypeName}, and \texttt{Cpu\_brand}, reducing BIC from 400.02 to 379.50 with minimal loss in fit ($R^2 = 0.8157$, adjusted $R^2 = 0.8116$).
 
 \subsection{Interaction Modeling: Diminishing Returns in Hardware Stacking}
 To test whether component pricing operates additively or exhibits diminishing marginal returns, a prespecified interaction term $\text{Ram\_GB} \times \text{SSD\_GB}$ was evaluated against the main-effects baseline.
@@ -71,29 +71,29 @@ Classical Gauss--Markov and asymptotic assumptions were thoroughly diagnosed on 
 \end{figure}
 
 \subsection{Core Hardware Price Drivers and Standardized Hierarchy}
-To quantify which technical components drive laptop prices most strongly, continuous variables are ranked by their absolute standardized regression coefficients ($|\beta^*| = |\hat{\beta}| \cdot s_X / s_Y$) alongside HC3 robust inference in \cref{tab:a2-hardware-importance}.
+To quantify conditional association magnitude, continuous variables are ranked by their absolute standardized regression coefficients ($|\beta^*| = |\hat{\beta}| \cdot s_X / s_Y$) alongside HC3 robust inference in \cref{tab:a2-hardware-importance}.
 
 \begin{table}[H]
   \centering
   \small
   \renewcommand{\arraystretch}{1.08}
   \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{|l|c|c|c|c|c|c|}
+  \begin{tabular}{|p{0.34\textwidth}|c|c|c|c|}
     \hline
-    \textbf{Hardware Component} & \textbf{Raw $\hat{\beta}$} & \textbf{Std. $\beta^*$} & \textbf{HC3 Robust SE} & \textbf{HC3 95\% CI} & \textbf{HC3 $t$} & \textbf{$p$-value} \\
+    \textbf{Hardware Predictor} & \textbf{Std. $\beta^*$} & \textbf{HC3 95\% CI} & \textbf{HC3 $t$} & \textbf{$p$-value} \\
     \hline
-    \textbf{RAM Capacity (GB)} & 0.0440 & \textbf{0.3719} & 0.0045 & [0.0351, 0.0529] & 9.69 & $< 10^{-20}$ \\
+    \textbf{RAM Capacity (GB)} & \textbf{0.3134} & [0.2532, 0.3737] & 10.19 & $< .001$ \\
     \hline
-    \textbf{SSD Capacity (GB)} & 0.0011 & \textbf{0.3220} & 0.0001 & [0.0009, 0.0013] & 10.18 & $< 10^{-22}$ \\
+    \textbf{SSD Capacity (GB)} & \textbf{0.2276} & [0.1823, 0.2730] & 9.84 & $< .001$ \\
     \hline
-    \textbf{Pixel Density (PPI)} & 0.0023 & \textbf{0.1579} & 0.0003 & [0.0017, 0.0029] & 7.27 & $< 10^{-12}$ \\
+    \textbf{Pixel Density (PPI)} & \textbf{0.1579} & [0.1153, 0.2005] & 7.27 & $< .001$ \\
     \hline
-    \textbf{Weight (kg)} & 0.1393 & \textbf{0.1513} & 0.0339 & [0.0729, 0.2057] & 4.11 & $4.26 \times 10^{-5}$ \\
+    \textbf{Weight (kg)} & \textbf{0.1513} & [0.0792, 0.2234] & 4.11 & $< .001$ \\
     \hline
-    \textbf{Screen Size (Inches)} & -0.0398 & \textbf{-0.0923} & 0.0136 & [-0.0663, -0.0132] & -2.93 & $3.44 \times 10^{-3}$ \\
+    \textbf{Screen Size (Inches)} & \textbf{-0.0923} & [-0.1362, -0.0485] & -2.93 & $= .003$ \\
     \hline
   \end{tabular}
-  \caption{Continuous hardware price drivers ranked by standardized importance ($|\beta^*|$) with HC3 robust inference}
+\caption{Continuous hardware predictors ranked by standardized coefficient magnitude with HC3 inference}
   \label{tab:a2-hardware-importance}
 \end{table}
 
@@ -104,7 +104,7 @@ To quantify which technical components drive laptop prices most strongly, contin
   \label{fig:a2-feature-importance}
 \end{figure}
 
-The standardized hierarchy demonstrates that **RAM Capacity** ($|\beta^*| = 0.372$) and **SSD Storage** ($|\beta^*| = 0.322$) are the two paramount price drivers, followed by display sharpness (**PPI**, $|\beta^*| = 0.158$) and **Weight** ($|\beta^*| = 0.151$).
+The standardized hierarchy demonstrates that \textbf{RAM Capacity} ($|\beta^*| = 0.313$) and \textbf{SSD Storage} ($|\beta^*| = 0.228$) have the largest conditional standardized associations, followed by display sharpness (\textbf{PPI}, $|\beta^*| = 0.158$) and \textbf{Weight} ($|\beta^*| = 0.151$).
 
 \subsection{Ceteris Paribus Marginal Price Returns}
 Holding all other chassis, display, and brand factors constant, percentage returns ($\% = (e^{\hat{\beta} \cdot \Delta X} - 1) \times 100\%$) and estimated Euro shifts on a baseline €1,000 laptop are presented in \cref{tab:a2-marginal-shifts}.
@@ -114,27 +114,27 @@ Holding all other chassis, display, and brand factors constant, percentage retur
   \small
   \renewcommand{\arraystretch}{1.08}
   \setlength{\tabcolsep}{4pt}
-  \begin{tabular}{|p{0.52\textwidth}|c|c|}
+  \begin{tabular}{|p{0.42\textwidth}|p{0.17\textwidth}|p{0.25\textwidth}|}
     \hline
     \textbf{Component Upgrade Package} & \textbf{Percentage Shift (\%)} & \textbf{Marginal Shift (€) on €1,000 Base} \\
     \hline
-    +4 GB RAM Expansion (at 256GB SSD) & +14.85\% & +€148.51 \\
+    +4 GB RAM Expansion (at 256GB SSD) & +11.72\% & +€117.16 \\
     \hline
-    \textbf{+8 GB RAM Expansion (at 256GB SSD)} & \textbf{+31.91\%} & \textbf{+€319.08} \\
+    \textbf{+8 GB RAM Expansion (at 256GB SSD)} & \textbf{+24.80\%} & \textbf{+€248.05} \\
     \hline
-    +16 GB RAM Expansion (at 256GB SSD) & +74.00\% & +€739.98 \\
+    +16 GB RAM Expansion (at 256GB SSD) & +55.76\% & +€557.62 \\
     \hline
-    +128 GB SSD Expansion (at 8GB RAM) & +10.39\% & +€103.89 \\
+    +128 GB SSD Expansion (at 8GB RAM) & +6.07\% & +€60.66 \\
     \hline
-    \textbf{+256 GB SSD Expansion (at 8GB RAM)} & \textbf{+21.86\%} & \textbf{+€218.56} \\
+    \textbf{+256 GB SSD Expansion (at 8GB RAM)} & \textbf{+12.50\%} & \textbf{+€124.99} \\
     \hline
-    +512 GB SSD Expansion (at 8GB RAM) & +48.49\% & +€484.90 \\
+    +512 GB SSD Expansion (at 8GB RAM) & +26.56\% & +€265.61 \\
     \hline
     +20 PPI Display Sharpening (e.g., HD to FHD) & +4.64\% & +€46.39 \\
     \hline
     \textbf{+50 PPI Display Sharpening (e.g., FHD to QHD)} & \textbf{+12.00\%} & \textbf{+€120.04} \\
     \hline
-    CPU Upgrade: Entry Intel to Core i3 & +40.23\% & +€402.32 \\
+    CPU Upgrade: Entry Intel to Core i3 & +34.73\% & +€347.33 \\
     \hline
     \textbf{CPU Upgrade: Core i3 to Core i5} & \textbf{+30.39\%} & \textbf{+€303.91} \\
     \hline
@@ -177,13 +177,13 @@ Forecasting accuracy was validated via 10-fold cross-validation on the training 
   \label{fig:a2-observed-predicted}
 \end{figure}
 
-On the test set, the model achieves a mean absolute error of **€246.46**, an RMSE of **€368.40**, and explains **66.34\%** of price variance on the Euro scale (78.05\% on the log scale). As visualized in \cref{fig:a2-observed-predicted}, predictions closely adhere to the 45° ideal calibration line across budget, mainstream, and premium configurations up to €3,500.
+On the test set, the model achieves a mean absolute error of \textbf{€246.46}, an RMSE of \textbf{€368.40}, and explains \textbf{66.34\%} of price variance on the Euro scale (78.05\% on the log scale). As visualized in \cref{fig:a2-observed-predicted}, predictions closely adhere to the 45° ideal calibration line across budget, mainstream, and premium configurations up to €3,500.
 
 \subsection{Synthesis and Key Findings}
 In conclusion, multiple linear regression demonstrates that laptop market pricing is governed by:
 \begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=*]
-  \item **Dominant Price Drivers:** RAM and SSD capacities are the primary drivers ($|\beta^*| \ge 0.32$), with processor tier (Core i3 $\to$ i5 $\to$ i7) and display PPI providing substantial secondary contributions.
-  \item **Substantive Elasticity:** A standard +8GB RAM upgrade commands a $+31.91\%$ marginal premium (+€319), a +256GB SSD expansion yields $+21.86\%$ (+€219), and a +50 PPI display enhancement adds $+12.00\%$ (+€120).
-  \item **Hardware Diminishing Returns:** The significant negative interaction ($\hat{\beta} = -3.664 \times 10^{-5}, p < 10^{-10}$) establishes that marginal price premiums compress when both memory and solid-state storage are maximized concurrently.
-  \item **Predictive Utility:** The specification provides reliable, generalizable valuation across listings, maintaining a test MAE of €246.46 with 66.3\% variance explained.
+  \item \textbf{Dominant Price Drivers:} RAM and SSD capacities have the largest conditional standardized associations ($|\beta^*| = 0.313$ and $0.228$), followed by display PPI and weight.
+  \item \textbf{Substantive Elasticity:} A standard +8\,GB RAM upgrade commands a $+24.80\%$ marginal premium (+€248), a +256\,GB SSD expansion yields $+12.50\%$ (+€125), and a +50\,PPI display enhancement adds $+12.00\%$ (+€120).
+  \item \textbf{Hardware Diminishing Returns:} The significant negative interaction ($\hat{\beta} = -3.664 \times 10^{-5}, p < 10^{-10}$) indicates that marginal price premiums compress when both memory and solid-state storage are maximized concurrently.
+  \item \textbf{Predictive Utility:} The specification provides useful out-of-sample valuation, maintaining a test MAE of €246.46 with 66.3\% variance explained.
 \end{enumerate}
