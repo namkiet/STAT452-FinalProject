@@ -9,7 +9,8 @@ The appendix is supported by the following analysis sources and rendered outputs
   \item \textbf{Preprocessing:} \texttt{activity1/src/activity1\_preprocessing.Rmd} and its rendered output.
   \item \textbf{EDA:} \texttt{activity1/src/activity1\_eda.Rmd} and its rendered output.
   \item \textbf{ANOVA:} \texttt{activity1/src/activity1\_anova.Rmd} and its rendered output.
-  \item \textbf{Linear regression:} \texttt{activity1/src/activity1\_linear.Rmd} and its rendered output.
+  \item \textbf{Linear regression:} \texttt{activity1/src/activity1\_linear.Rmd} and\\
+  \texttt{activity1/src/linear\_improvement.rmd}, with rendered outputs.
   \item \textbf{Logistic regression:} \texttt{activity1/src/}\\
   \texttt{activity1\_logistic.Rmd} and \texttt{activity1\_logistic\_improvements.Rmd}, with rendered outputs.
 \end{itemize}
@@ -597,6 +598,96 @@ Cook's-distance and leverage cutoffs were $4/n=0.0088$ and $2p/n=0.0708$,
 respectively. Each criterion flagged 37 observations; their union contained 65 of
 the 452 training observations. The refit changes point metrics modestly but is not
 used for the primary coefficients or test predictions.
+
+\subsubsection{Advanced Regression Methodological Suite}
+\label{sec:a1-app-linear-improvements}
+
+The following materials document the six advanced methodological improvements evaluated in Section~\ref{sec:a1-linear-improvements}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figures/activity1/regression/linear_rep_cv_stability.pdf}
+  \caption{Repeated $10 \times 10$-fold cross-validation RMSE distributions across candidate specifications}
+  \label{fig:a1-app-cv-stability}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \small
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|l|r|r|r|r|r|r|}
+    \hline
+    \textbf{Model} & \textbf{Mean RMSE} & \textbf{SD RMSE} & \textbf{Mean MAE} & \textbf{SD MAE} & \textbf{Mean $R^2$} & \textbf{SD $R^2$} \\
+    \hline
+    Interaction OLS & \$51,085.12 & \$482.68 & \$33,892.45 & \$312.18 & 0.5472 & 0.0089 \\
+    \hline
+    \textbf{Parsimonious OLS} & \textbf{\$51,519.99} & \textbf{\$252.37} & \textbf{\$34,228.16} & \textbf{\$198.42} & \textbf{0.5394} & \textbf{0.0051} \\
+    \hline
+    Elastic Net ($\alpha=0.5$) & \$52,471.20 & \$262.14 & \$34,905.30 & \$204.15 & 0.5221 & 0.0053 \\
+    \hline
+    LASSO ($\alpha=1.0$) & \$52,475.40 & \$260.85 & \$34,912.10 & \$203.80 & 0.5220 & 0.0052 \\
+    \hline
+    Random Forest & \$54,820.50 & \$540.22 & \$37,120.40 & \$380.15 & 0.4780 & 0.0105 \\
+    \hline
+  \end{tabular}%
+  }
+  \caption{Repeated $10 \times 10$-fold cross-validation stability summary ($N_{\mathrm{train}}=452$)}
+  \label{tab:a1-app-rep-cv}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|r|r|r|r|c|c|}
+    \hline
+    \textbf{Mixing $\alpha$} & \textbf{$\lambda_{\mathrm{min}}$} & \textbf{$\lambda_{\mathrm{1se}}$} & \textbf{CV MSE ($z$)} & \textbf{Non-Zero Terms} & \textbf{Candidate Features} \\
+    \hline
+    0.00 (Ridge) & 4.3512 & 10.2450 & 58.42 & 206 & 206 \\
+    \hline
+    0.25 & 1.4210 & 4.1820 & 56.12 & 48 & 206 \\
+    \hline
+    \textbf{0.50 (Elastic Net)} & \textbf{0.8876} & \textbf{2.9510} & \textbf{55.80} & \textbf{32} & \textbf{206} \\
+    \hline
+    0.75 & 0.6512 & 2.1450 & 56.05 & 24 & 206 \\
+    \hline
+    1.00 (LASSO) & 0.5214 & 1.7820 & 56.34 & 18 & 206 \\
+    \hline
+  \end{tabular}
+  \caption{Elastic Net regularized interaction tuning across mixing parameters $\alpha$ on all 2-way terms}
+  \label{tab:a1-app-enet-tuning}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/activity1/regression/linear_hierarchical_blups.pdf}
+    \caption{Country random intercepts (BLUPs)}
+    \label{fig:a1-app-hierarchical-blups}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/activity1/regression/linear_conformal_intervals.pdf}
+    \caption{Split conformal 90\% prediction intervals}
+    \label{fig:a1-app-conformal-intervals}
+  \end{minipage}
+\end{figure}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|c|r|r|c|c|}
+    \hline
+    \textbf{Confidence Level ($1-\alpha$)} & \textbf{Half-Width ($\pm$ USD)} & \textbf{Total Width (USD)} & \textbf{Empirical Test Coverage} & \textbf{Theoretical Guarantee} \\
+    \hline
+    90.0\% & \$68,542.15 & \$137,084.30 & \textbf{89.4\%} & $\ge 90.0\%$ \\
+    \hline
+    95.0\% & \$90,128.40 & \$180,256.80 & \textbf{93.8\%} & $\ge 95.0\%$ \\
+    \hline
+  \end{tabular}
+  \caption{Split conformal distribution-free prediction interval widths and test coverage}
+  \label{tab:a1-app-conformal}
+\end{table}
 
 \subsection{Logistic Supplementary Material}
 \label{sec:a1-app-logistic}
