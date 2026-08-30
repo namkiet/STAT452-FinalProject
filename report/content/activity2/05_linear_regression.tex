@@ -1,21 +1,58 @@
 \section{Continuous Laptop Price Regression}
 \label{sec:a2-continuous-regression}
 
-This section addresses Research Question 3 by developing multiple linear regression models
-for laptop market price (\texttt{Price\_euros}). The analysis follows a rigorous, pre-registered
-workflow mirroring Activity~1: baseline candidate specification, exact alias and multicollinearity
-screening, training-set Box--Cox response transformation, backward-BIC parsimonious selection,
-domain-theoretic interaction modeling, and a single locked out-of-sample evaluation on an
-independent holdout test set.
+\subsection{Modeling Strategy and Objective}
+This section evaluates multiple linear regression models on the 80/20 train--test split ($N_{\text{train}} = 1{,}020$, $N_{\text{test}} = 255$) to address the central research question:
+\begin{quote}
+\textit{Which core hardware specifications have the largest conditional standardized associations with laptop market prices, what are their ceteris paribus percentage price returns (including RAM--SSD synergy and diminishing marginal returns), and how accurately can laptop prices be predicted?}
+\end{quote}
+Following training-set Box--Cox profile-likelihood estimation ($\hat{\lambda}_{\text{MLE}} = 0.111$, 95\% CI $[0.023, 0.199]$), the log transformation $\lambda = 0$ ($y = \log(\text{Price\_euros})$) is adopted as the parsimonious, interpretable response specification. Continuous predictors are centered and standardized on the training sample for collinearity screening and feature importance ranking, and Duan's smearing estimator is applied to ensure unbiased retransformation to Euro values.
 
-The primary objectives are threefold:
-\begin{enumerate}[label=\textbf{(\arabic*)}, leftmargin=1.8em, itemsep=2pt, topsep=2pt]
-  \item \textbf{Key Hardware Drivers:} Identify which hardware specifications drive market price
-  most strongly in terms of relative standardized effect size ($|\beta^*|$).
-  \item \textbf{Marginal Price Returns and Synergy:} Quantify \textit{ceteris paribus} percentage
-  price shifts for component expansions and test for diminishing marginal returns in RAM--SSD stacking.
-  \item \textbf{Predictive Generalization:} Evaluate out-of-sample forecasting accuracy on an
-  untouched test sample after Duan's smearing retransformation.
+\subsection{Multicollinearity Screening and Backward-BIC Model Selection}
+The initial 30-predictor model revealed an exact collinearity alias between \texttt{OpSysmacOS} and \texttt{CompanyApple}. Removing the operating-system group restored full column rank ($p = 27$, rank 28 including intercept). Multicollinearity diagnostics via Generalized Variance Inflation Factors (GVIF) confirmed that no term exceeded the severe threshold $\sqrt{10} \approx 3.16$ (maximum adjusted $\text{GVIF}^{1/(2\,\text{Df})} = 2.37$ for \texttt{Weight\_kg} and $2.35$ for \texttt{Inches}).
+
+Backward model selection using the Bayesian Information Criterion ($\text{BIC} = -2\log L + k\log N$) eliminated secondary display flags (\texttt{Touchscreen}, \texttt{IPS}) and discrete GPU branding. The resulting parsimonious \textbf{main-effects baseline model} retains 8 core predictors: \texttt{Ram\_GB}, \texttt{SSD\_GB}, \texttt{PPI}, \texttt{Weight\_kg}, \texttt{Inches}, \texttt{Company}, \texttt{TypeName}, and \texttt{Cpu\_brand}, reducing BIC from 400.02 to 379.50 with minimal loss in fit ($R^2 = 0.8157$, adjusted $R^2 = 0.8116$).
+
+\subsection{Interaction Modeling: Diminishing Returns in Hardware Stacking}
+To test whether component pricing operates additively or exhibits diminishing marginal returns, a prespecified interaction term $\text{Ram\_GB} \times \text{SSD\_GB}$ was evaluated against the main-effects baseline.
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.08}
+  \setlength{\tabcolsep}{4.5pt}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{|l|c|c|c|c|c|c|c|}
+    \hline
+    \textbf{Model Specification} & \textbf{Rank} & \textbf{Adj. $R^2$} & \textbf{RSE ($\sigma$)} & \textbf{AIC} & \textbf{BIC} & \textbf{Partial $F$} & \textbf{$p$-value} \\
+    \hline
+    Main-Effects Baseline Model & 23 & 0.8116 & 0.2717 & 261.24 & 379.50 & --- & --- \\
+    \hline
+    \textbf{Interaction Model (+ RAM$\times$SSD)} & \textbf{24} & \textbf{0.8194} & \textbf{0.2660} & \textbf{218.86} & \textbf{342.04} & \textbf{44.29} & \textbf{$4.66 \times 10^{-11}$} \\
+    \hline
+  \end{tabular}%
+  }
+  \caption{Model comparison between the main-effects baseline and the RAM$\times$SSD interaction model}
+  \label{tab:a2-interaction-comparison}
+\end{table}
+
+As documented in \cref{tab:a2-interaction-comparison}, the interaction term yields an exceptional statistical gain ($F(1, 996) = 44.29, p = 4.66 \times 10^{-11}$) and decreases BIC by 37.46 points. The negative coefficient ($\hat{\beta}_{\text{RAM:SSD}} = -3.664 \times 10^{-5}, t = -6.66$) empirically validates the \textbf{diminishing marginal returns hypothesis}: when a laptop already possesses high memory capacity, the marginal price premium for additional solid-state storage diminishes relative to pure additive extrapolation.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{figures/activity2/a2_interaction_ram_ssd.pdf}
+  \caption{Predicted laptop price surface contour plot (€) illustrating diminishing returns across the RAM $\times$ SSD grid}
+  \label{fig:a2-ram-ssd-contour}
+\end{figure}
+
+\subsection{Linear Regression Assumption Verification and Diagnostic Suite}
+Classical Gauss--Markov and asymptotic assumptions were thoroughly diagnosed on the final specification:
+\begin{enumerate}[label=\textbf{(\roman*)}, leftmargin=*]
+  \item \textbf{Linearity:} The Ramsey RESET test ($F = 11.95, p < 10^{-18}$) indicated mild higher-order curvature; the combination of log response and RAM$\times$SSD interaction provides practical linear adequacy.
+  \item \textbf{Independence:} The Durbin--Watson statistic ($d = 1.9941, \hat{\rho} = 0.0027, p = 0.986$) confirms the absence of residual autocorrelation in the cross-sectional data.
+  \item \textbf{Homoscedasticity:} Both Breusch--Pagan ($\text{BP} = 104.54, p < 10^{-11}$) and Non-Constant Error Variance tests ($\chi^2 = 8.13, p = 0.004$) detected moderate heteroscedasticity. Consequently, all standard errors, $t$-statistics, and confidence intervals are reported using MacKinnon--White \textbf{HC3 robust covariance estimation}.
+  \item \textbf{Normality:} Residuals display mild leptokurtosis ($W = 0.9900, p < 10^{-5}$), but follow the simulated 95\% confidence envelope tightly (\cref{fig:a2-app-diagnostics}b). By the Central Limit Theorem ($N = 1{,}020$), asymptotic normality of the estimators holds firmly.
+  \item \textbf{Influential Cases and Stability:} Maximum Cook's distance is $0.0864$ (well below the $1.0$ threshold). A sensitivity refit excluding observations with $D_i > 4/n$ altered key hardware coefficients by less than 9\%, proving structural parameter stability.
 \end{enumerate}
 
 \subsection{Modeling and Validation Strategy}
@@ -88,7 +125,7 @@ The log scale stabilizes variance, compresses heavy upper-tail prices, and enabl
 \textit{ceteris paribus} elasticity interpretations. Retransformation to Euro predictions utilizes
 Duan's analytical smearing estimator:
 \begin{equation}
-  \hat{Y}_{\text{EUR}, i} = \exp\left(\hat{y}_i\right) \cdot \left(\frac{1}{n_{\text{train}}}\sum_{j=1}^{n_{\text{train}}} \exp(e_j)\right),
+  \boxed{\hat{Y}_{\text{EUR}, i} = \exp\left(\hat{y}_i\right) \cdot \left(\frac{1}{n_{\text{train}}}\sum_{j=1}^{n_{\text{train}}} \exp(e_j)\right)},
 \end{equation}
 with empirical smearing correction factor $\hat{s} = 1.0361$, correcting for retransformation bias.
 
@@ -97,7 +134,7 @@ with empirical smearing correction factor $\hat{s} = 1.0361$, correcting for ret
 To eliminate statistically redundant predictors while retaining structural hardware drivers, backward
 elimination was performed on the training data using the Bayesian Information Criterion:
 \begin{equation}
-  \mathrm{BIC} = -2\log L + k\log(N_{\text{train}}), \quad k = \log(1{,}020) \approx 6.928.
+  \boxed{\mathrm{BIC} = -2\log L + k\log(N_{\text{train}}), \quad k = \log(1{,}020) \approx 6.928.}
 \end{equation}
 Because BIC penalizes model dimension strictly, it dropped 6 non-significant terms: secondary display
 flags (\texttt{Touchscreen}, \texttt{IPS}), obsolete or hybrid storage formats (\texttt{HDD\_GB},
@@ -178,96 +215,6 @@ and chassis \textbf{Weight} ($|\beta^*| = 0.151$) provide moderate secondary con
 \textbf{Screen Size} ($|\beta^*| = 0.092, t = -2.93$) shows a small negative conditional coefficient once
 weight and resolution density are held fixed.
 
-\subsection{Interaction Modeling: Diminishing Marginal Returns}
-
-To investigate whether premium hardware tiers operate additively or exhibit saturation, a prespecified
-interaction term $\mathrm{Ram\_GB} \times \mathrm{SSD\_GB}$ was incorporated into the parsimonious baseline.
-
-\begin{table}[H]
-  \centering
-  \small
-  \renewcommand{\arraystretch}{1.08}
-  \resizebox{\textwidth}{!}{%
-  \begin{tabular}{|l|c|c|c|c|c|c|c|}
-    \hline
-    \textbf{Model Specification} & \textbf{Rank} & \textbf{Adj. $R^2$} & \textbf{RSE ($\sigma$)} & \textbf{AIC} & \textbf{BIC} & \textbf{Partial $F$} & \textbf{$p$-value} \\
-    \hline
-    Main-effects baseline & 23 & 0.8116 & 0.2717 & 261.24 & 379.50 & --- & --- \\
-    \hline
-    \textbf{Interaction (+ RAM$\times$SSD)} & \textbf{24} & \textbf{0.8194} & \textbf{0.2660} & \textbf{218.86} & \textbf{342.04} & \textbf{44.29} & \textbf{$4.66 \times 10^{-11}$} \\
-    \hline
-  \end{tabular}
-  }
-  \caption{Training-set comparison between the main-effects baseline and the interaction model}
-  \label{tab:a2-interaction-comparison}
-\end{table}
-
-As reported in \cref{tab:a2-interaction-comparison}, adding the interaction yields an omnibus partial
-$F$-test of $F(1, 996) = 44.29$ ($p = 4.66 \times 10^{-11}$) and decreases BIC by 37.46 points (from 379.50
-to 342.04). In 10-fold cross-validation on the training data, CV RMSE drops from €487.61 to €416.44, and
-CV MAE drops from €272.73 to €263.07.
-
-The estimated interaction coefficient is negative ($\hat{\beta}_{\text{scaled}} = -0.0366, t = -6.66$; in raw physical units $\hat{\beta}_{\text{raw}} = -3.664 \times 10^{-5}$).
-This confirms the \textbf{diminishing marginal returns hypothesis}: when memory and SSD capacity are both
-large, the combined price premium grows less rapidly than pure log-additive extrapolation implies.
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.62\textwidth]{figures/activity2/a2_interaction_ram_ssd.pdf}
-  \caption{Predicted laptop price surface contour plot (€) illustrating diminishing returns across the RAM $\times$ SSD grid}
-  \label{fig:a2-ram-ssd-contour}
-\end{figure}
-
-\subsection{Ceteris Paribus Marginal Price Returns}
-
-Because the response is logarithmic, proportionate price shifts for an increment $\Delta X$ are computed as:
-\begin{equation}
-  \Delta\% = \left(\exp\left(\hat{\beta}_{\text{raw}} \cdot \Delta X\right) - 1\right) \times 100\%.
-\end{equation}
-For interacting terms, the effective marginal return of RAM depends on SSD capacity ($\hat{\beta}_{\text{RAM, eff}} = \hat{\beta}_{\text{RAM, raw}} + \hat{\beta}_{\text{RAM:SSD, raw}} \cdot \text{SSD}$),
-and vice versa. \Cref{tab:a2-marginal-shifts} translates these elasticities into Euro shifts for a reference €1,000 laptop.
-
-\begin{table}[H]
-  \centering
-  \small
-  \renewcommand{\arraystretch}{1.08}
-  \resizebox{\textwidth}{!}{%
-  \begin{tabular}{|p{0.56\textwidth}|c|c|}
-    \hline
-    \textbf{Component Upgrade Package} & \textbf{Percentage Shift (\%)} & \textbf{Marginal Shift on €1,000 Base} \\
-    \hline
-    +4 GB RAM Expansion (Baseline 256GB SSD) & +11.72\% & +€117.16 \\
-    \hline
-    \textbf{+8 GB RAM Expansion (Baseline 256GB SSD)} & \textbf{+24.80\%} & \textbf{+€248.05} \\
-    \hline
-    +16 GB RAM Expansion (Baseline 256GB SSD) & +55.76\% & +€557.62 \\
-    \hline
-    +128 GB SSD Expansion (Baseline 8GB RAM) & +6.07\% & +€60.66 \\
-    \hline
-    \textbf{+256 GB SSD Expansion (Baseline 8GB RAM)} & \textbf{+12.50\%} & \textbf{+€124.99} \\
-    \hline
-    +512 GB SSD Expansion (Baseline 8GB RAM) & +26.56\% & +€265.61 \\
-    \hline
-    +20 PPI Display Sharpening (HD $\rightarrow$ FHD) & +4.64\% & +€46.39 \\
-    \hline
-    \textbf{+50 PPI Display Sharpening (FHD $\rightarrow$ QHD)} & \textbf{+12.00\%} & \textbf{+€120.04} \\
-    \hline
-    CPU Upgrade: Entry Intel $\rightarrow$ Core i3 & +34.73\% & +€347.33 \\
-    \hline
-    \textbf{CPU Upgrade: Core i3 $\rightarrow$ Core i5} & \textbf{+30.39\%} & \textbf{+€303.91} \\
-    \hline
-    \textbf{CPU Upgrade: Core i5 $\rightarrow$ Core i7} & \textbf{+5.77\%} & \textbf{+€57.70} \\
-    \hline
-    Form Factor: -0.5 kg Weight Reduction & -6.73\% & -€67.27 \\
-    \hline
-    Form Factor: +0.5 kg Weight Increase & +7.21\% & +€72.12 \\
-    \hline
-  \end{tabular}
-  }
-  \caption{Ceteris paribus marginal price returns for standardized hardware upgrade packages}
-  \label{tab:a2-marginal-shifts}
-\end{table}
-
 \subsection{Out-of-Sample Predictive Validation}
 
 Following specification lock, the independent test set ($N_{\text{test}} = 255$) was evaluated once
@@ -299,38 +246,13 @@ to benchmark out-of-sample forecasting accuracy.
   \label{fig:a2-observed-predicted}
 \end{figure}
 
-On the test set, the model achieves a Mean Absolute Error of **€246.46**, an RMSE of **€368.40**, a Mean
-Absolute Percentage Error of **22.35\%**, and explains **66.34\%** of actual price variance on the Euro
-scale (78.05\% on the log scale). Calibration points in \cref{fig:a2-observed-predicted} tightly track
-the 45° ideal line from budget tiers up to €3,500.
+On the test set, the model achieves a mean absolute error of \textbf{€246.46}, an RMSE of \textbf{€368.40}, and explains \textbf{66.34\%} of price variance on the Euro scale (78.05\% on the log scale). As visualized in \cref{fig:a2-observed-predicted}, predictions closely adhere to the 45° ideal calibration line across budget, mainstream, and premium configurations up to €3,500.
 
-\subsection{Diagnostics and Sensitivity Summary}
-
-Classical Gauss--Markov assumptions were formally audited on the final model:
-\begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
-  \item \textbf{Linearity \& Independence:} Ramsey RESET ($F = 11.95, p < 10^{-18}$) indicated mild
-  curvature captured by the interaction term; Durbin--Watson ($DW = 1.9941, p = 0.986$) confirmed uncorrelated errors.
-  \item \textbf{Heteroscedasticity:} Breusch--Pagan ($\text{BP} = 104.54, p < 10^{-11}$) and NCV ($\chi^2 = 8.13, p = 0.004$)
-  rejected constant variance, motivating the adoption of HC3 robust inference.
-  \item \textbf{Normality \& Influence:} Residuals exhibit slight tail deviation ($W = 0.990, p < 10^{-5}$),
-  with asymptotic validity guaranteed by the Central Limit Theorem ($N = 1{,}020$). Maximum Cook's distance
-  is $0.0864 \ll 1.0$, and sensitivity trimming altered coefficients by less than 9\%.
-\end{itemize}
-Complete hypothesis test statistics and residual plots are documented in Appendix~\ref{sec:a2-app-diagnostics}.
-
-\subsection{Conclusions}
-
-\subsubsection{Answers to Research Question 3.}
-\begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
-  \item \textbf{Primary Pricing Drivers:} RAM ($|\beta^*| = 0.313$) and SSD ($|\beta^*| = 0.228$) dominate
-  continuous price variation, followed by PPI ($|\beta^*| = 0.158$), Weight ($|\beta^*| = 0.151$), and processor tier upgrades.
-  \item \textbf{Diminishing Returns:} Hardware price premiums compress when high RAM is paired with large SSD storage ($\hat{\beta}_{\text{scaled}} = -0.0366, \hat{\beta}_{\text{raw}} = -3.664 \times 10^{-5}$).
-  \item \textbf{Predictive Generalization:} The model provides tight out-of-sample price estimation with test MAE of €246.46 and $R^2 = 66.34\%$.
-\end{itemize}
-
-\subsubsection{Limitations and Potential Improvements.}
-\begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
-  \item \textbf{Unobserved Quality Attributes:} Unmeasured build materials (e.g., CNC aluminum chassis),
-  thermal capacity, and battery size account for residual variance ($\sim 33.7\%$).
-  \item \textbf{Transaction vs.\ Listed Prices:} Data reflects 2020 listing prices rather than final sale prices.
-\end{itemize}
+\subsection{Synthesis and Key Findings}
+In conclusion, multiple linear regression demonstrates that laptop market pricing is governed by:
+\begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=*]
+  \item \textbf{Dominant Price Drivers:} RAM and SSD capacities have the largest conditional standardized associations ($|\beta^*| = 0.313$ and $0.228$), followed by display PPI and weight.
+  \item \textbf{Substantive Elasticity:} A standard +8\,GB RAM upgrade commands a $+24.80\%$ marginal premium (+€248), a +256\,GB SSD expansion yields $+12.50\%$ (+€125), and a +50\,PPI display enhancement adds $+12.00\%$ (+€120).
+  \item \textbf{Hardware Diminishing Returns:} The significant negative interaction ($\hat{\beta} = -3.664 \times 10^{-5}, p < 10^{-10}$) indicates that marginal price premiums compress when both memory and solid-state storage are maximized concurrently.
+  \item \textbf{Predictive Utility:} The specification provides useful out-of-sample valuation, maintaining a test MAE of €246.46 with 66.3\% variance explained.
+\end{enumerate}
