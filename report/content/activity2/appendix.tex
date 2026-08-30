@@ -80,13 +80,15 @@ Continuous numeric predictors were scaled using training-set parameters matching
 \subsection{Exploratory Data Analysis Supporting Material}
 \label{sec:a2-app-eda}
 
+\subsubsection{Sample Composition}
+
 \begin{figure}[H]
   \centering
-  \begin{minipage}[t]{0.48\textwidth}
+  \begin{minipage}[t]{0.49\textwidth}
     \centering
     \includegraphics[width=\linewidth]{brand_distribution.pdf}
   \end{minipage}\hfill
-  \begin{minipage}[t]{0.48\textwidth}
+  \begin{minipage}[t]{0.49\textwidth}
     \centering
     \includegraphics[width=\linewidth]{os_distribution.pdf}
   \end{minipage}
@@ -98,12 +100,16 @@ The distribution is dominated by Windows laptops and by major manufacturers Dell
 \Cref{fig:a2-app-correlation-heatmap} shows bivariate correlations across numerical features, and
 \cref{fig:a2-app-extra-scatterplots} displays scatterplots against screen size and weight.
 
+\subsubsection{Numerical Correlations}
+
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.68\textwidth]{correlation_heatmap.pdf}
+  \includegraphics[width=0.55\textwidth]{correlation_heatmap.pdf}
   \caption{Pearson correlation heatmap for continuous laptop specifications}
   \label{fig:a2-app-correlation-heatmap}
 \end{figure}
+
+\subsubsection{Additional Price Relationships}
 
 \begin{figure}[H]
   \centering
@@ -119,6 +125,7 @@ The distribution is dominated by Windows laptops and by major manufacturers Dell
   \label{fig:a2-app-extra-scatterplots}
 \end{figure}
 
+\clearpage
 \subsection{RAM-TypeName ANCOVA Details}
 \label{sec:a2-app-ancova}
 
@@ -127,6 +134,76 @@ are documented in \texttt{activity2/src/activity2\_ancova.Rmd} and its rendered 
 report retains the selected scale comparison, omnibus interaction test, and conditional predictions;
 the source output provides the complete diagnostic and post-hoc details.
 
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|r|r|r|r|}
+    \hline
+    \textbf{TypeName} & \textbf{Slope} & \textbf{HC3 SE} & \textbf{$t$} & \textbf{$p$-value} \\
+    \hline
+    Notebook & 0.818 & 0.032 & 25.615 & $<.001$ \\
+    2 in 1 Convertible & 0.800 & 0.072 & 11.049 & $<.001$ \\
+    Gaming & 0.714 & 0.047 & 15.242 & $<.001$ \\
+    Netbook & 1.306 & 0.214 & 6.089 & $<.001$ \\
+    Ultrabook & 0.484 & 0.045 & 10.647 & $<.001$ \\
+    Workstation & 0.400 & 0.160 & 2.509 & 0.012 \\
+    \hline
+  \end{tabular}
+  \caption{TypeName-specific log-price versus log-RAM slopes with HC3 inference}
+  \label{tab:a2-app-typename-slopes}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|c|l|c|}
+    \hline
+    \textbf{RAM (GB)} & \textbf{TypeName} & \textbf{Geometric mean price (€)} \\
+    \hline
+    8 & Notebook & 882 \\
+    8 & 2 in 1 Convertible & 1,161 \\
+    8 & Gaming & 1,137 \\
+    8 & Netbook & 1,106 \\
+    8 & Ultrabook & 1,413 \\
+    8 & Workstation & 2,009 \\
+    16 & Notebook & 1,555 \\
+    16 & 2 in 1 Convertible & 2,022 \\
+    16 & Gaming & 1,865 \\
+    16 & Netbook & 2,735 \\
+    16 & Ultrabook & 1,976 \\
+    16 & Workstation & 2,651 \\
+    \hline
+  \end{tabular}
+  \caption{Conditional geometric-mean prices by RAM and TypeName}
+  \label{tab:a2-app-conditional-prices}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \scriptsize
+  \begin{tabular}{|l|r|r|r|r|}
+    \hline
+    \textbf{Term} & \textbf{Estimate} & \textbf{HC3 SE} & \textbf{$t$} & \textbf{$p$} \\
+    \hline
+    Intercept (Notebook) & 6.711 & 0.015 & 441.4 & $<.001$ \\
+    2 in 1 Convertible & 0.277 & 0.040 & 6.85 & $<.001$ \\
+    Gaming & 0.263 & 0.031 & 8.63 & $<.001$ \\
+    Netbook & 0.185 & 0.179 & 1.03 & .301 \\
+    Ultrabook & 0.501 & 0.028 & 17.86 & $<.001$ \\
+    Workstation & 0.859 & 0.067 & 12.80 & $<.001$ \\
+    Centered log RAM & 0.818 & 0.032 & 25.62 & $<.001$ \\
+    2 in 1 $\times$ log RAM & -0.019 & 0.079 & -0.24 & .813 \\
+    Gaming $\times$ log RAM & -0.104 & 0.057 & -1.84 & .066 \\
+    Netbook $\times$ log RAM & 0.487 & 0.217 & 2.25 & .025 \\
+    Ultrabook $\times$ log RAM & -0.335 & 0.056 & -6.03 & $<.001$ \\
+    Workstation $\times$ log RAM & -0.418 & 0.163 & -2.57 & .010 \\
+    \hline
+  \end{tabular}
+  \caption{HC3 coefficient estimates for the final RAM--TypeName interaction model}
+  \label{tab:a2-app-ancova-coefficients}
+\end{table}
+
+\clearpage
 \subsection{Multiple Linear Regression Supporting Tables and Diagnostics}
 \label{sec:a2-app-regression}
 
@@ -410,6 +487,13 @@ assumptions on the final model specification.
 \end{table}
 
 \subsubsection{Residual Diagnostic Suite and Normal Q-Q Envelope}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.82\textwidth]{ancova_residual_diagnostics.pdf}
+  \caption{Residual diagnostics for the final log-RAM interaction model}
+  \label{fig:a2-app-residual-diagnostics}
+\end{figure}
 \label{sec:a2-app-plots}
 
 \begin{figure}[H]
@@ -428,7 +512,7 @@ assumptions on the final model specification.
   \caption{Residual diagnostic suite and normal Q-Q envelope for the final laptop price model}
   \label{fig:a2-app-diagnostics}
 \end{figure}
-\subsection{Comprehensive Marginal Price Return Matrix}
+\subsubsection{Comprehensive Marginal Price Return Matrix}
 \label{sec:a2-app-marginal}
 
 \Cref{tab:a2-app-full-marginal} reports the comprehensive 13-scenario marginal upgrade evaluations
@@ -474,14 +558,3 @@ under the final Post-Lasso specification conditional on a standard €1,000 refe
   \caption{Comprehensive ceteris paribus marginal price returns for 13 standardized hardware upgrade packages}
   \label{tab:a2-app-full-marginal}
 \end{table}
-
-\subsection{Reproducibility and Analysis Files}
-\label{sec:a2-app-reproducibility}
-
-The complete computational pipelines and reproducible source scripts are maintained in:
-\begin{itemize}[leftmargin=1.5em, itemsep=2pt, topsep=2pt]
-  \item \textbf{Data Preprocessing:} \href{../../activity2/src/activity2_preprocess.Rmd}{\texttt{activity2/src/activity2\_preprocess.Rmd}}
-  \item \textbf{Exploratory Analysis:} \href{../../activity2/src/activity2_eda.Rmd}{\texttt{activity2/src/activity2\_eda.Rmd}}
-  \item \textbf{Factorial ANOVA:} \href{../../activity2/src/activity2_anova.Rmd}{\texttt{activity2/src/activity2\_anova.Rmd}}
-  \item \textbf{Multiple Linear Regression:} \href{../../activity2/src/activity2_linear.Rmd}{\texttt{activity2/src/activity2\_linear.Rmd}}
-\end{itemize}

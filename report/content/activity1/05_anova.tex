@@ -34,18 +34,18 @@ Two preparation decisions were made before fitting the ANOVA models:
 \subsubsection{Model and Hypotheses}
 
 EDA suggested that salary differences across company sizes may vary by experience
-level (Figure~\ref{fig:a1-experience-company-size}). We therefore tested one
-prespecified Experience Level $\times$ Company Size interaction, while adjusting for
-company region. This choice was made before fitting the factorial model rather than
-selecting among many possible interactions; however, some cells are sparse, especially
-the Executive $\times$ Small cell ($n=3$), so interaction estimates require caution. Evaluating further interactions involving Company Region (such as other two-way or three-way interactions) would severely fragment this already sparse data, resulting in empty cells and rank-deficient design matrices.
+level (Figure~\ref{fig:a1-experience-company-size}). We therefore tested a
+prespecified Experience Level $\times$ Company Size interaction while adjusting for
+company region. Because some cells are sparse, particularly Executive $\times$
+Small ($n=3$), interaction estimates are interpreted cautiously. Additional
+interactions were avoided to limit further data sparsity.
 
-The question here is whether salaries differ across experience levels and company
-sizes after accounting for company region, and whether the association between
-company size and salary depends on experience level. The model was
+We assess whether salary differs across experience levels and company sizes after
+accounting for company region, and whether the association between company size and
+salary depends on experience level. The fitted model is
 \begin{equation}
   \boxed{\log(\mathrm{Salary}) \sim
-  \mathrm{ExperienceLevel} * \mathrm{CompanySize} + \mathrm{CompanyRegion}.}
+  \mathrm{ExperienceLevel} \times \mathrm{CompanySize} + \mathrm{CompanyRegion}.}
 \end{equation}
 Company region was included as an additive adjustment factor, while Experience
 Level $\times$ Company Size was the interaction of primary interest. Because the
@@ -101,7 +101,7 @@ These are initial, conventional results pending diagnostic checks.
 Despite the log transformation, Shapiro--Wilk and Levene's tests both returned
 $p<0.001$, indicating residual non-normality and unequal variances. Because the design
 was also unbalanced, the conventional Type~III results were therefore checked using
-HC3 robust inference. Diagnostic plots are provided in
+HC3 robust inference (\cite{mackinnon1985heteroskedasticity}). Diagnostic plots are provided in
 Figure~\ref{fig:a1-app-anova-factorial-diagnostics}.
 
 \subsubsection{Robust Inference}
@@ -191,15 +191,17 @@ association between experience and compensation.
 
 \subsubsection{Model and Descriptive Trend}
 
-To assess whether salary differed across work years, we fitted
+To assess whether salary differed across the three observed work years, Work Year
+was treated as a categorical factor and a one-factor ANOVA model was fitted:
 \begin{equation}
   \boxed{\log(\mathrm{Salary}) \sim \mathrm{WorkYear}.}
 \end{equation}
-Its omnibus hypotheses are:
+This formulation tests for differences among the three year-specific mean log
+salaries without imposing a linear time trend. The hypotheses are:
 \begin{equation}
   \boxed{\begin{aligned}
-    H_0 &: \text{the three adjusted mean log salaries are equal},\\
-    H_1 &: \text{at least one year mean differs}.
+    H_0 &: \mu_{2020}=\mu_{2021}=\mu_{2022},\\
+    H_1 &: \text{not all year-specific mean log salaries are equal}.
   \end{aligned}}
 \end{equation}
 
@@ -209,25 +211,76 @@ Its omnibus hypotheses are:
   \caption{Geometric mean salary across observed work years}
   \label{fig:a1-anova-year-trend}
 \end{figure}
+Exponentiating a mean log salary gives the corresponding geometric mean salary,
+which is reported in the figure.
 Geometric mean salary was similar in 2020 (\$68,532) and 2021 (\$71,143) but
 substantially higher in the 2022 sample (\$107,494). This descriptive pattern was
 evaluated formally below; the corresponding salary distributions are provided in the
 supporting EDA (Figure~\ref{fig:a1-salary-key-factors}).
 
-\subsubsection{Overall Difference and Robustness}
+\subsubsection{Initial Results and Assumption Diagnostics}
 
-The conventional one-way ANOVA indicated an overall work-year difference,
-$F=21.69$, $p<0.001$, $\eta^2=0.072$, corresponding to a modest effect. However,
-Shapiro--Wilk and Levene's tests both returned $p<0.001$, indicating residual
-non-normality and unequal variances. Welch's ANOVA was therefore used as the primary
-unequal-variance inference and confirmed the overall difference,
-$F(2,173.99)=21.92$, $p<0.001$. Diagnostic plots and full results are provided in
-Figure~\ref{fig:a1-app-anova-year-diagnostics}.
+The omnibus and assumption-diagnostic results are summarized in
+Table~\ref{tab:a1-work-year-robustness}.
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|c|c|l|}
+    \hline
+    \textbf{Analysis} & \textbf{Statistic} & \textbf{$p$} & \textbf{Interpretation} \\
+    \hline
+    Conventional ANOVA & $F=21.69$ & $<0.001$ & Overall year difference \\
+    Effect size & $\eta^2=0.072$ & --- & Modest effect \\
+    Shapiro--Wilk & $W=0.945$ & $<0.001$ & Residual non-normality \\
+    Levene's test & $F=15.66$ & $<0.001$ & Unequal variances \\
+    \hline
+  \end{tabular}
+  \caption{Omnibus work-year ANOVA and robustness diagnostics}
+  \label{tab:a1-work-year-robustness}
+\end{table}
+
+The conventional ANOVA indicated an overall work-year difference ($p<0.001$), with
+$\eta^2=0.072$, indicating that work year accounted for approximately 7.2\% of the
+variation in log salary in this one-factor model. However, both residual normality
+and homogeneity of variance were violated. The conventional inference was
+therefore supplemented by an
+unequal-variance analysis in Section~4.3.3. Diagnostic plots and full results are
+provided in Figure~\ref{fig:a1-app-anova-year-diagnostics}.
+
+\subsubsection{Robust Inference}
+
+Because the homogeneity-of-variance assumption was violated, the conventional ANOVA
+$F$-test was not used as the primary inference. Welch's ANOVA was adopted because it
+allows group variances to differ and is therefore more appropriate for the observed
+work-year data (\cite{welch1947generalization}).
+
+\begin{table}[H]
+  \centering
+  \small
+  \begin{tabular}{|l|c|c|c|l|}
+    \hline
+    \textbf{Method} & \textbf{$F$} & \textbf{df} & \textbf{$p$-value} & \textbf{Conclusion} \\
+    \hline
+    Conventional ANOVA & 21.69 & 2, 562 & $<0.001$ & Significant \\
+    Welch ANOVA & 21.92 & 2, 173.99 & $<0.001$ & Significant \\
+    \hline
+  \end{tabular}
+  \caption{Conventional and Welch omnibus tests for work-year differences}
+  \label{tab:a1-work-year-welch}
+\end{table}
+
+Welch's test confirmed a significant overall difference in mean log salary across
+work years, consistent with the conventional ANOVA result. The agreement indicates
+that the overall conclusion was not driven by the equal-variance assumption. Thus,
+there is strong evidence that mean salary differs across at least one of the three
+observed work years. The omnibus test does not identify which years differ, motivating
+the pairwise comparisons in Section~4.3.4.
 
 \subsubsection{Pairwise Differences and Interpretation}
 
-Because equal variance was violated, Games--Howell comparisons were used instead of
-Tukey HSD to identify which years differed.
+Because equal variance was violated, Games--Howell comparisons (\cite{games1976pairwise})
+were used instead of Tukey HSD to identify which years differed.
 
 \begin{table}[H]
   \centering

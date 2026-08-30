@@ -1,4 +1,4 @@
-\section{Activity 1: Data Science Job Salaries}
+\section{Activity 1 Supplementary Material}
 \label{sec:a1-app-activity}
 
 \subsection{Notebook and Output Map}
@@ -25,6 +25,7 @@ After removing the exported row index, 42 exact duplicate records were identifie
 leaving 565 distinct observations.
 
 \subsubsection{Outlier Review}
+\label{sec:a1-app-outlier-review}
 
 Potential salary outliers were identified using the 1.5-IQR rule. The upper fence is
 \$283,864.50, and 10 observations exceed this threshold; no observation falls below the lower
@@ -221,12 +222,12 @@ distributions, the categorical association heatmap, and selected joint patterns.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=0.48\textwidth]{job_experience_comp.pdf}%
+  \includegraphics[width=0.42\textwidth]{job_experience_comp.pdf}%
   \hfill
-  \includegraphics[width=0.48\textwidth]{job_experience_salary.pdf}\\[0.4em]
-  \includegraphics[width=0.48\textwidth]{year_remote_comp.pdf}%
+  \includegraphics[width=0.42\textwidth]{job_experience_salary.pdf}\\[0.4em]
+  \includegraphics[width=0.42\textwidth]{year_remote_comp.pdf}%
   \hfill
-  \includegraphics[width=0.48\textwidth]{year_remote_salary.pdf}
+  \includegraphics[width=0.42\textwidth]{year_remote_salary.pdf}
   \caption{Additional joint patterns: job category $\times$ experience and
     work year $\times$ remote ratio}
   \label{fig:a1-app-joint}
@@ -235,7 +236,7 @@ distributions, the categorical association heatmap, and selected joint patterns.
 \subsection{Factorial ANOVA Supporting Analysis}
 \label{sec:a1-app-anova}
 
-\subsection{Country-to-Region Mapping}
+\subsubsection{Country-to-Region Mapping}
 \label{sec:a1-app-anova-mapping}
 
 \begin{table}[H]
@@ -258,7 +259,7 @@ distributions, the categorical association heatmap, and selected joint patterns.
   \label{tab:a1-app-anova-region-mapping}
 \end{table}
 
-\subsection{Experience by Company-Size Cell Counts}
+\subsubsection{Experience by Company-Size Cell Counts}
 \label{sec:a1-app-anova-cells}
 
 \begin{table}[H]
@@ -278,7 +279,7 @@ distributions, the categorical association heatmap, and selected joint patterns.
   \label{tab:a1-app-anova-cell-counts}
 \end{table}
 
-\subsection{Factorial-Model Diagnostics}
+\subsubsection{Factorial-Model Diagnostics}
 \label{sec:a1-app-anova-diagnostics}
 
 \begin{figure}[H]
@@ -291,7 +292,7 @@ distributions, the categorical association heatmap, and selected joint patterns.
 The Shapiro--Wilk statistic was $W=0.940$ ($p<0.001$), and Levene's test returned
 $F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
 
-\subsection{Full HC3 Results}
+\subsubsection{Full HC3 Results}
 \label{sec:a1-app-anova-hc3}
 
 \begin{table}[H]
@@ -313,7 +314,7 @@ $F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
   \label{tab:a1-app-anova-hc3}
 \end{table}
 
-\subsection{Experience-Level Marginal Contrasts}
+\subsubsection{Experience-Level Marginal Contrasts}
 \label{sec:a1-app-anova-exp-contrasts}
 
 \begin{table}[H]
@@ -340,7 +341,7 @@ $F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
   \label{tab:a1-app-anova-exp-contrasts}
 \end{table}
 
-\subsection{Company-Size Marginal Contrasts}
+\subsubsection{Company-Size Marginal Contrasts}
 \label{sec:a1-app-anova-size-contrasts}
 
 \begin{table}[H]
@@ -360,7 +361,7 @@ $F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
   \label{tab:a1-app-anova-size-contrasts}
 \end{table}
 
-\subsection{Company-Region Marginal Contrasts}
+\subsubsection{Company-Region Marginal Contrasts}
 \label{sec:a1-app-anova-region-contrasts}
 
 \begin{table}[H]
@@ -387,7 +388,7 @@ $F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
   \label{tab:a1-app-anova-region-contrasts}
 \end{table}
 
-\subsection{Work-Year Supporting Analysis}
+\subsubsection{Work-Year Supporting Analysis}
 \label{sec:a1-app-anova-year-support}
 
 \begin{figure}[H]
@@ -397,11 +398,7 @@ $F=2.54$ ($p<0.001$). These diagnostics motivated HC3 inference.
   \label{fig:a1-app-anova-year-diagnostics}
 \end{figure}
 
-The work-year model returned Shapiro--Wilk $W=0.945$ ($p<0.001$) and Levene
-$F=15.66$ ($p<0.001$). Welch's unequal-variance test confirmed the overall
-year-group difference, $F(2,173.99)=21.92$, $p<0.001$.
-
-\subsection{Regression Supplementary Material}
+\subsection{Linear Regression Supplementary Material}
 \label{sec:a1-app-regression}
 
 The complete model summaries and executable code are available in the
@@ -410,6 +407,16 @@ The complete model summaries and executable code are available in the
 diagnostics and detailed interaction predictions needed to audit the condensed
 results in Section~\ref{sec:a1-continuous-regression}.
 
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.55\textwidth]
+    {figures/activity1/regression/regression_observed_predicted.pdf}
+  \caption{Observed and predicted test salaries for the backward-BIC model}
+  \label{fig:a1-app-observed-predicted}
+\end{figure}
+
+\clearpage
+\subsubsection{Collinearity Screening}
 \begin{longtable}{|p{0.62\textwidth}|r|l|}
   \hline
   \textbf{Full candidate predictor} & \textbf{VIF} & \textbf{Assessment} \\
@@ -493,6 +500,8 @@ results in Section~\ref{sec:a1-continuous-regression}.
   \label{tab:a1-app-vif-comparison}
 \end{table}
 
+\subsubsection{Transformation and Model Diagnostics}
+
 \begin{figure}[H]
   \centering
   \begin{subfigure}[b]{0.43\textwidth}
@@ -517,6 +526,8 @@ results in Section~\ref{sec:a1-continuous-regression}.
   \caption{Four-panel diagnostics for the backward-BIC additive model}
   \label{fig:a1-app-regression-diagnostics}
 \end{figure}
+
+\subsubsection{Interaction Predictions}
 
 \begin{table}[H]
   \centering
@@ -543,6 +554,8 @@ results in Section~\ref{sec:a1-continuous-regression}.
   \caption{Interaction-model predictions for a US Data Analyst}
   \label{tab:a1-app-interaction-grid}
 \end{table}
+
+\subsubsection{Sensitivity Analyses}
 
 \begin{table}[H]
   \centering
@@ -591,6 +604,8 @@ used for the primary coefficients or test predictions.
 The following sensitivity tables retain supporting results that would interrupt the
 main logistic narrative. They do not replace the prespecified additive GLM, because
 the extensions were investigated after the original test set had been examined.
+
+\subsubsection{Sparse-Category Inference and Model Extensions}
 
 \begin{table}[H]
   \centering
@@ -649,6 +664,8 @@ the extensions were investigated after the original test set had been examined.
   \end{minipage}
 \end{table}
 
+\subsubsection{Cross-Validation and Test Performance}
+
 \begin{table}[H]
   \centering
   \footnotesize
@@ -679,6 +696,8 @@ the extensions were investigated after the original test set had been examined.
 \end{table}
 
 \bigskip
+\subsubsection{Feature-Importance Comparison}
+
 \noindent
 \begin{minipage}{\linewidth}
   \centering
@@ -713,6 +732,8 @@ the extensions were investigated after the original test set had been examined.
   \end{minipage}
 \end{minipage}
 \bigskip
+
+\subsubsection{Test-Set Diagnostic Curves}
 
 \begin{figure}[H]
   \centering

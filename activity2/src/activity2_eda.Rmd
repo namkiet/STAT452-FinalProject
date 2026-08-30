@@ -85,8 +85,10 @@ log_price_hist <- ggplot(df, aes(x = log(Price_euros))) +
   labs(title = "Log-Price Distribution", x = "log(Price)", y = "Density") +
   theme_minimal(base_size = 11)
 
-gridExtra::grid.arrange(price_hist, log_price_hist, ncol = 2)
-ggsave(file.path(fig_dir, "price_distributions.pdf"), width = 10, height = 4.5, units = "in", dpi = 300)
+price_distributions <- gridExtra::arrangeGrob(price_hist, log_price_hist, ncol = 2)
+grid::grid.draw(price_distributions)
+ggsave(file.path(fig_dir, "price_distributions.pdf"), plot = price_distributions,
+       width = 10, height = 4.5, units = "in", dpi = 300)
 ```
 
 ```{r price-boxplot, fig.width=7, fig.height=4, fig.cap="Boxplot of laptop prices"}
@@ -336,6 +338,18 @@ ggplot(company_counts, aes(x = reorder(Company, n), y = n, fill = Company)) +
   theme_minimal(base_size = 10) +
   theme(legend.position = "none")
 ggsave(file.path(fig_dir, "brand_distribution.pdf"), width = 8, height = 4.5, units = "in", dpi = 300)
+```
+
+```{r typename-counts, fig.width=8, fig.height=4.5, out.width="100%", fig.cap="Distribution of laptops by type"}
+typename_counts <- df %>% count(TypeName, sort = TRUE)
+
+ggplot(typename_counts, aes(x = reorder(TypeName, n), y = n, fill = TypeName)) +
+  geom_col() +
+  coord_flip() +
+  labs(title = "Laptop distribution by type", x = "Laptop type", y = "Count") +
+  theme_minimal(base_size = 10) +
+  theme(legend.position = "none")
+ggsave(file.path(fig_dir, "typename_distribution.pdf"), width = 8, height = 4.5, units = "in", dpi = 300)
 ```
 
 ```{r opsys-counts, fig.width=8, fig.height=4, out.width="100%", fig.cap="Distribution of laptops by operating system"}
