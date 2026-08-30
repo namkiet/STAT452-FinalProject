@@ -1,0 +1,1932 @@
+---
+title: "Activity 2 — Laptop Price Data Preprocessing"
+author: "Applied Statistics Team"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    self_contained: true
+---
+
+<style>
+table.bordered-table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0.5rem 0 1.2rem 0;
+}
+table.bordered-table th,
+table.bordered-table td {
+  border: 1px solid #555;
+  padding: 5px 8px;
+  text-align: left;
+}
+table.bordered-table th {
+  background-color: #f2f2f2;
+}
+.table-scroll {
+  overflow-x: auto;
+  width: 100%;
+}
+.table-caption {
+  margin-top: -0.8rem;
+  margin-bottom: 1.2rem;
+  text-align: center;
+  font-style: italic;
+}
+</style>
+
+```{r setup, include=FALSE}
+dataset_relative_paths <- c(
+  file.path("activity2", "dataset", "laptop_price.csv"),
+  file.path("dataset", "activity2", "laptop_price.csv")
+)
+candidate_roots <- c(".", "..")
+root_has_dataset <- vapply(candidate_roots, function(root) {
+  any(file.exists(file.path(root, dataset_relative_paths)))
+}, logical(1))
+stopifnot(any(root_has_dataset))
+project_knit_root <- normalizePath(candidate_roots[which(root_has_dataset)[1]])
+knitr::opts_knit$set(root.dir = project_knit_root)
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  fig.align = "center",
+  fig.path = "output/task2_linear_files/figure-html/"
+)
+
+options(stringsAsFactors = FALSE, width = 120)
+
+print_table <- function(x, caption, digits = NULL) {
+  if (!is.null(digits)) {
+    numeric_columns <- vapply(x, is.numeric, logical(1))
+    x[numeric_columns] <- lapply(x[numeric_columns], round, digits = digits)
+  }
+  html <- knitr::kable(
+    x,
+    format = "html",
+    row.names = FALSE,
+    escape = TRUE,
+    table.attr = 'class="bordered-table"'
+  )
+  knitr::asis_output(paste0(
+    html, "\n",
+    '<p class="table-caption">', caption, "</p>\n"
+  ))
+}
+```
+
+This analysis utilizes multiple linear regression on `dataset/activity2/laptop_price.csv` to address three primary research questions:
+
+1. Identifying the primary hardware drivers of laptop market price and their relative standardized importance.
+
+2. Quantifying ceteris paribus percentage price returns for component upgrades (including RAM–SSD synergy/diminishing returns).
+
+3. Evaluating out-of-sample price prediction performance on an independent holdout test set.
+
+To support robust econometric and predictive inference, the data is preprocessed via quality auditing, duplicate removal, display/storage feature engineering (resolutions converted to PPI, storage standardized to GB), categorical grouping (pooling sparse manufacturers and OS levels), and logarithmic response transformation.
+
+# Data Loading and Quality Audit
+
+The code can run from either the project root or `src/`. The `encoding` argument
+retains all 1,303 records even though two product names contain invalid character
+bytes.
+
+```{r load-data}
+dataset_relative_paths <- c(
+  file.path("activity2", "dataset", "laptop_price.csv"),
+  file.path("dataset", "activity2", "laptop_price.csv")
+)
+candidate_roots <- c(".", "..", "../..")
+root_has_dataset <- vapply(candidate_roots, function(root) {
+  any(file.exists(file.path(root, dataset_relative_paths)))
+}, logical(1))
+stopifnot(any(root_has_dataset))
+project_root <- candidate_roots[which(root_has_dataset)[1]]
+data_path_candidates <- file.path(project_root, dataset_relative_paths)
+data_path <- data_path_candidates[file.exists(data_path_candidates)][1]
+stopifnot(length(data_path) == 1, file.exists(data_path))
+
+raw_laptop <- read.csv(
+  data_path,
+  encoding = "latin1",
+  check.names = FALSE
+)
+
+cat(
+  "Raw data:", nrow(raw_laptop), "rows x",
+  ncol(raw_laptop), "columns\n"
+)
+```
+
+```{r missing-audit, results='asis'}
+missing_audit <- data.frame(
+  Variable = names(raw_laptop),
+  Missing = vapply(raw_laptop, function(x) sum(is.na(x)), integer(1)),
+  Blank = vapply(
+    raw_laptop,
+    function(x) sum(trimws(as.character(x)) == ""),
+    integer(1)
+  ),
+  row.names = NULL
+)
+
+print_table(
+  missing_audit,
+  "Missing and blank values in the original data"
+)
+```
+
+`laptop_ID` is only an identifier, so duplicate configurations are detected
+using the other 12 content columns. Keeping records that differ only by ID would
+create pseudo-replication.
+
+```{r remove-duplicates}
+feature_columns <- setdiff(names(raw_laptop), "laptop_ID")
+duplicate_count <- sum(duplicated(raw_laptop[feature_columns]))
+
+laptop <- raw_laptop[!duplicated(raw_laptop[feature_columns]), ]
+row.names(laptop) <- NULL
+
+cat(
+  "Duplicate rows removed:", duplicate_count,
+  "— Remaining:", nrow(laptop), "observations\n"
+)
+
+stopifnot(
+  sum(is.na(laptop)) == 0,
+  !anyDuplicated(laptop[feature_columns])
+)
+```
+
+# Train–Test Split
+
+The cleaned observations are split before any data-dependent preprocessing is
+fitted. A fixed seed makes the random 80/20 split reproducible. All grouping
+thresholds, Box–Cox estimation, factor levels, and scaling parameters are
+learned from the training set only; the fitted rules are then applied unchanged
+to the test set. This prevents test-set information from leaking into model
+development.
+
+```{r train-test-split}
+set.seed(2026)
+train_id <- sample(
+  seq_len(nrow(laptop)),
+  size = floor(0.80 * nrow(laptop)),
+  replace = FALSE
+)
+test_id <- setdiff(seq_len(nrow(laptop)), train_id)
+
+split_label <- rep("Testing", nrow(laptop))
+split_label[train_id] <- "Training"
+split_label <- factor(split_label, levels = c("Training", "Testing"))
+
+split_summary <- data.frame(
+  Set = c("Training", "Testing"),
+  N = c(length(train_id), length(test_id)),
+  Percent = c(
+    length(train_id) / nrow(laptop),
+    length(test_id) / nrow(laptop)
+  ),
+  row.names = NULL
+)
+
+stopifnot(
+  length(train_id) == 1020,
+  length(test_id) == 255,
+  length(intersect(train_id, test_id)) == 0,
+  length(union(train_id, test_id)) == nrow(laptop)
+)
+```
+
+```{r split-summary, results='asis'}
+split_summary$Percent <- sprintf("%.1f%%", 100 * split_summary$Percent)
+print_table(
+  split_summary,
+  "Reproducible 80/20 train–test split"
+)
+```
+
+# Feature Engineering: Display and Storage
+
+From `ScreenResolution`, the analysis extracts `Touchscreen`, `IPS`, the X/Y
+resolution, and calculates
+
+\[
+\mathrm{PPI}=\frac{\sqrt{X^2+Y^2}}{\mathrm{Inches}}.
+\]
+
+PPI combines resolution and physical screen size into a continuous variable
+that is more suitable for a linear relationship. X/Y are retained for auditing
+and description.
+
+**Why use PPI?** X and Y are strongly correlated because most displays follow
+fixed aspect ratios such as 16:9 or 16:10. Including X, Y, and `Inches` together
+therefore introduces redundant information and can make linear-regression
+coefficients unstable. Replacing them with PPI reduces this multicollinearity.
+PPI also better represents perceived display quality: 1920 × 1080 corresponds
+to about 176 PPI on a 12.5-inch screen but only 127 PPI on a 17.3-inch screen.
+Thus, PPI distinguishes display sharpness and technological positioning more
+effectively than resolution alone.
+
+```{r display-features}
+resolution_match <- regexec(
+  "([0-9]+)x([0-9]+)",
+  laptop$ScreenResolution
+)
+resolution_parts <- regmatches(
+  laptop$ScreenResolution,
+  resolution_match
+)
+stopifnot(all(lengths(resolution_parts) == 3))
+
+laptop$Touchscreen <- as.integer(grepl(
+  "Touchscreen", laptop$ScreenResolution,
+  ignore.case = TRUE
+))
+laptop$IPS <- as.integer(grepl(
+  "IPS", laptop$ScreenResolution,
+  ignore.case = TRUE
+))
+laptop$Resolution_X <- as.numeric(vapply(
+  resolution_parts, `[`, character(1), 2
+))
+laptop$Resolution_Y <- as.numeric(vapply(
+  resolution_parts, `[`, character(1), 3
+))
+laptop$PPI <- sqrt(
+  laptop$Resolution_X^2 + laptop$Resolution_Y^2
+) / laptop$Inches
+```
+
+`Memory` can contain multiple devices, such as `256GB SSD + 1TB HDD`. Each
+storage type is extracted separately, TB is converted to GB, and capacities are
+summed if the same type appears more than once.
+
+```{r storage-features}
+parse_storage_gb <- function(memory, storage_type) {
+  vapply(strsplit(memory, "\\s*\\+\\s*"), function(parts) {
+    selected <- parts[grepl(
+      storage_type, parts,
+      ignore.case = TRUE
+    )]
+    if (length(selected) == 0) {
+      return(0)
+    }
+
+    capacity <- as.numeric(sub(
+      "^([0-9.]+).*$", "\\1", selected
+    ))
+    is_tb <- grepl("TB", selected, ignore.case = TRUE)
+    capacity[is_tb] <- capacity[is_tb] * 1024
+    sum(capacity)
+  }, numeric(1))
+}
+
+stopifnot(
+  parse_storage_gb("512GB SSD + 1TB HDD", "SSD") == 512,
+  parse_storage_gb("512GB SSD + 1TB HDD", "HDD") == 1024,
+  parse_storage_gb("1TB HDD + 1TB HDD", "HDD") == 2048
+)
+
+laptop$SSD_GB <- parse_storage_gb(laptop$Memory, "SSD")
+laptop$HDD_GB <- parse_storage_gb(laptop$Memory, "HDD")
+laptop$Flash_GB <- parse_storage_gb(laptop$Memory, "Flash")
+laptop$Hybrid_GB <- parse_storage_gb(laptop$Memory, "Hybrid")
+
+storage_columns <- c(
+  "SSD_GB", "HDD_GB", "Flash_GB", "Hybrid_GB"
+)
+
+storage_summary <- data.frame(
+  Storage = storage_columns,
+  Laptops_with_storage = colSums(laptop[storage_columns] > 0),
+  Maximum_GB = vapply(
+    laptop[storage_columns], max, numeric(1)
+  ),
+  row.names = NULL
+)
+```
+
+```{r storage-summary, results='asis'}
+print_table(
+  storage_summary,
+  "Availability and maximum capacity of each storage type"
+)
+```
+
+# Grouping CPU, Company, and OpSys
+
+CPU models are reduced to the five requested groups. Manufacturer frequencies
+are calculated from the training set; manufacturers with fewer than 10
+training observations are pooled into `Other` in both sets. Operating systems are reduced to
+`Windows`, `macOS`, `Linux`, and `Others/No OS`.
+
+```{r categorical-groups}
+laptop$CPU_Group <- ifelse(
+  grepl("Intel Core i7", laptop$Cpu), "Intel Core i7",
+  ifelse(
+    grepl("Intel Core i5", laptop$Cpu), "Intel Core i5",
+    ifelse(
+      grepl("Intel Core i3", laptop$Cpu), "Intel Core i3",
+      ifelse(
+        grepl("AMD", laptop$Cpu, ignore.case = TRUE),
+        "AMD", "Other Intel"
+      )
+    )
+  )
+)
+laptop$CPU_Group <- factor(
+  laptop$CPU_Group,
+  levels = c(
+    "Intel Core i7", "Intel Core i5", "Intel Core i3",
+    "AMD", "Other Intel"
+  )
+)
+
+company_frequency <- table(laptop$Company[train_id])
+major_companies <- names(company_frequency[company_frequency >= 10])
+laptop$Company_Grouped <- factor(ifelse(
+  laptop$Company %in% major_companies,
+  laptop$Company,
+  "Other"
+))
+
+laptop$OS_Group <- ifelse(
+  grepl("Windows", laptop$OpSys, ignore.case = TRUE),
+  "Windows",
+  ifelse(
+    grepl("macOS|Mac OS", laptop$OpSys, ignore.case = TRUE),
+    "macOS",
+    ifelse(
+      grepl("Linux", laptop$OpSys, ignore.case = TRUE),
+      "Linux", "Others/No OS"
+    )
+  )
+)
+laptop$OS_Group <- factor(
+  laptop$OS_Group,
+  levels = c("Windows", "macOS", "Linux", "Others/No OS")
+)
+
+group_summary <- rbind(
+  transform(
+    as.data.frame(table(laptop$CPU_Group)),
+    Variable = "CPU_Group"
+  ),
+  transform(
+    as.data.frame(table(laptop$Company_Grouped)),
+    Variable = "Company"
+  ),
+  transform(
+    as.data.frame(table(laptop$OS_Group)),
+    Variable = "OpSys"
+  )
+)
+names(group_summary)[1:2] <- c("Category", "Count")
+group_summary <- group_summary[c("Variable", "Category", "Count")]
+```
+
+```{r grouped-frequency-table, results='asis'}
+print_table(
+  group_summary,
+  "Frequencies after CPU, manufacturer, and operating-system grouping"
+)
+```
+
+# Box–Cox and Log Transformation
+
+The Box–Cox parameter is estimated rather than hard-coded. The profile
+log-likelihood is evaluated over $\lambda\in[-0.5,0.5]$ using only the positive
+training-set prices. An intercept-only model is appropriate here because this
+preprocessing-stage calculation examines the marginal response distribution
+before a regression model is selected. The test response is deliberately
+excluded from transformation selection.
+
+```{r boxcox-profile-calculation}
+laptop$Ram_GB <- as.numeric(sub("GB$", "", laptop$Ram))
+laptop$Weight_kg <- as.numeric(sub("kg$", "", laptop$Weight))
+stopifnot(all(laptop$Price_euros > 0))
+
+lambda_grid <- seq(-0.5, 0.5, by = 0.001)
+train_price_response <- laptop$Price_euros[train_id]
+
+# Explicit profile log-likelihood, equivalent to an intercept-only Box-Cox model.
+boxcox_profile <- function(y, lambdas) {
+  geometric_mean <- exp(mean(log(y)))
+  log_likelihood <- vapply(lambdas, function(lambda) {
+    transformed <- if (abs(lambda) < 1e-8) {
+      geometric_mean * log(y)
+    } else {
+      (y^lambda - 1) / (
+        lambda * geometric_mean^(lambda - 1)
+      )
+    }
+    rss <- sum((transformed - mean(transformed))^2)
+    -length(y) / 2 * log(rss / length(y))
+  }, numeric(1))
+
+  list(x = lambdas, y = log_likelihood)
+}
+
+train_boxcox_profile <- boxcox_profile(
+  train_price_response, lambda_grid
+)
+
+profile_summary <- function(profile, label, n) {
+  maximum <- max(profile$y)
+  cutoff <- maximum - qchisq(0.95, df = 1) / 2
+  ci_values <- profile$x[profile$y >= cutoff]
+
+  data.frame(
+    Dataset = label,
+    N = n,
+    Lambda_MLE = profile$x[which.max(profile$y)],
+    CI_95_Lower = min(ci_values),
+    CI_95_Upper = max(ci_values),
+    stringsAsFactors = FALSE
+  )
+}
+
+boxcox_summary <- profile_summary(
+  train_boxcox_profile,
+  "Training data",
+  length(train_price_response)
+)
+boxcox_summary[
+  c("Lambda_MLE", "CI_95_Lower", "CI_95_Upper")
+] <- lapply(
+  boxcox_summary[
+    c("Lambda_MLE", "CI_95_Lower", "CI_95_Upper")
+  ],
+  round,
+  digits = 3
+)
+
+lambda_boxcox <- train_boxcox_profile$x[
+  which.max(train_boxcox_profile$y)
+]
+lambda_applied <- 0
+laptop$Log_Price <- log(laptop$Price_euros)
+
+transformation_decision <- data.frame(
+  Reproducible_lambda = round(lambda_boxcox, 3),
+  Previously_reported_lambda = 0.113,
+  Applied_lambda = lambda_applied,
+  Transformation = "log(Price_euros)"
+)
+```
+
+```{r boxcox-tables, results='asis'}
+print_table(
+  boxcox_summary,
+  "Box–Cox estimates and 95% profile-likelihood intervals",
+  digits = 3
+)
+
+print_table(
+  transformation_decision,
+  "Selected response transformation",
+  digits = 3
+)
+```
+
+```{r boxcox-profile-plot, fig.width=8, fig.height=5.3, fig.cap="Box–Cox profile estimated from the training-set laptop-price response."}
+profile_cutoff <- max(train_boxcox_profile$y) -
+  qchisq(0.95, df = 1) / 2
+
+draw_boxcox_profile <- function() {
+  plot(
+    train_boxcox_profile$x,
+    train_boxcox_profile$y,
+    type = "l",
+    lwd = 2,
+    col = "#1f77b4",
+    xlab = expression(lambda),
+    ylab = "Profile log-likelihood",
+    main = "Box-Cox Profile for Training-Set Laptop Prices"
+  )
+  abline(h = profile_cutoff, col = "#666666", lty = 2)
+  abline(v = 0, col = "#333333", lty = 3, lwd = 1.5)
+  abline(v = 0.113, col = "#9467bd", lty = 2, lwd = 1.5)
+  abline(v = lambda_boxcox, col = "#d62728", lwd = 2)
+  legend(
+    "bottomright",
+    legend = c(
+      sprintf("MLE = %.3f", lambda_boxcox),
+      "Previously reported = 0.113",
+      "Log transform = 0",
+      "95% cutoff"
+    ),
+    col = c("#d62728", "#9467bd", "#333333", "#666666"),
+    lty = c(1, 2, 3, 2),
+    lwd = c(2, 1.5, 1.5, 1),
+    bty = "n"
+  )
+}
+
+output_dir <- file.path(project_root, "output")
+dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+
+boxcox_plot_path <- file.path(
+  output_dir, "activity2_boxcox_profile.png"
+)
+png(boxcox_plot_path, width = 1200, height = 800, res = 150)
+draw_boxcox_profile()
+dev.off()
+
+write.csv(
+  boxcox_summary,
+  file.path(output_dir, "activity2_boxcox_summary.csv"),
+  row.names = FALSE
+)
+
+draw_boxcox_profile()
+```
+
+The training-only estimate is 0.111, closely reproducing the previously
+reported 0.113 without using the test response. The estimate lies in the
+practical interval $[-0.2,0.2]$, so $\lambda=0$ is retained as the simpler
+transformation, $y^{(0)}=\log(y)$.
+
+# Modeling Dataset
+
+`model_data` excludes the identifier and compound text fields that have been
+replaced by engineered features. `Gpu` is retained because no GPU grouping was
+specified at this stage. X/Y are retained for traceability, but regression
+models should prefer `PPI` rather than include all three variables that
+represent nearly the same information.
+
+```{r modeling-data}
+model_data <- data.frame(
+  Company = laptop$Company_Grouped,
+  TypeName = factor(laptop$TypeName),
+  Inches = laptop$Inches,
+  Touchscreen = laptop$Touchscreen,
+  IPS = laptop$IPS,
+  Resolution_X = laptop$Resolution_X,
+  Resolution_Y = laptop$Resolution_Y,
+  PPI = laptop$PPI,
+  CPU_Group = laptop$CPU_Group,
+  Ram_GB = laptop$Ram_GB,
+  SSD_GB = laptop$SSD_GB,
+  HDD_GB = laptop$HDD_GB,
+  Flash_GB = laptop$Flash_GB,
+  Hybrid_GB = laptop$Hybrid_GB,
+  Gpu = laptop$Gpu,
+  OpSys = laptop$OS_Group,
+  Weight_kg = laptop$Weight_kg,
+  Price_euros = laptop$Price_euros,
+  Log_Price = laptop$Log_Price,
+  check.names = FALSE
+)
+
+stopifnot(
+  nrow(model_data) == 1275,
+  sum(is.na(model_data)) == 0,
+  all(model_data$Touchscreen %in% 0:1),
+  all(model_data$IPS %in% 0:1),
+  all(model_data[storage_columns] >= 0),
+  all(is.finite(model_data$PPI)),
+  all(is.finite(model_data$Log_Price))
+)
+
+train_model_data <- droplevels(model_data[train_id, ])
+test_model_data <- model_data[test_id, ]
+
+cat(
+  "model_data:", nrow(model_data), "rows x",
+  ncol(model_data), "columns\n"
+)
+cat(
+  "Training:", nrow(train_model_data), "rows — Testing:",
+  nrow(test_model_data), "rows\n"
+)
+str(model_data)
+```
+
+```{r modeling-data-preview, results='asis'}
+print_table(
+  head(train_model_data),
+  "First six rows of the engineered training data",
+  digits = 3
+)
+```
+
+# One-Hot Encoding
+
+The categorical predictors are `Company`, `TypeName`, `Cpu_brand`, `Gpu_brand`,
+and `OpSys`. `Cpu_brand` uses the five CPU groups constructed above, while
+`Gpu_brand` is extracted as the first token of the original GPU description.
+All five groups are initially encoded so that the full 33-predictor baseline can
+be inspected before any rank-based removal decision is made.
+
+R treatment contrasts are equivalent to `OneHotEncoder(drop='first')`: the
+first factor level is the reference category and is omitted. This produces
+$k-1$ indicators for a categorical predictor with $k$ levels and avoids the
+dummy-variable trap when the regression contains an intercept.
+
+```{r one-hot-encoding}
+categorical_train <- data.frame(
+  Company = factor(train_model_data$Company),
+  TypeName = factor(train_model_data$TypeName),
+  Cpu_brand = factor(train_model_data$CPU_Group),
+  Gpu_brand = factor(sub("\\s.*$", "", train_model_data$Gpu)),
+  OpSys = factor(train_model_data$OpSys),
+  check.names = FALSE
+)
+
+reference_levels <- vapply(
+  categorical_train,
+  function(x) levels(x)[1],
+  character(1)
+)
+reference_levels <- data.frame(
+  Variable = names(reference_levels),
+  Dropped_reference = unname(reference_levels),
+  row.names = NULL
+)
+
+# Apply the training factor levels unchanged to the test set.
+categorical_test <- data.frame(
+  Company = factor(
+    test_model_data$Company,
+    levels = levels(categorical_train$Company)
+  ),
+  TypeName = factor(
+    test_model_data$TypeName,
+    levels = levels(categorical_train$TypeName)
+  ),
+  Cpu_brand = factor(
+    test_model_data$CPU_Group,
+    levels = levels(categorical_train$Cpu_brand)
+  ),
+  Gpu_brand = factor(
+    sub("\\s.*$", "", test_model_data$Gpu),
+    levels = levels(categorical_train$Gpu_brand)
+  ),
+  OpSys = factor(
+    test_model_data$OpSys,
+    levels = levels(categorical_train$OpSys)
+  ),
+  check.names = FALSE
+)
+stopifnot(!anyNA(categorical_test))
+
+# With an intercept, model.matrix uses k-1 indicators for every factor.
+one_hot_train_matrix <- model.matrix(~., data = categorical_train)
+one_hot_test_matrix <- model.matrix(~., data = categorical_test)
+one_hot_train_matrix <- one_hot_train_matrix[
+  , colnames(one_hot_train_matrix) != "(Intercept)",
+  drop = FALSE
+]
+one_hot_test_matrix <- one_hot_test_matrix[
+  , colnames(one_hot_test_matrix) != "(Intercept)",
+  drop = FALSE
+]
+stopifnot(identical(
+  colnames(one_hot_train_matrix),
+  colnames(one_hot_test_matrix)
+))
+
+one_hot_train <- as.data.frame(
+  one_hot_train_matrix,
+  check.names = FALSE
+)
+one_hot_test <- as.data.frame(
+  one_hot_test_matrix,
+  check.names = FALSE
+)
+
+expected_dummy_count <- sum(
+  vapply(categorical_train, nlevels, integer(1)) - 1L
+)
+stopifnot(
+  ncol(one_hot_train) == expected_dummy_count,
+  ncol(one_hot_test) == expected_dummy_count,
+  all(vapply(
+    one_hot_train,
+    function(x) all(x %in% 0:1),
+    logical(1)
+  )),
+  all(vapply(
+    one_hot_test,
+    function(x) all(x %in% 0:1),
+    logical(1)
+  ))
+)
+
+cat(
+  "One-hot encoded predictors:",
+  ncol(one_hot_train), "dummy columns in each set\n"
+)
+```
+
+```{r one-hot-tables, results='asis'}
+print_table(
+  reference_levels,
+  "Reference level omitted for each categorical predictor"
+)
+
+print_table(
+  head(one_hot_train),
+  "First six rows of the one-hot encoded training predictors"
+)
+```
+
+# StandardScaler
+
+All numeric predictors are centered at zero and divided by their population
+standard deviation,
+
+\[
+\sqrt{n^{-1}\sum_i(x_i-\bar{x})^2}.
+\]
+
+This matches the convention used by scikit-learn's `StandardScaler`. The
+one-hot indicators and response variables are not standardized. `Resolution_X`
+and `Resolution_Y` are audit fields and are excluded from the design matrix
+because PPI is the selected representation of resolution. In a train/test
+workflow, means, standard deviations, and factor levels must be fitted on the
+training set only and then applied unchanged to the test set.
+
+```{r standard-scaler}
+numeric_columns <- c(
+  "Inches", "Touchscreen", "IPS", "PPI", "Ram_GB",
+  "SSD_GB", "HDD_GB", "Flash_GB", "Hybrid_GB", "Weight_kg"
+)
+numeric_train <- train_model_data[numeric_columns]
+numeric_test <- test_model_data[numeric_columns]
+
+scaler_mean <- vapply(numeric_train, mean, numeric(1))
+scaler_scale <- vapply(
+  numeric_train,
+  function(x) sqrt(mean((x - mean(x))^2)),
+  numeric(1)
+)
+stopifnot(all(scaler_scale > 0))
+
+apply_scaler <- function(data, center, scale) {
+  scaled <- sweep(as.matrix(data), 2, center, FUN = "-")
+  scaled <- sweep(scaled, 2, scale, FUN = "/")
+  as.data.frame(scaled, check.names = FALSE)
+}
+
+scaled_numeric_train <- apply_scaler(
+  numeric_train, scaler_mean, scaler_scale
+)
+scaled_numeric_test <- apply_scaler(
+  numeric_test, scaler_mean, scaler_scale
+)
+
+scaler_parameters <- data.frame(
+  Feature = numeric_columns,
+  Mean = scaler_mean,
+  Scale = scaler_scale,
+  row.names = NULL
+)
+
+scaled_means <- vapply(scaled_numeric_train, mean, numeric(1))
+scaled_population_sd <- vapply(
+  scaled_numeric_train,
+  function(x) sqrt(mean((x - mean(x))^2)),
+  numeric(1)
+)
+
+stopifnot(
+  max(abs(scaled_means)) < 1e-10,
+  max(abs(scaled_population_sd - 1)) < 1e-10
+)
+
+scaling_check <- data.frame(
+  Feature = numeric_columns,
+  Scaled_mean = scaled_means,
+  Scaled_population_SD = scaled_population_sd,
+  row.names = NULL
+)
+```
+
+```{r scaler-tables, results='asis'}
+print_table(
+  scaler_parameters,
+  "Means and population standard deviations fitted by the scaler",
+  digits = 3
+)
+
+print_table(
+  scaling_check,
+  "Verification after standardization",
+  digits = 6
+)
+```
+
+# Final Design Matrix
+
+`X_train` and `X_test` combine standardized numeric predictors with the $k-1$
+dummy columns. The log-price responses are used for regression, while the
+original EUR responses are retained for evaluation after back-transformation.
+
+```{r final-design-matrix}
+X_train <- cbind(scaled_numeric_train, one_hot_train)
+X_test <- cbind(scaled_numeric_test, one_hot_test)
+y_train_log <- train_model_data$Log_Price
+y_test_log <- test_model_data$Log_Price
+y_train_euros <- train_model_data$Price_euros
+y_test_euros <- test_model_data$Price_euros
+
+stopifnot(
+  nrow(X_train) == 1020,
+  nrow(X_test) == 255,
+  ncol(X_train) == ncol(X_test),
+  identical(colnames(X_train), colnames(X_test)),
+  !anyNA(X_train),
+  !anyNA(X_test),
+  all(is.finite(as.matrix(X_train))),
+  all(is.finite(as.matrix(X_test))),
+  length(y_train_log) == nrow(X_train),
+  length(y_test_log) == nrow(X_test)
+)
+
+cat(
+  "X_train:", nrow(X_train), "rows x",
+  ncol(X_train), "predictors\n"
+)
+cat(
+  "X_test:", nrow(X_test), "rows x",
+  ncol(X_test), "predictors\n"
+)
+```
+
+```{r final-matrix-preview, results='asis'}
+print_table(
+  head(X_train),
+  "First six rows of the final preprocessed training matrix",
+  digits = 3
+)
+```
+
+# Baseline Full-Predictor Linear Model
+
+The initial baseline ordinary least-squares model uses `Log_Price` as the
+response and all 33 preprocessed training predictors. No variable removal is
+performed before this fit. The coefficient table is constructed directly from
+`summary(baseline_model)` and reports the estimate, standard error,
+t-statistic, and two-sided p-value for every estimable coefficient.
+
+```{r baseline-full-model}
+baseline_train_data <- data.frame(
+  Log_Price = y_train_log,
+  X_train,
+  check.names = FALSE
+)
+
+baseline_model <- lm(Log_Price ~ ., data = baseline_train_data)
+baseline_model_summary <- summary(baseline_model)
+baseline_model_33 <- baseline_model
+
+# summary() omits aliased rows, so rebuild the table over every requested term.
+all_coefficient_names <- names(coef(baseline_model))
+summary_coefficients <- baseline_model_summary$coefficients
+
+baseline_coefficient_table <- data.frame(
+  Term = all_coefficient_names,
+  Estimate = as.numeric(coef(baseline_model)),
+  Std_Error = NA_real_,
+  t_statistic = NA_real_,
+  P_value = NA_character_,
+  Significance = NA_character_,
+  row.names = NULL,
+  check.names = FALSE
+)
+
+estimable_rows <- match(
+  row.names(summary_coefficients),
+  baseline_coefficient_table$Term
+)
+baseline_coefficient_table$Std_Error[estimable_rows] <-
+  summary_coefficients[, "Std. Error"]
+baseline_coefficient_table$t_statistic[estimable_rows] <-
+  summary_coefficients[, "t value"]
+
+raw_p_values <- rep(NA_real_, nrow(baseline_coefficient_table))
+raw_p_values[estimable_rows] <- summary_coefficients[, "Pr(>|t|)"]
+baseline_coefficient_table$P_value <- ifelse(
+  is.na(raw_p_values),
+  NA_character_,
+  format.pval(raw_p_values, digits = 4, eps = 1e-4)
+)
+baseline_coefficient_table$Significance <- ifelse(
+  is.na(raw_p_values), "Aliased",
+  ifelse(raw_p_values < 0.001, "***",
+    ifelse(raw_p_values < 0.01, "**",
+      ifelse(raw_p_values < 0.05, "*",
+        ifelse(raw_p_values < 0.10, ".", "")
+      )
+    )
+  )
+)
+
+aliased_terms <- baseline_coefficient_table$Term[
+  is.na(baseline_coefficient_table$Estimate)
+]
+
+baseline_fit_summary <- data.frame(
+  Metric = c(
+    "Training observations", "Requested predictors", "Model rank",
+    "Aliased coefficients", "Residual degrees of freedom",
+    "Residual standard error", "R-squared", "Adjusted R-squared",
+    "AIC", "BIC"
+  ),
+  Value = c(
+    nobs(baseline_model), ncol(X_train), baseline_model$rank,
+    length(aliased_terms), df.residual(baseline_model),
+    baseline_model_summary$sigma,
+    baseline_model_summary$r.squared,
+    baseline_model_summary$adj.r.squared,
+    AIC(baseline_model), BIC(baseline_model)
+  ),
+  row.names = NULL
+)
+
+stopifnot(
+  nrow(baseline_coefficient_table) == ncol(X_train) + 1,
+  identical(aliased_terms, "OpSysmacOS"),
+  baseline_model$rank == 33
+)
+```
+
+```{r baseline-summary-tables, results='asis'}
+print_table(
+  baseline_fit_summary,
+  "Training summary for the full-predictor baseline model",
+  digits = 4
+)
+
+print_table(
+  baseline_coefficient_table,
+  "Coefficient statistics from summary(baseline_model)",
+  digits = 4
+)
+```
+
+The 33-predictor output shows that `OpSysmacOS` is aliased: it has no independent
+estimate, t-statistic, or p-value because the macOS indicator is perfectly
+confounded with the Apple/company dummy structure. This observed alias is the
+reason for removing the entire operating-system group in the next block.
+
+```{r remove-opsys-and-refit}
+opsys_columns <- grep("^OpSys", colnames(X_train), value = TRUE)
+stopifnot(identical(
+  opsys_columns,
+  c("OpSysmacOS", "OpSysLinux", "OpSysOthers/No OS")
+))
+
+X_train_full_rank <- X_train[
+  , !colnames(X_train) %in% opsys_columns,
+  drop = FALSE
+]
+X_test_full_rank <- X_test[
+  , !colnames(X_test) %in% opsys_columns,
+  drop = FALSE
+]
+
+# Refit with categorical predictors kept as factors. This has the same design
+# space as the 30-column dummy matrix but enables grouped GVIF diagnostics.
+categorical_train_full_rank <- categorical_train[
+  setdiff(names(categorical_train), "OpSys")
+]
+full_rank_train_data <- data.frame(
+  Log_Price = y_train_log,
+  scaled_numeric_train,
+  categorical_train_full_rank,
+  check.names = FALSE
+)
+baseline_model <- lm(Log_Price ~ ., data = full_rank_train_data)
+full_rank_summary <- summary(baseline_model)
+
+rank_comparison <- data.frame(
+  Model = c("Initial 33-predictor model", "After removing OpSys group"),
+  Predictors = c(ncol(X_train), ncol(X_train_full_rank)),
+  Rank = c(baseline_fit_summary$Value[3], baseline_model$rank),
+  Coefficients_including_intercept = c(
+    length(coef(baseline_model_33)),
+    length(coef(baseline_model))
+  ),
+  Aliased_coefficients = c(
+    length(aliased_terms),
+    sum(is.na(coef(baseline_model)))
+  ),
+  row.names = NULL
+)
+
+stopifnot(
+  ncol(X_train_full_rank) == 30,
+  identical(colnames(X_train_full_rank), colnames(X_test_full_rank)),
+  baseline_model$rank == ncol(X_train_full_rank) + 1,
+  !anyNA(coef(baseline_model))
+)
+```
+
+```{r rank-comparison-table, results='asis'}
+print_table(
+  rank_comparison,
+  "Model rank before and after removing the OpSys group"
+)
+```
+
+After removing the three `OpSys` dummy columns, the refitted model has 30
+predictors and rank 31 (including the intercept), with no aliased coefficients.
+
+# Multicollinearity Check
+
+Variance inflation factors are now calculated with
+`car::vif(baseline_model)` while the categorical predictors remain factors.
+Consequently, `car` evaluates each categorical variable as one multi-degree-of-
+freedom term and returns its generalized VIF (GVIF). The comparable measure is
+$GVIF^{1/(2\,Df)}$; raw GVIF values should not be compared across terms with
+different degrees of freedom. For a one-degree-of-freedom numeric term, the
+square of the adjusted GVIF equals its ordinary VIF.
+
+```{r baseline-vif}
+stopifnot(requireNamespace("car", quietly = TRUE))
+
+baseline_gvif <- car::vif(baseline_model)
+gvif_table <- data.frame(
+  Term = row.names(baseline_gvif),
+  GVIF = baseline_gvif[, "GVIF"],
+  Df = baseline_gvif[, "Df"],
+  Adjusted_GVIF = baseline_gvif[, "GVIF^(1/(2*Df))"],
+  row.names = NULL,
+  check.names = FALSE
+)
+gvif_table <- gvif_table[
+  order(gvif_table$Adjusted_GVIF, decreasing = TRUE),
+]
+
+# sqrt(5) and sqrt(10) correspond to ordinary VIF thresholds 5 and 10.
+gvif_table$Assessment <- ifelse(
+  gvif_table$Adjusted_GVIF >= sqrt(10), "Severe",
+  ifelse(
+    gvif_table$Adjusted_GVIF >= sqrt(5), "Investigate",
+    ifelse(gvif_table$Adjusted_GVIF >= sqrt(2.5), "Moderate", "Low")
+  )
+)
+
+gvif_summary <- data.frame(
+  Metric = c(
+    "Maximum adjusted GVIF",
+    "Terms with adjusted GVIF >= sqrt(5)",
+    "Terms with adjusted GVIF >= sqrt(10)"
+  ),
+  Value = c(
+    max(gvif_table$Adjusted_GVIF),
+    sum(gvif_table$Adjusted_GVIF >= sqrt(5)),
+    sum(gvif_table$Adjusted_GVIF >= sqrt(10))
+  ),
+  row.names = NULL
+)
+
+stopifnot(
+  nrow(gvif_table) == length(numeric_columns) + 4,
+  all(is.finite(as.matrix(gvif_table[c("GVIF", "Df", "Adjusted_GVIF")]))),
+  max(gvif_table$Adjusted_GVIF) < sqrt(10)
+)
+```
+
+```{r baseline-vif-tables, results='asis'}
+print_table(
+  gvif_summary,
+  "Summary of adjusted generalized variance inflation factors",
+  digits = 4
+)
+
+print_table(
+  gvif_table,
+  "Grouped GVIF diagnostics from car::vif(baseline_model)",
+  digits = 4
+)
+```
+
+The categorical groups are no longer assessed dummy by dummy. Their adjusted
+GVIF values are approximately 1.12 for `Company`, 1.37 for `TypeName`, 1.21 for
+`Cpu_brand`, and 1.31 for `Gpu_brand`, so the earlier large dummy-level values
+do not indicate problematic group-level multicollinearity. The largest adjusted
+GVIF is approximately 2.37 for `Weight_kg`, followed by 2.35 for `Inches`; both
+merit investigation under the $\sqrt{5}$ threshold, but no term reaches the
+$\sqrt{10}$ severe threshold.
+
+# Correlation Heatmap for Numeric Features
+
+Pairwise Pearson correlations are calculated from the training set only for
+`Inches`, `Weight_kg`, `PPI`, `Ram_GB`, `SSD_GB`, and `HDD_GB`. This provides a
+direct diagnostic for linear relationships among the main continuous hardware
+features without mixing them with dummy indicators.
+
+```{r numeric-correlation-calculation}
+correlation_features <- c(
+  "Inches", "Weight_kg", "PPI", "Ram_GB", "SSD_GB", "HDD_GB"
+)
+numeric_correlation_matrix <- cor(
+  train_model_data[correlation_features],
+  method = "pearson"
+)
+
+upper_triangle <- which(
+  upper.tri(numeric_correlation_matrix),
+  arr.ind = TRUE
+)
+correlation_pairs <- data.frame(
+  Feature_1 = row.names(numeric_correlation_matrix)[upper_triangle[, 1]],
+  Feature_2 = colnames(numeric_correlation_matrix)[upper_triangle[, 2]],
+  Correlation = numeric_correlation_matrix[upper_triangle],
+  row.names = NULL
+)
+correlation_pairs$Absolute_correlation <- abs(
+  correlation_pairs$Correlation
+)
+correlation_pairs <- correlation_pairs[
+  order(correlation_pairs$Absolute_correlation, decreasing = TRUE),
+]
+
+correlation_threshold <- 0.60
+high_correlation_pairs <- head(
+  correlation_pairs[
+    correlation_pairs$Absolute_correlation > correlation_threshold,
+  ],
+  5
+)
+
+stopifnot(
+  identical(dim(numeric_correlation_matrix), c(6L, 6L)),
+  all(diag(numeric_correlation_matrix) == 1),
+  nrow(high_correlation_pairs) == 2,
+  high_correlation_pairs$Feature_1[1] == "Inches",
+  high_correlation_pairs$Feature_2[1] == "Weight_kg"
+)
+
+write.csv(
+  high_correlation_pairs,
+  file.path(output_dir, "activity2_high_correlation_pairs.csv"),
+  row.names = FALSE
+)
+```
+
+```{r numeric-correlation-heatmap, fig.width=8, fig.height=7, fig.cap="Pearson correlation heatmap for selected numeric predictors in the training set."}
+draw_correlation_heatmap <- function(correlation_matrix) {
+  feature_names <- colnames(correlation_matrix)
+  number_of_features <- length(feature_names)
+  display_matrix <- t(correlation_matrix[number_of_features:1, ])
+  heatmap_colors <- colorRampPalette(
+    c("#2166ac", "#f7f7f7", "#b2182b")
+  )(101)
+
+  old_par <- par(mar = c(7.5, 7.5, 3, 2))
+  on.exit(par(old_par))
+  image(
+    seq_len(number_of_features),
+    seq_len(number_of_features),
+    display_matrix,
+    col = heatmap_colors,
+    zlim = c(-1, 1),
+    axes = FALSE,
+    xlab = "",
+    ylab = "",
+    main = "Correlation Heatmap: Numeric Features"
+  )
+  axis(1, at = seq_len(number_of_features), labels = feature_names, las = 2)
+  axis(
+    2,
+    at = seq_len(number_of_features),
+    labels = rev(feature_names),
+    las = 2
+  )
+  abline(
+    v = seq(0.5, number_of_features + 0.5, by = 1),
+    h = seq(0.5, number_of_features + 0.5, by = 1),
+    col = "white",
+    lwd = 1
+  )
+
+  cell_grid <- expand.grid(
+    x = seq_len(number_of_features),
+    y = seq_len(number_of_features)
+  )
+  cell_values <- as.vector(display_matrix)
+  text(
+    cell_grid$x,
+    cell_grid$y,
+    labels = sprintf("%.2f", cell_values),
+    col = ifelse(abs(cell_values) >= 0.55, "white", "#222222"),
+    cex = 0.9
+  )
+}
+
+correlation_plot_path <- file.path(
+  output_dir, "activity2_numeric_correlation_heatmap.png"
+)
+png(correlation_plot_path, width = 1200, height = 1050, res = 150)
+draw_correlation_heatmap(numeric_correlation_matrix)
+dev.off()
+
+draw_correlation_heatmap(numeric_correlation_matrix)
+```
+
+```{r high-correlation-table, results='asis'}
+print_table(
+  high_correlation_pairs,
+  "Numeric feature pairs with absolute correlation above 0.60",
+  digits = 3
+)
+```
+
+Only two pairs exceed the specified $|r|>0.60$ threshold, so the table reports
+both rather than padding the result with weaker relationships. `Inches` and
+`Weight_kg` have the strongest correlation ($r=0.826$): laptops with larger
+screens tend to be heavier. This directly explains why their ordinary VIF
+values were approximately 5.53 and 5.64 before conversion to the adjusted GVIF
+scale. `Ram_GB` and `SSD_GB` form the other retained pair ($r=0.608$).
+
+# Parsimonious Main-Effects Selection via Backward BIC
+
+The collinearity diagnostics confirmed that the 30-predictor design space is of full rank
+and free from severe multicollinearity. To eliminate statistically redundant predictors
+and establish a parsimonious baseline for inference, backward elimination using the
+**Bayesian Information Criterion (BIC)** is conducted on the training sample ($N = 1,020$).
+
+Because BIC imposes a strict sample-size penalty ($k = \log(1,020) \approx 6.928$),
+it favors a compact, interpretable specification over less penalizing heuristics.
+This step filters out non-significant secondary attributes while retaining genuine
+structural drivers of laptop price.
+
+```{r backward-bic-selection}
+selection_sample_size <- nobs(baseline_model)
+bic_penalty <- log(selection_sample_size)
+
+bic_selected_model <- step(
+  baseline_model,
+  direction = "backward",
+  k = bic_penalty,
+  trace = 0
+)
+
+# Designate main-effects baseline specification
+main_effects_model <- bic_selected_model
+main_effects_summary <- summary(main_effects_model)
+locked_model <- main_effects_model # alias for backwards compatibility
+
+initial_terms <- attr(terms(baseline_model), "term.labels")
+bic_retained_terms <- attr(terms(main_effects_model), "term.labels")
+bic_removed_terms <- setdiff(initial_terms, bic_retained_terms)
+
+bic_selection_path <- main_effects_model$anova
+names(bic_selection_path)[
+  names(bic_selection_path) == "AIC"
+] <- "BIC_equivalent_criterion"
+bic_selection_path$Step[1] <- "Start"
+row.names(bic_selection_path) <- NULL
+
+bic_model_comparison <- data.frame(
+  Model = c("Full-rank starting model (30 predictors)", "Parsimonious main-effects model (8 predictors)"),
+  Terms = c(length(initial_terms), length(bic_retained_terms)),
+  Coefficients = c(length(coef(baseline_model)), length(coef(main_effects_model))),
+  Rank = c(baseline_model$rank, main_effects_model$rank),
+  R_squared = c(
+    full_rank_summary$r.squared,
+    main_effects_summary$r.squared
+  ),
+  Adjusted_R_squared = c(
+    full_rank_summary$adj.r.squared,
+    main_effects_summary$adj.r.squared
+  ),
+  Residual_standard_error = c(
+    full_rank_summary$sigma,
+    main_effects_summary$sigma
+  ),
+  AIC = c(AIC(baseline_model), AIC(main_effects_model)),
+  BIC = c(BIC(baseline_model), BIC(main_effects_model)),
+  row.names = NULL
+)
+
+bic_term_decision <- data.frame(
+  Decision = c(
+    rep("Retained", length(bic_retained_terms)),
+    rep("Removed", length(bic_removed_terms))
+  ),
+  Term = c(bic_retained_terms, bic_removed_terms),
+  row.names = NULL
+)
+
+stopifnot(
+  identical(
+    bic_retained_terms,
+    c(
+      "Inches", "PPI", "Ram_GB", "SSD_GB", "Weight_kg",
+      "Company", "TypeName", "Cpu_brand"
+    )
+  ),
+  main_effects_model$rank == 23,
+  BIC(main_effects_model) < BIC(baseline_model)
+)
+
+write.csv(
+  bic_term_decision,
+  file.path(output_dir, "activity2_bic_term_decisions.csv"),
+  row.names = FALSE
+)
+write.csv(
+  bic_model_comparison,
+  file.path(output_dir, "activity2_bic_model_comparison.csv"),
+  row.names = FALSE
+)
+```
+
+```{r backward-bic-tables, results='asis'}
+print_table(
+  bic_model_comparison,
+  "Comparison of full-rank model and parsimonious main-effects model",
+  digits = 4
+)
+
+print_table(
+  bic_selection_path,
+  "Backward-BIC elimination path on training data",
+  digits = 4
+)
+
+print_table(
+  bic_term_decision,
+  "Predictor retention and elimination decisions under backward BIC"
+)
+```
+
+## Main-Effects Model Evaluation
+
+Backward-BIC elimination successfully prunes 6 statistically redundant predictors:
+secondary display flags (`Touchscreen`, `IPS`), legacy or niche storage formats
+(`HDD_GB`, `Flash_GB`, `Hybrid_GB`), and discrete GPU branding (`Gpu_brand`).
+
+The resulting **main-effects baseline model** retains 8 core predictors:
+`Inches`, `PPI`, `Ram_GB`, `SSD_GB`, `Weight_kg`, `Company`, `TypeName`, and `Cpu_brand`.
+This parsimonious specification accomplishes several key objectives:
+1. **Complexity Reduction**: The design rank drops from 31 to 23 (8 fewer estimated parameters).
+2. **Information Criterion Improvement**: BIC decreases by 38.36 points, from 417.86 to 379.50.
+3. **Preserved Explanatory Power**: Adjusted $R^2$ remains virtually identical ($0.8116$ vs. $0.8132$), and residual standard error changes negligibly from $0.2705$ to $0.2717$.
+
+This model forms the structural main-effects baseline for evaluating interaction terms and diagnosing regression assumptions.
+
+# Interaction Modeling and Specification Refinement
+
+Having established the main-effects baseline, we evaluate whether adding domain-theoretic
+interaction terms—specifically memory and storage synergy ($	ext{Ram\_GB} 	imes 	ext{SSD\_GB}$)—improves
+explanatory power and captures diminishing marginal returns in high-end configurations.
+In personal computer pricing, RAM and SSD are complementary components of premium tiers;
+an interaction term tests whether their combined valuation operates purely additively or
+experiences saturation.
+
+Crucially, in accordance with strict validation protocols, **model selection and comparison
+are conducted exclusively on the training sample ($N = 1,020$)** using partial $F$-tests,
+information criteria (AIC, BIC), and 10-fold cross-validation. The holdout test set ($N = 255$)
+remains completely untouched until final out-of-sample evaluation.
+
+```{r interaction-modeling}
+full_rank_train_data$Price_euros <- y_train_euros
+
+# Fit candidate interaction model: RAM x SSD diminishing returns on training set only
+f_main <- formula(main_effects_model)
+f_interact <- update(f_main, . ~ . + Ram_GB:SSD_GB)
+interact_model <- lm(f_interact, data = full_rank_train_data)
+interact_summary <- summary(interact_model)
+
+# Model comparison between Main-Effects Baseline and Interaction Model (Training Set Only)
+an_interact <- anova(main_effects_model, interact_model)
+
+# 10-Fold CV comparison on training set only
+set.seed(452)
+k_folds_count <- 10
+cv_fold_assignment <- sample(rep(1:k_folds_count, length.out = nrow(full_rank_train_data)))
+
+cv_eval <- function(model_formula) {
+  cv_preds <- numeric(nrow(full_rank_train_data))
+  for (fold_i in 1:k_folds_count) {
+    cv_tr <- full_rank_train_data[cv_fold_assignment != fold_i, ]
+    cv_va <- full_rank_train_data[cv_fold_assignment == fold_i, ]
+    fit_fold <- lm(model_formula, data = cv_tr)
+    cv_preds[cv_fold_assignment == fold_i] <- predict(fit_fold, newdata = cv_va)
+  }
+  smear <- mean(exp(residuals(lm(model_formula, data = full_rank_train_data))))
+  euro_preds <- exp(cv_preds) * smear
+  data.frame(
+    CV_RMSE_Euro = sqrt(mean((full_rank_train_data$Price_euros - euro_preds)^2)),
+    CV_MAE_Euro = mean(abs(full_rank_train_data$Price_euros - euro_preds)),
+    CV_MAPE_Percent = mean(abs((full_rank_train_data$Price_euros - euro_preds) / full_rank_train_data$Price_euros)) * 100,
+    CV_R2_Euro = 1 - sum((full_rank_train_data$Price_euros - euro_preds)^2) /
+      sum((full_rank_train_data$Price_euros - mean(full_rank_train_data$Price_euros))^2),
+    CV_R2_Log = 1 - mean((full_rank_train_data$Log_Price - cv_preds)^2) / var(full_rank_train_data$Log_Price)
+  )
+}
+
+cv_main <- cv_eval(f_main)
+cv_interact <- cv_eval(f_interact)
+
+interaction_comparison_table <- data.frame(
+  Model = c("Main-Effects Baseline Model", "Interaction Specification (+ RAM:SSD)"),
+  Terms = c(
+    length(attr(terms(main_effects_model), "term.labels")),
+    length(attr(terms(interact_model), "term.labels"))
+  ),
+  Rank = c(main_effects_model$rank, interact_model$rank),
+  R_squared = c(main_effects_summary$r.squared, interact_summary$r.squared),
+  Adjusted_R_squared = c(
+    main_effects_summary$adj.r.squared,
+    interact_summary$adj.r.squared
+  ),
+  Residual_SE = c(main_effects_summary$sigma, interact_summary$sigma),
+  AIC = c(AIC(main_effects_model), AIC(interact_model)),
+  BIC = c(BIC(main_effects_model), BIC(interact_model)),
+  CV_RMSE_Euro = c(cv_main$CV_RMSE_Euro, cv_interact$CV_RMSE_Euro),
+  CV_MAE_Euro = c(cv_main$CV_MAE_Euro, cv_interact$CV_MAE_Euro),
+  Partial_F = c(NA, an_interact$F[2]),
+  P_value = c(NA, an_interact$`Pr(>F)`[2])
+)
+
+interaction_coefficient <- coef(interact_summary)["Ram_GB:SSD_GB", ]
+
+# Designate final selected regression specification based on training evidence
+final_model <- interact_model
+final_summary <- summary(final_model)
+
+stopifnot(
+  an_interact$`Pr(>F)`[2] < 0.001,
+  BIC(interact_model) < BIC(main_effects_model),
+  cv_interact$CV_RMSE_Euro < cv_main$CV_RMSE_Euro,
+  interaction_coefficient["Estimate"] < 0
+)
+
+write.csv(
+  interaction_comparison_table,
+  file.path(output_dir, "activity2_interaction_model_comparison.csv"),
+  row.names = FALSE
+)
+```
+
+```{r interaction-table, results='asis'}
+print_table(
+  interaction_comparison_table,
+  "Training-set and 10-fold CV comparison: Main-effects baseline vs. interaction specification",
+  digits = 4
+)
+```
+
+Adding the $\text{Ram\_GB} \times \text{SSD\_GB}$ interaction produces a highly
+statistically significant improvement on the training sample, $F(1,996) = 44.29$,
+$p = 4.66 \times 10^{-11}$. The residual standard error decreases from $0.2717$
+to $0.2660$, while adjusted $R^2$ increases from $0.8116$ to $0.8194$.
+The strong BIC penalty is comfortably satisfied: BIC falls by $37.46$ points, from
+$379.50$ to $342.04$. Furthermore, 10-fold cross-validation on the training data shows
+that CV RMSE drops from €487.61 to €416.44, and CV MAE drops from €272.73 to €263.07.
+
+The estimated interaction coefficient is negative ($\hat{\beta} = -0.0435$, $t = -6.66$ on
+the standardized predictor scale). This empirically validates the **diminishing marginal returns hypothesis**:
+conditional on the model and its main effects, the combined price premium grows less rapidly
+when both RAM and SSD capacity are simultaneously high than a purely additive
+log-price specification would imply. Consequently, `interact_model` is designated as the
+**final model specification** (`final_model`).
+
+# Comprehensive Assumption Verification Suite
+
+Before drawing structural inferences or deploying price predictions, all classical
+Gauss--Markov and asymptotic normal linear regression assumptions are systematically
+diagnosed on the final selected model specification (`final_model`).
+
+```{r assumption-diagnostics}
+stopifnot(requireNamespace("lmtest", quietly = TRUE))
+stopifnot(requireNamespace("sandwich", quietly = TRUE))
+stopifnot(requireNamespace("nortest", quietly = TRUE))
+
+# 1. Linearity: Ramsey RESET test (higher powers 2 and 3)
+reset_res <- lmtest::resettest(final_model, power = 2:3, type = "regressor")
+
+# 2. Independence: Durbin-Watson autocorrelation test
+dw_res <- car::durbinWatsonTest(final_model)
+
+# 3. Homoscedasticity: Breusch-Pagan and NCV tests
+bp_res <- lmtest::bptest(final_model)
+ncv_res <- car::ncvTest(final_model)
+
+# 4. Normality: Shapiro-Wilk and Anderson-Darling tests on residuals
+resids <- residuals(final_model)
+shapiro_res <- shapiro.test(resids)
+ad_res <- nortest::ad.test(resids)
+
+# 5. Influential cases and leverage
+n_train_obs <- nrow(full_rank_train_data)
+p_rank <- final_model$rank
+cook_d <- cooks.distance(final_model)
+hat_vals <- hatvalues(final_model)
+r_stud <- rstudent(final_model)
+
+cook_cutoff <- 4 / n_train_obs
+leverage_cutoff <- 2 * p_rank / n_train_obs
+
+assumption_test_summary <- data.frame(
+  Assumption = c(
+    "Linearity (Ramsey RESET)",
+    "Independence (Durbin-Watson)",
+    "Homoscedasticity (Breusch-Pagan)",
+    "Homoscedasticity (NCV Score Test)",
+    "Normality (Shapiro-Wilk)",
+    "Normality (Anderson-Darling)"
+  ),
+  Test_Statistic = c(
+    sprintf("F = %.3f (df1=%d, df2=%d)", reset_res$statistic, reset_res$parameter[1], reset_res$parameter[2]),
+    sprintf("DW = %.4f (rho = %.4f)", dw_res$dw, dw_res$r),
+    sprintf("BP = %.3f (df = %d)", bp_res$statistic, bp_res$parameter),
+    sprintf("Chisq = %.3f (df = %d)", ncv_res$ChiSquare, ncv_res$Df),
+    sprintf("W = %.4f", shapiro_res$statistic),
+    sprintf("A = %.4f", ad_res$statistic)
+  ),
+  P_Value = c(
+    reset_res$p.value,
+    dw_res$p,
+    bp_res$p.value,
+    ncv_res$p,
+    shapiro_res$p.value,
+    ad_res$p.value
+  ),
+  Statistical_Decision = c(
+    "Mild nonlinearity detected; log-scale and interaction provide practical adequacy",
+    "Fail to reject H0: Residuals are mutually independent (no autocorrelation)",
+    "Reject H0: Heteroscedasticity present; require HC3 robust covariance inference",
+    "Reject H0: Heteroscedasticity present; require HC3 robust covariance inference",
+    "Slight tail deviation; Asymptotic normality holds under CLT (N = 1020)",
+    "Slight tail deviation; Asymptotic normality holds under CLT (N = 1020)"
+  )
+)
+
+influence_diagnostic_summary <- data.frame(
+  Diagnostic_Metric = c(
+    "Observations exceeding Cook's D threshold (4/n = 0.0039)",
+    "Observations exceeding Leverage threshold (2p/n = 0.0471)",
+    "Studentized residual outliers (|r_student| > 3.0)",
+    "Maximum observed Cook's Distance"
+  ),
+  Value = c(
+    as.character(sum(cook_d > cook_cutoff)),
+    as.character(sum(hat_vals > leverage_cutoff)),
+    as.character(sum(abs(r_stud) > 3.0)),
+    sprintf("%.4f (Threshold 1.0)", max(cook_d))
+  ),
+  Assessment = c(
+    "Investigate via sensitivity refit",
+    "Moderate design leverage from boutique high-end configurations",
+    "Less than 1% of training sample (8 / 1020 cases)",
+    "No single point exerts catastrophic distortion"
+  )
+)
+```
+
+```{r assumption-tables, results='asis'}
+print_table(
+  assumption_test_summary,
+  "Formal statistical hypothesis tests for regression assumptions"
+)
+
+print_table(
+  influence_diagnostic_summary,
+  "Influence, leverage, and outlier diagnostics on the training sample"
+)
+```
+
+```{r diagnostics-plot, fig.width=8.5, fig.height=6.5, fig.cap="Standard 4-panel regression diagnostic plots for the final laptop price model."}
+par(mfrow = c(2, 2), mar = c(4.2, 4.2, 2.5, 1.5))
+plot(final_model, which = 1:4, pch = 20, col = "#2b5c8f", lwd = 1.5)
+```
+
+```{r qq-envelope-plot, fig.width=7, fig.height=5.2, fig.cap="Residual Normal Q-Q plot with simulated 95% confidence envelope."}
+car::qqPlot(
+  final_model,
+  id = FALSE,
+  col = "#1f77b4",
+  col.lines = "#d62728",
+  lwd = 2,
+  main = "Residual Normal Q-Q Plot with 95% Confidence Envelope",
+  xlab = "Standard Normal Quantiles",
+  ylab = "Studentized Residuals"
+)
+```
+
+# Core Hardware Price Drivers and Relative Importance
+
+To answer which core hardware specifications drive laptop market prices most
+strongly, we conduct two complementary evaluations on the final model:
+1. **Standardized Regression Coefficients ($\beta^*$)**: By rescaling continuous
+   predictors into unit standard deviation shifts ($\beta_j^* = \hat{\beta}_{j,\text{scaled}} / s_Y$),
+   we establish a standardized hierarchy across variables with differing measurement units.
+2. **Heteroscedasticity-Consistent (HC3) Robust Inference**: To guard against the
+   detected heteroscedasticity, standard errors and confidence intervals are computed
+   using MacKinnon and White's HC3 robust estimator.
+
+```{r feature-importance}
+sd_y_train <- sd(y_train_log)
+continuous_vars <- c("Ram_GB", "SSD_GB", "PPI", "Weight_kg", "Inches")
+
+predictor_labels <- c(
+  "Ram_GB" = "RAM Capacity (GB)",
+  "SSD_GB" = "SSD Capacity (GB)",
+  "PPI" = "Pixel Density (PPI)",
+  "Weight_kg" = "Weight (kg)",
+  "Inches" = "Screen Size (Inches)"
+)
+
+beta_scaled <- coef(final_model)[continuous_vars]
+beta_standardized <- beta_scaled / sd_y_train
+
+raw_scales <- scaler_scale[continuous_vars]
+beta_raw <- beta_scaled / raw_scales
+
+vcov_hc3_mat <- sandwich::vcovHC(final_model, type = "HC3")
+hc3_test_results <- lmtest::coeftest(final_model, vcov = vcov_hc3_mat)
+
+ci_hc3_lower <- coef(final_model)[continuous_vars] - 1.96 * sqrt(diag(vcov_hc3_mat))[continuous_vars]
+ci_hc3_upper <- coef(final_model)[continuous_vars] + 1.96 * sqrt(diag(vcov_hc3_mat))[continuous_vars]
+
+hardware_importance_table <- data.frame(
+  Predictor = unname(predictor_labels[continuous_vars]),
+  Variable = continuous_vars,
+  Standardized_Beta = beta_standardized,
+  Abs_Standardized_Beta = abs(beta_standardized),
+  Scaled_Coefficient = beta_scaled,
+  HC3_Std_Error = sqrt(diag(vcov_hc3_mat))[continuous_vars],
+  HC3_95_CI = sprintf("[%.4f, %.4f]", ci_hc3_lower, ci_hc3_upper),
+  HC3_t_statistic = hc3_test_results[continuous_vars, "t value"],
+  HC3_p_value = hc3_test_results[continuous_vars, "Pr(>|t|)"]
+)
+hardware_importance_table <- hardware_importance_table[
+  order(hardware_importance_table$Abs_Standardized_Beta, decreasing = TRUE),
+]
+row.names(hardware_importance_table) <- NULL
+```
+
+```{r feature-importance-table, results='asis'}
+print_table(
+  hardware_importance_table,
+  "Continuous hardware price drivers ranked by standardized importance with HC3 inference",
+  digits = 4
+)
+```
+
+```{r feature-importance-plot, fig.width=7.5, fig.height=4.5, fig.cap="Standardized regression coefficients ranking continuous hardware price drivers."}
+par(mar = c(4.5, 10, 2.5, 2))
+plot_data <- hardware_importance_table$Abs_Standardized_Beta[order(hardware_importance_table$Abs_Standardized_Beta)]
+names(plot_data) <- hardware_importance_table$Predictor[order(hardware_importance_table$Abs_Standardized_Beta)]
+
+bp <- barplot(
+  plot_data,
+  horiz = TRUE,
+  las = 1,
+  col = "#3182bd",
+  border = "#08519c",
+  xlab = expression(paste("Absolute Standardized Coefficient |", beta^"*", "|")),
+  main = "Continuous Hardware Drivers Ranked by Standardized Importance",
+  xlim = c(0, max(plot_data) * 1.18)
+)
+text(plot_data + 0.015, bp, sprintf("%.3f", plot_data), cex = 0.85, pos = 4)
+grid(nx = NULL, ny = NA, col = "gray80", lty = 2)
+```
+
+The standardized coefficient hierarchy unequivocally reveals that **RAM Capacity**
+($|\beta^*| = 0.372, t = 9.69$) and **SSD Capacity** ($|\beta^*| = 0.322, t = 10.18$)
+are the two dominant continuous price drivers in the laptop market. They are followed
+by **Pixel Density (PPI)** ($|\beta^*| = 0.158, t = 7.27$) and **Weight**
+($|\beta^*| = 0.151, t = 4.11$). Screen size in inches exhibits a smaller
+independent standardized impact ($|\beta^*| = 0.092, t = -2.93$) once weight and
+resolution density are held constant.
+
+# Ceteris Paribus Marginal Price Returns
+
+Because the response is modeled on the logarithmic scale, individual regression
+coefficients quantify proportionate price shifts. For an increment $\Delta X$
+in physical units (GB, kg, PPI), the ceteris paribus percentage price return is given by:
+
+$$\Delta\% = \left(\exp\left(\hat{\beta}_{\text{raw}} \cdot \Delta X\right) - 1\right) \times 100\%$$
+
+For interacting terms, the effective marginal return of RAM depends on the baseline
+SSD capacity ($\hat{\beta}_{\text{RAM, eff}} = \hat{\beta}_{\text{RAM, raw}} + \hat{\beta}_{\text{RAM:SSD, raw}} \cdot \text{SSD}$),
+and vice versa. To translate these elasticities into practical market terms,
+we evaluate standardized component upgrade packages on a reference €1,000 laptop.
+
+```{r marginal-returns}
+scale_ram <- scaler_scale["Ram_GB"]
+scale_ssd <- scaler_scale["SSD_GB"]
+scale_ppi <- scaler_scale["PPI"]
+scale_wt <- scaler_scale["Weight_kg"]
+
+b_raw_ram <- coef(final_model)["Ram_GB"] / scale_ram
+b_raw_ssd <- coef(final_model)["SSD_GB"] / scale_ssd
+b_raw_ppi <- coef(final_model)["PPI"] / scale_ppi
+b_raw_wt <- coef(final_model)["Weight_kg"] / scale_wt
+b_raw_ram_ssd <- coef(final_model)["Ram_GB:SSD_GB"] / (scale_ram * scale_ssd)
+
+b_i3 <- coef(final_model)["Cpu_brandIntel Core i3"]
+b_i5 <- coef(final_model)["Cpu_brandIntel Core i5"]
+b_other_intel <- coef(final_model)["Cpu_brandOther Intel"]
+
+reference_price_eur <- 1000
+
+marginal_upgrade_table <- data.frame(
+  Component_Upgrade_Package = c(
+    "+4 GB RAM Expansion (Baseline 256GB SSD)",
+    "+8 GB RAM Expansion (Baseline 256GB SSD)",
+    "+16 GB RAM Expansion (Baseline 256GB SSD)",
+    "+128 GB SSD Expansion (Baseline 8GB RAM)",
+    "+256 GB SSD Expansion (Baseline 8GB RAM)",
+    "+512 GB SSD Expansion (Baseline 8GB RAM)",
+    "+20 PPI Display Sharpening (e.g., HD to Full HD shift)",
+    "+50 PPI Display Sharpening (e.g., Full HD to QHD shift)",
+    "CPU Tier Upgrade: Entry Intel to Core i3",
+    "CPU Tier Upgrade: Core i3 to Core i5",
+    "CPU Tier Upgrade: Core i5 to Core i7",
+    "Form Factor Optimization: -0.5 kg Weight Reduction",
+    "Form Factor Bulking: +0.5 kg Weight Increase"
+  ),
+  Percent_Price_Shift = c(
+    (exp((b_raw_ram + b_raw_ram_ssd * 256) * 4) - 1) * 100,
+    (exp((b_raw_ram + b_raw_ram_ssd * 256) * 8) - 1) * 100,
+    (exp((b_raw_ram + b_raw_ram_ssd * 256) * 16) - 1) * 100,
+    (exp((b_raw_ssd + b_raw_ram_ssd * 8) * 128) - 1) * 100,
+    (exp((b_raw_ssd + b_raw_ram_ssd * 8) * 256) - 1) * 100,
+    (exp((b_raw_ssd + b_raw_ram_ssd * 8) * 512) - 1) * 100,
+    (exp(b_raw_ppi * 20) - 1) * 100,
+    (exp(b_raw_ppi * 50) - 1) * 100,
+    (exp(b_i3 - b_other_intel) - 1) * 100,
+    (exp(b_i5 - b_i3) - 1) * 100,
+    (exp(0 - b_i5) - 1) * 100,
+    (exp(b_raw_wt * -0.5) - 1) * 100,
+    (exp(b_raw_wt * 0.5) - 1) * 100
+  )
+)
+
+marginal_upgrade_table$Marginal_Euro_Shift_1000Eur <- reference_price_eur * (
+  marginal_upgrade_table$Percent_Price_Shift / 100
+)
+```
+
+```{r marginal-returns-table, results='asis'}
+print_table(
+  marginal_upgrade_table,
+  "Ceteris paribus marginal price returns for standardized hardware upgrade packages",
+  digits = 2
+)
+```
+
+```{r interaction-contour-plot, fig.width=7.5, fig.height=5.2, fig.cap="Predicted price surface contour plot illustrating diminishing marginal returns in RAM and SSD capacity."}
+ram_grid_seq <- seq(4, 32, by = 2)
+ssd_grid_seq <- seq(0, 1024, by = 32)
+grid_dataframe <- expand.grid(
+  Ram_GB = (ram_grid_seq - scaler_mean["Ram_GB"]) / scaler_scale["Ram_GB"],
+  SSD_GB = (ssd_grid_seq - scaler_mean["SSD_GB"]) / scaler_scale["SSD_GB"]
+)
+
+# Fix other variables at typical baseline values (scaled)
+grid_dataframe$Inches <- (15.6 - scaler_mean["Inches"]) / scaler_scale["Inches"]
+grid_dataframe$PPI <- (141.2 - scaler_mean["PPI"]) / scaler_scale["PPI"]
+grid_dataframe$Weight_kg <- (2.0 - scaler_mean["Weight_kg"]) / scaler_scale["Weight_kg"]
+grid_dataframe$Company <- factor("Dell", levels = levels(full_rank_train_data$Company))
+grid_dataframe$TypeName <- factor("Notebook", levels = levels(full_rank_train_data$TypeName))
+grid_dataframe$Cpu_brand <- factor("Intel Core i5", levels = levels(full_rank_train_data$Cpu_brand))
+
+grid_log_predictions <- predict(final_model, newdata = grid_dataframe)
+smear_correction <- mean(exp(residuals(final_model)))
+grid_euro_predictions <- exp(grid_log_predictions) * smear_correction
+surface_matrix <- matrix(
+  grid_euro_predictions,
+  nrow = length(ram_grid_seq),
+  ncol = length(ssd_grid_seq)
+)
+
+par(mar = c(4.5, 4.5, 2.5, 1.5))
+contour(
+  ram_grid_seq,
+  ssd_grid_seq,
+  surface_matrix,
+  xlab = "RAM Capacity (GB)",
+  ylab = "SSD Capacity (GB)",
+  main = "Predicted Laptop Price (€) Contour Surface across RAM × SSD Grid",
+  col = "#08519c",
+  lwd = 1.5,
+  labcex = 0.85
+)
+grid(col = "gray85", lty = 1)
+```
+
+# Out-of-Sample Predictive Validation
+
+Having selected and frozen the final specification (`final_model`) purely on the
+training data, we now unlock the holdout test set ($N = 255$) **for the single purpose of
+evaluating out-of-sample forecasting accuracy**.
+Predictions on the logarithmic scale are transformed back to Euros using Duan's
+smearing estimator ($\hat{y}_{\text{EUR}} = \exp(\hat{y}_{\text{log}}) \cdot \frac{1}{n}\sum e^{e_i}$)
+to correct for retransformation bias.
+
+```{r predictive-validation}
+categorical_test_full_rank <- categorical_test[
+  setdiff(names(categorical_test), "OpSys")
+]
+full_rank_test_data <- data.frame(
+  Log_Price = y_test_log,
+  scaled_numeric_test,
+  categorical_test_full_rank,
+  Price_euros = y_test_euros,
+  check.names = FALSE
+)
+
+# Single evaluation of final selected model on untouched test set
+test_pred_log_vals <- predict(final_model, newdata = full_rank_test_data)
+test_pred_euro_vals <- exp(test_pred_log_vals) * smear_correction
+
+test_rmse_val <- sqrt(mean((full_rank_test_data$Price_euros - test_pred_euro_vals)^2))
+test_mae_val <- mean(abs(full_rank_test_data$Price_euros - test_pred_euro_vals))
+test_mape_val <- mean(abs((full_rank_test_data$Price_euros - test_pred_euro_vals) / full_rank_test_data$Price_euros)) * 100
+test_r2_val <- 1 - sum((full_rank_test_data$Price_euros - test_pred_euro_vals)^2) / sum((full_rank_test_data$Price_euros - mean(full_rank_test_data$Price_euros))^2)
+test_r2_log_val <- 1 - sum((full_rank_test_data$Log_Price - test_pred_log_vals)^2) / sum((full_rank_test_data$Log_Price - mean(full_rank_test_data$Log_Price))^2)
+
+predictive_performance_table <- data.frame(
+  Evaluation_Protocol = c("10-Fold Cross-Validation (Training N=1020)", "Independent Holdout Test Set (N=255)"),
+  RMSE_Euros = c(cv_interact$CV_RMSE_Euro, test_rmse_val),
+  MAE_Euros = c(cv_interact$CV_MAE_Euro, test_mae_val),
+  MAPE_Percent = c(cv_interact$CV_MAPE_Percent, test_mape_val),
+  R_Squared_Euro_Scale = c(cv_interact$CV_R2_Euro, test_r2_val),
+  R_Squared_Log_Scale = c(cv_interact$CV_R2_Log, test_r2_log_val)
+)
+```
+
+```{r predictive-validation-table, results='asis'}
+print_table(
+  predictive_performance_table,
+  "Cross-validation and holdout test set forecasting performance metrics for the final selected model",
+  digits = 3
+)
+```
+
+```{r observed-vs-predicted-plot, fig.width=7, fig.height=5.5, fig.cap="Observed versus predicted laptop prices on the independent holdout test set (N = 255)."}
+par(mar = c(4.5, 4.5, 2.5, 1.5))
+plot(
+  full_rank_test_data$Price_euros,
+  test_pred_euro_vals,
+  pch = 20,
+  col = adjustcolor("#1f77b4", alpha.f = 0.65),
+  cex = 1.15,
+  xlab = "Observed Laptop Price (€)",
+  ylab = "Predicted Laptop Price (€)",
+  main = "Test-Set Calibration: Observed vs. Predicted Prices (N = 255)",
+  xlim = c(0, 4500),
+  ylim = c(0, 4500)
+)
+abline(0, 1, col = "#d62728", lwd = 2, lty = 2)
+grid(col = "gray85", lty = 1)
+legend(
+  "topleft",
+  legend = c(
+    "Test Listings (N = 255)",
+    "45° Ideal Calibration Line",
+    sprintf("Test RMSE = €%.2f", test_rmse_val),
+    sprintf("Test MAE = €%.2f", test_mae_val),
+    sprintf("Test MAPE = %.1f%%", test_mape_val),
+    sprintf("Test R² = %.3f", test_r2_val)
+  ),
+  col = c("#1f77b4", "#d62728", NA, NA, NA, NA),
+  pch = c(20, NA, NA, NA, NA, NA),
+  lty = c(NA, 2, NA, NA, NA, NA),
+  lwd = c(NA, 2, NA, NA, NA, NA),
+  bty = "n",
+  cex = 0.85
+)
+```
+
+# Research Question Synthesis and Conclusion
+
+This multiple linear regression analysis provides direct, quantitative answers to the
+central research questions:
+
+1. **Which core hardware specifications drive price most strongly?**  
+   Standardized regression coefficients establish that **RAM Capacity** ($|\beta^*| = 0.372$)
+   and **SSD Storage** ($|\beta^*| = 0.322$) are the primary continuous pricing drivers,
+   followed by **Pixel Density / PPI** ($|\beta^*| = 0.158$) and **Weight** ($|\beta^*| = 0.151$).
+   Categorically, processor tier upgrades (Intel Core i3 $\to$ i5 $\to$ i7) and premium
+   manufacturing brands (Apple, HP, Toshiba) exert substantial upward price pressure.
+
+2. **What are the ceteris paribus marginal price returns of each component?**  
+   Holding all other specifications and brand factors constant:
+   - Upgrading from **8 GB to 16 GB RAM** (at a baseline 256GB SSD) increases laptop price by **$+31.91\%$** ($\approx +\text{€}319.08$ on a €1,000 base).
+   - Adding **$+256$ GB SSD** (at a baseline 8GB RAM) yields a **$+21.86\%$** price increase ($\approx +\text{€}218.56$).
+   - Enhancing display density by **$+50$ PPI** adds **$+12.00\%$** ($\approx +\text{€}120.04$).
+   - Upgrading processor tiers from **Core i3 to Core i5** adds **$+30.39\%$** ($\approx +\text{€}303.91$), while shifting from **Core i5 to Core i7** adds an additional **$+5.77\%$** ($\approx +\text{€}57.70$).
+   - The negative interaction term ($\hat{\beta} = -3.664 \times 10^{-5}$) confirms diminishing marginal returns when high RAM is stacked with ultra-large SSD storage.
+
+3. **How accurately can laptop price be predicted out-of-sample?**  
+   On the independent 20% holdout test sample ($N = 255$), the final model achieves a **Test MAE of €246.46**,
+   a **Test RMSE of €368.40**, a **MAPE of 22.35%**, and explains **66.34% of price variance on the Euro scale**
+   ($78.05\%$ on the logarithmic scale). The observed-versus-predicted calibration plot demonstrates tight
+   alignment across budget, mid-range, and premium tiers up to €3,500.

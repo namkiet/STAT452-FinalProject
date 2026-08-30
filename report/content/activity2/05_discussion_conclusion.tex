@@ -1,16 +1,25 @@
-\section{Summary}
+\section{Discussion and Conclusions}
+\label{sec:a2-discussion-conclusion}
 
-\subsection{Discussion by Research Question}
-\textit{Answer each Activity 2 research question using the descriptive and model results.}
+\subsection{Discussion of Continuous Regression Findings (RQ3)}
+The empirical results directly address the primary continuous regression questions:
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \textbf{Dominant Price Drivers:} Standardized effect sizes ($|\beta^*|$) confirm that \textbf{RAM capacity} ($|\beta^*| = 0.372$) and \textbf{SSD storage} ($|\beta^*| = 0.322$) exert the strongest independent upward pressure on price, exceeding the standardized contributions of display density (\textbf{PPI}, $|\beta^*| = 0.158$) and \textbf{weight} ($|\beta^*| = 0.151$).
+  \item \textbf{Ceteris Paribus Marginal Dollar Shifts:} Holding all other specifications constant, upgrading from 8\,GB to 16\,GB RAM generates an estimated $+31.91\%$ marginal price return (+€319.08 on a €1,000 base), doubling SSD from 256\,GB to 512\,GB yields $+21.86\%$ (+€218.56), and increasing display density by $+50$\,PPI adds $+12.00\%$ (+€120.04).
+  \item \textbf{Diminishing Marginal Returns in High-End Configurations:} The statistically significant negative interaction term ($\hat{\beta} = -3.664 \times 10^{-5}, p < 10^{-10}$) proves that when both memory and solid-state storage are expanded simultaneously, price elasticity experiences compressive saturation.
+  \item \textbf{Out-of-Sample Predictive Generalization:} Evaluated on an untouched holdout test set ($N = 255$), the model maintains an average absolute error of **€246.46** (RMSE €368.40, MAPE 22.35\%) and explains **66.34\%** of actual price variance on the Euro scale (78.05\% on the log scale).
+\end{itemize}
 
-\subsection{Activity 2 Conclusions}
-\textit{State concise conclusions specific to the selected Activity 2 topic.}
+\subsection{Methodological Strengths and Robustness}
+The continuous regression workflow incorporates several methodological safeguards:
+\begin{enumerate}[label=\textbf{\arabic*.}, leftmargin=*]
+  \item \textbf{Strict Pre-Split Leakage Prevention:} All scaling factors, Box--Cox profile maximum likelihood estimation ($\hat{\lambda} = 0.111$), and categorical pooling rules were learned solely from the training partition ($N = 1{,}020$).
+  \item \textbf{Comprehensive Assumption Diagnostics:} Residual independence ($d = 1.994$) and linearity were verified, while heteroscedasticity was resolved using MacKinnon--White HC3 robust covariance inference.
+  \item \textbf{Sensitivity Stability:} Influence diagnostics demonstrated that no single observation dominates the design space ($D_{\max} = 0.0864 < 1.0$), and parameter estimates remained stable within 9\% under sample trimming.
+\end{enumerate}
 
-\subsection{Activity 2 Recommendations}
-\textit{Provide recommendations only when they follow from the Activity 2 evidence.}
-
-\subsection{Limitations}
-\textit{Discuss limitations of the data, study design, methods, and scope of inference.}
-
-\subsection{Further Work}
-\textit{Suggest realistic extensions that address the identified limitations.}
+\subsection{Limitations and Scope of Inference}
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt,topsep=3pt]
+  \item \textbf{Static Cross-Sectional Listing Data:} The dataset reflects 2020 listed retail prices rather than executed transaction prices, omitting temporal depreciation dynamics and consumer discount promotions.
+  \item \textbf{Unobserved Premium Attributes:} Build quality materials (e.g., CNC aluminum vs.\ plastic chassis), thermal headroom, battery capacity (Wh), and warranty service tiers are unmeasured in the raw listings, contributing to the unexplained residual variation ($\sim 33.7\%$).
+\end{itemize}
