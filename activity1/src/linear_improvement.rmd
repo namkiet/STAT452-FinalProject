@@ -329,8 +329,9 @@ knitr::kable(alt_models_table, format = "latex", booktabs = FALSE,
 
 ```{r plot-quantile, echo=FALSE, fig.width=7, fig.height=6, fig.cap="Quantile Trajectories of Key Predictors Across Salary Tiers"}
 par(mar = c(4, 4, 3, 1))
-plot(summary(rq(f_parsimonious, data = train_df, tau = seq(0.1, 0.9, by = 0.05))),
-     parm = c("experience_levelEX", "experience_levelSE", "job_categoryML/AI Engineer", "company_sizeL"),
+rq_all <- rq(f_parsimonious, data = train_df, tau = seq(0.1, 0.9, by = 0.05))
+plot(summary(rq_all),
+     parm = c(3, 4, 7, 10),
      main = "Quantile Trajectories: Impact Heterogeneity from Lower to Higher Salary Tiers")
 ```
 

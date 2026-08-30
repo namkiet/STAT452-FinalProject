@@ -1,3 +1,0 @@
-"Model","Terms","Coefficients","Rank","R_squared","Adjusted_R_squared","Residual_standard_error","AIC","BIC"
-"Full-rank starting model (30 predictors)",14,31,31,0.818730179565336,0.813231600583496,0.270538302765626,260.17691626095,417.858769261856
-"Parsimonious main-effects model (8 predictors)",8,23,23,0.815673111825359,0.811605718104353,0.271713315084824,261.235504044425,379.496893795105

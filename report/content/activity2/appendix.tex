@@ -1,16 +1,22 @@
 \section{Activity 2 Supplementary Material}
 \label{sec:a2-app-activity}
 
+% Compact appendix layout: preserve readability while reducing float whitespace.
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\captionsetup{skip=3pt}
+
 \subsection{Notebook and Output Map}
 \label{sec:a2-app-files}
 
-The appendix is supported by the following reproducible analysis sources and rendered outputs in the \texttt{activity2/} directory:
+The appendix is supported by the following reproducible analysis sources and rendered HTML outputs in the \texttt{activity2/output/} directory:
 \begin{itemize}[leftmargin=1.5em,itemsep=3pt,topsep=2pt]
-  \item \textbf{Preprocessing:} \texttt{activity2/src/activity2\_preprocess.Rmd} (rendered to \texttt{output/activity2\_preprocess.pdf}).
-  \item \textbf{EDA:} \texttt{activity2/src/activity2\_eda.Rmd} (rendered to \texttt{output/activity2\_eda.pdf}).
-  \item \textbf{Factorial ANOVA:} \texttt{activity2/src/activity2\_anova.Rmd} (rendered to \texttt{output/activity2\_anova.pdf}).
-  \item \textbf{ANCOVA:} \texttt{activity2/src/activity2\_ancova.Rmd} (rendered to \texttt{output/activity2\_ancova.html}).
-  \item \textbf{Multiple Linear Regression:} \texttt{activity2/src/activity2\_linear.Rmd} / \texttt{activity2/src/task2\_linear.Rmd} (rendered to \texttt{output/activity2\_linear.html} and \texttt{output/activity2\_linear.pdf}).
+  \item \textbf{Preprocessing:} \href{../../activity2/output/activity2_preprocess.html}{\texttt{activity2/output/activity2\_preprocess.html}}.
+  \item \textbf{EDA:} \href{../../activity2/output/activity2_eda.html}{\texttt{activity2/output/activity2\_eda.html}}.
+  \item \textbf{Factorial ANOVA:} \href{../../activity2/output/activity2_anova.html}{\texttt{activity2/output/activity2\_anova.html}}.
+  \item \textbf{ANCOVA:} \href{../../activity2/output/activity2_ancova.html}{\texttt{activity2/output/activity2\_ancova.html}}.
+  \item \textbf{Multiple Linear Regression:} \href{../../activity2/output/activity2_linear.html}{\texttt{activity2/output/activity2\_linear.html}}.
 \end{itemize}
 
 \subsection{Data Preprocessing and Categorical Encodings}
@@ -125,12 +131,11 @@ The distribution is dominated by Windows laptops and by major manufacturers Dell
   \label{fig:a2-app-extra-scatterplots}
 \end{figure}
 
-\clearpage
 \subsection{RAM-TypeName ANCOVA Details}
 \label{sec:a2-app-ancova}
 
 The supporting ANCOVA calculations, coefficient output, HC3 contrasts, and conditional comparisons
-are documented in \texttt{activity2/src/activity2\_ancova.Rmd} and its rendered HTML output. The main
+are documented in the rendered HTML report \href{../../activity2/output/activity2_ancova.html}{\texttt{activity2/output/activity2\_ancova.html}}. The main
 report retains the selected scale comparison, omnibus interaction test, and conditional predictions;
 the source output provides the complete diagnostic and post-hoc details.
 
@@ -178,6 +183,7 @@ the source output provides the complete diagnostic and post-hoc details.
   \label{tab:a2-app-conditional-prices}
 \end{table}
 
+\newpage
 \begin{table}[H]
   \centering
   \scriptsize
@@ -203,11 +209,14 @@ the source output provides the complete diagnostic and post-hoc details.
   \label{tab:a2-app-ancova-coefficients}
 \end{table}
 
-\clearpage
 \subsection{Multiple Linear Regression Supporting Tables and Diagnostics}
 \label{sec:a2-app-regression}
 
-The complete reproducible analysis script, data-splitting protocols, Lasso regularization paths, and out-of-sample prediction evaluations are provided in the source notebook \texttt{activity2/src/activity2\_linear.Rmd} (and \texttt{activity2/src/task2\_linear.Rmd}), with rendered interactive HTML in \href{../../activity2/output/activity2_linear.html}{activity2\_linear.html} and PDF in \href{../../activity2/output/activity2_linear.pdf}{activity2\_linear.pdf}. This appendix provides the complete parameter tables, collinearity screenings, and diagnostic plots supporting Section~\ref{sec:a2-continuous-regression}.
+The complete reproducible analysis script, data-splitting protocols, Lasso regularization paths,
+and out-of-sample prediction evaluations are provided in the rendered
+\href{../../activity2/output/activity2_linear.html}{linear-regression HTML report}. This appendix
+provides the complete parameter tables, collinearity screenings, and diagnostic plots supporting
+Section~\ref{sec:a2-continuous-regression}.
 
 \subsubsection{Baseline Model and Exact Alias Diagnosis}
 \label{sec:a2-app-alias}

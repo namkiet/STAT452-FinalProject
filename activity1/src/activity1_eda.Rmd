@@ -365,7 +365,8 @@ company_location_summary <- df %>%
     country_name = countrycode::countrycode(
       company_location,
       origin = "iso2c",
-      destination = "country.name"
+      destination = "country.name",
+      warn = FALSE
     ),
     region = recode(
       country_name,
@@ -465,7 +466,8 @@ employee_residence_summary <- df %>%
     country_name = countrycode::countrycode(
       employee_residence,
       origin = "iso2c",
-      destination = "country.name"
+      destination = "country.name",
+      warn = FALSE
     ),
     region = recode(
       country_name,
@@ -673,7 +675,8 @@ multivariate_location_summary <- df %>%
     country_name = countrycode::countrycode(
       company_location,
       origin = "iso2c",
-      destination = "country.name"
+      destination = "country.name",
+      warn = FALSE
     )
   )
 
@@ -900,7 +903,8 @@ major_location_levels <- company_location_counts %>%
     country_name = countrycode::countrycode(
       company_location,
       origin = "iso2c",
-      destination = "country.name"
+      destination = "country.name",
+      warn = FALSE
     )
   ) %>%
   pull(country_name)
@@ -917,7 +921,8 @@ company_location_salary <- multivariate_df %>%
       countrycode::countrycode(
         company_location,
         origin = "iso2c",
-        destination = "country.name"
+        destination = "country.name",
+        warn = FALSE
       )
     ),
     company_location_group = recode(
@@ -953,7 +958,8 @@ major_residence_levels <- employee_residence_counts %>%
     country_name = countrycode::countrycode(
       employee_residence,
       origin = "iso2c",
-      destination = "country.name"
+      destination = "country.name",
+      warn = FALSE
     )
   ) %>%
   pull(country_name)
@@ -970,7 +976,8 @@ employee_residence_salary <- multivariate_df %>%
       countrycode::countrycode(
         employee_residence,
         origin = "iso2c",
-        destination = "country.name"
+        destination = "country.name",
+        warn = FALSE
       )
     ),
     employee_residence_group = recode(

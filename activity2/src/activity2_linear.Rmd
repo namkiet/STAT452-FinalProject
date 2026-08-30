@@ -21,6 +21,7 @@ header-includes:
 dataset_relative_paths <- c(
   file.path("activity2", "dataset", "laptop_price_clean.csv"),
   file.path("dataset", "activity2", "laptop_price_clean.csv")
+)
 candidate_roots <- c(".", "..", "../..")
 root_has_dataset <- vapply(candidate_roots, function(root) {
   any(file.exists(file.path(root, dataset_relative_paths)))
@@ -119,7 +120,6 @@ stopifnot(length(data_path) == 1, file.exists(data_path))
 
 laptop <- read.csv(
   data_path,
-  fileEncoding = "UTF-8",
   check.names = FALSE
 )
 stopifnot(nrow(laptop) == 1275, ncol(laptop) == 19, sum(is.na(laptop)) == 0)
@@ -1381,8 +1381,7 @@ write.csv(
 ```{r interaction-table, results='asis'}
 print_table(
   interaction_comparison_table[c(
-    "Model", "Adjusted_R_squared", "BIC", "CV_RMSE_Euro",
-    "CV_MAE_Euro", "Partial_F", "P_value"
+    "Model", "Adjusted_R_squared", "BIC", "CV_RMSE_Euro", "CV_MAE_Euro"
   )],
   "Training-set and 10-fold CV comparison: Main-effects baseline vs. interaction specification",
   digits = 4,
@@ -1550,7 +1549,8 @@ plot(final_model, which = 1:4, pch = 20, col = "#2b5c8f", lwd = 1.5)
 
 ```{r qq-envelope-plot, fig.width=7, fig.height=5.2, fig.cap="Residual Normal Q-Q plot with simulated 95% confidence envelope."}
 car::qqPlot(
-  final_model,
+  rstudent(final_model),
+  distribution = "norm",
   id = FALSE,
   col = "#1f77b4",
   col.lines = "#d62728",
